@@ -36,6 +36,8 @@ return [
         'LAST_OWNER' => 'يجب أن يبقى مالك نشط واحد على الأقل للمنصة.',
         'SEATS_BELOW_USAGE' => 'لا يمكن جعل عدد المقاعد أقل من المستخدم حاليًا.',
         'COURSE_NOT_PUBLISHED' => 'لا يمكن تفعيل كورس لم تُنشر له نسخة بعد.',
+        'ALREADY_ENROLLED' => 'المتعلم مسجّل في هذا الكورس بالفعل.',
+        'COURSE_AUDIENCE_MISMATCH' => 'هذا الكورس مخصص لفئة :audience ولا يناسب عمر المتعلم.',
         'VERSION_NOT_EDITABLE' => 'لا يمكن تعديل إلا النسخة المسودة.',
         'DRAFT_ALREADY_EXISTS' => 'توجد مسودة لهذا الكورس بالفعل.',
         'CANNOT_DELETE_PUBLISHED' => 'لا يمكن حذف محتوى منشور، يمكنك أرشفته.',

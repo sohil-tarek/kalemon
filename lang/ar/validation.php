@@ -47,6 +47,9 @@ return [
     'required' => 'حقل :attribute مطلوب.',
     'required_if' => 'حقل :attribute مطلوب عندما يكون :other :value.',
     'required_if_accepted' => 'حقل :attribute مطلوب عند تفعيل :other.',
+    'required_if_declined' => 'حقل :attribute مطلوب عندما لا يكون :other مفعّلًا.',
+    'prohibited_if_accepted' => 'يجب ألا يُرسل حقل :attribute عند تفعيل :other.',
+    'prohibited_if_declined' => 'يجب ألا يُرسل حقل :attribute عندما لا يكون :other مفعّلًا.',
     'required_with' => 'حقل :attribute مطلوب عند وجود :values.',
     'required_without' => 'حقل :attribute مطلوب عند غياب :values.',
     'size' => [
@@ -83,5 +86,10 @@ return [
         'school_admin.name' => 'اسم مدير المدرسة',
         'school_admin.email' => 'بريد مدير المدرسة',
         'reason' => 'السبب',
+        'birth_year' => 'سنة الميلاد',
+        'is_adult' => 'بالغ',
+        'guardian_email' => 'بريد ولي الأمر',
+        'guardian_name' => 'اسم ولي الأمر',
+        'course_id' => 'الكورس',
     ],
 ];

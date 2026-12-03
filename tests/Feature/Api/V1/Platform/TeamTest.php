@@ -50,7 +50,7 @@ class TeamTest extends TestCase
             ->assertJsonCount(2, 'data')
             ->assertJsonPath('data.0.attributes.name', 'منى');
 
-        $this->getJson('/api/v1/platform/team?filter[search]=mona@')
+        $this->getJson('/api/v1/platform/team?filter[search]=MONA@')
             ->assertJsonCount(1, 'data')
             ->assertJsonPath('data.0.attributes.platform_role', 'central_content_editor');
 

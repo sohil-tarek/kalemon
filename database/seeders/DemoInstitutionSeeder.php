@@ -26,7 +26,7 @@ class DemoInstitutionSeeder extends Seeder
      */
     public function run(): void
     {
-        $owner = User::query()->where('email', 'sara@kalemon.app')->firstOrFail();
+        $owner = User::query()->where('email', config('kalemon.owner.email'))->firstOrFail();
         $levels = Course::query()->where('code', 'MST')->firstOrFail();
         $k12 = Course::query()->where('code', 'K12')->firstOrFail();
 

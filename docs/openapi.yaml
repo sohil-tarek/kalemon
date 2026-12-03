@@ -25,6 +25,8 @@ tags:
     description: Lookups any logged-in user may read.
   - name: Platform · Team
     description: Platform team management (فريق المنصة). Owner only.
+  - name: Platform · Learners
+    description: Independent learners (المتعلمون المستقلون) — not school students. Owner manages; technical support may look up.
   - name: Platform · Institutions
     description: Schools (المؤسسات) — seats, contract, trial, courses switched on, school admins. Owner manages; support and analytics may read.
 
@@ -543,6 +545,340 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
 
+  # ───────────────────────── Platform · Learners ─────────────────────────
+  /platform/learners:
+    get:
+      tags: [Platform · Learners]
+      summary: List independent learners
+      operationId: listLearners
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+        - name: filter[status]
+          in: query
+          description: active, pending_invite, inactive, suspended (comma = OR).
+          schema: { type: string }
+        - name: filter[country_code]
+          in: query
+          schema: { type: string, example: CA }
+        - name: filter[is_adult]
+          in: query
+          schema: { type: boolean }
+        - name: filter[course_id]
+          in: query
+          description: Learners actively enrolled in this course.
+          schema: { type: integer }
+        - name: filter[search]
+          in: query
+          description: Learner name, learner email or guardian email.
+          schema: { type: string }
+        - name: sort
+          in: query
+          description: 'name, created_at, last_active_at. Default: name.'
+          schema: { type: string, example: -last_active_at }
+        - name: include
+          in: query
+          description: 'guardian, user, country, enrollments, enrollments.course'
+          schema: { type: string, example: enrollments.course }
+        - $ref: '#/components/parameters/PageNumber'
+        - $ref: '#/components/parameters/PageSize'
+      responses:
+        '200':
+          description: A page of learners.
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/LearnerResource' }
+                  included: { type: array, items: { type: object } }
+                  links: { $ref: '#/components/schemas/PaginationLinks' }
+                  meta: { $ref: '#/components/schemas/PaginationMeta' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    post:
+      tags: [Platform · Learners]
+      summary: Create a learner and enroll them
+      description: |
+        **Adult** (`is_adult: true`): send `email`; they get their own invited login.
+        **Child** (`is_adult: false`): send `birth_year` and `guardian_email`. A new guardian is invited;
+        if the guardian already has an active account (e.g. a sibling), the child is active straight away.
+        Courses must be published and match the learner's age (`children_only` / `adults`).
+      operationId: createLearner
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, is_adult, course_ids]
+              properties:
+                name: { type: string, maxLength: 150, example: لينا حدّاد }
+                is_adult: { type: boolean, example: false }
+                birth_year: { type: integer, example: 2017, description: Required for children. }
+                country_code: { type: string, example: CA }
+                email: { type: string, format: email, description: Adults only (required). }
+                guardian_email: { type: string, format: email, example: haddad.family@example.com, description: Children only (required). }
+                guardian_name: { type: string, maxLength: 150 }
+                course_ids: { type: array, minItems: 1, items: { type: integer }, example: [1] }
+      responses:
+        '201':
+          description: Created.
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/LearnerResource' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/UnprocessableEntity' }
+
+  /platform/learners/{learner}:
+    parameters:
+      - $ref: '#/components/parameters/LearnerId'
+    get:
+      tags: [Platform · Learners]
+      summary: View a learner
+      operationId: showLearner
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+      responses:
+        '200':
+          description: The learner.
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/LearnerResource' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    patch:
+      tags: [Platform · Learners]
+      summary: Edit a learner's profile
+      operationId: updateLearner
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name: { type: string, maxLength: 150 }
+                birth_year: { type: [integer, 'null'] }
+                country_code: { type: [string, 'null'] }
+      responses:
+        '200':
+          description: Updated.
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/LearnerResource' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/UnprocessableEntity' }
+
+  /platform/learners/{learner}/suspend:
+    parameters:
+      - $ref: '#/components/parameters/LearnerId'
+    post:
+      tags: [Platform · Learners]
+      summary: Suspend a learner
+      description: An adult's own login is closed and logged out. A guardian's account is not touched.
+      operationId: suspendLearner
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/LearnerResource' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /platform/learners/{learner}/activate:
+    parameters:
+      - $ref: '#/components/parameters/LearnerId'
+    post:
+      tags: [Platform · Learners]
+      summary: Lift a suspension
+      description: Goes back to `pending_invite` if the adult (or the guardian) never accepted the invitation.
+      operationId: activateLearner
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/LearnerResource' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /platform/learners/{learner}/resend-invitation:
+    parameters:
+      - $ref: '#/components/parameters/LearnerId'
+    post:
+      tags: [Platform · Learners]
+      summary: Resend the invitation
+      description: Sent to the adult learner, or to the child's guardian. Only while `pending_invite`.
+      operationId: resendLearnerInvitation
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/LearnerResource' }
+                  meta:
+                    type: object
+                    properties:
+                      invitation_expires_at: { type: string, format: date-time }
+                      sent_to: { type: string, format: email }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /platform/learners/{learner}/export:
+    parameters:
+      - $ref: '#/components/parameters/LearnerId'
+    get:
+      tags: [Platform · Learners]
+      summary: Export everything stored about the learner (تصدير بياناته)
+      description: A downloadable JSON file for a personal-data request. Owner only; logged with category `access`.
+      operationId: exportLearner
+      responses:
+        '200':
+          description: The export file (`Content-Disposition` attachment).
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  exported_at: { type: string, format: date-time }
+                  learner: { type: object }
+                  account: { type: [object, 'null'] }
+                  guardian: { type: [object, 'null'] }
+                  enrollments: { type: array, items: { type: object } }
+                  exam_attempts: { type: array, items: { type: object } }
+                  outcome_mastery: { type: array, items: { type: object } }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /platform/learners/{learner}/enrollments:
+    parameters:
+      - $ref: '#/components/parameters/LearnerId'
+    get:
+      tags: [Platform · Learners]
+      summary: The learner's enrollments (active and archived)
+      operationId: listLearnerEnrollments
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+        - name: include
+          in: query
+          schema: { type: string, example: course }
+      responses:
+        '200':
+          description: Enrollments.
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/EnrollmentResource' }
+                  included: { type: array, items: { type: object } }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    post:
+      tags: [Platform · Learners]
+      summary: Enroll the learner in a course
+      description: |
+        The course must be published and match the learner's age. Starts at the first division and unit.
+        An archived enrollment in the same course is reactivated with its progress. Errors: `ALREADY_ENROLLED`,
+        `COURSE_NOT_PUBLISHED`, `COURSE_AUDIENCE_MISMATCH`.
+      operationId: enrollLearner
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [course_id]
+              properties:
+                course_id: { type: integer, example: 1 }
+      responses:
+        '201':
+          description: Enrolled.
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/EnrollmentResource' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/UnprocessableEntity' }
+
+  /platform/learners/{learner}/enrollments/{enrollment}/archive:
+    parameters:
+      - $ref: '#/components/parameters/LearnerId'
+      - name: enrollment
+        in: path
+        required: true
+        schema: { type: integer }
+    post:
+      tags: [Platform · Learners]
+      summary: Take the learner out of a course
+      description: Progress is archived, never deleted. Enrolling again restores it.
+      operationId: archiveLearnerEnrollment
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+      responses:
+        '200':
+          description: Archived.
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/EnrollmentResource' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
   # ──────────────────────── Platform · Institutions ────────────────────────
   /platform/institutions:
     get:
@@ -919,6 +1255,12 @@ components:
       name: page[size]
       in: query
       schema: { type: integer, minimum: 1, maximum: 100, default: 25 }
+    LearnerId:
+      name: learner
+      in: path
+      required: true
+      description: Id of an independent learner (school students return 404).
+      schema: { type: integer, example: 1 }
     InstitutionId:
       name: institution
       in: path
@@ -944,6 +1286,56 @@ components:
       type: string
       enum: [invited, active, suspended]
 
+    LearnerResource:
+      type: object
+      properties:
+        type: { type: string, example: learners }
+        id: { type: string, example: '1' }
+        attributes:
+          type: object
+          properties:
+            name: { type: string, example: لينا حدّاد }
+            birth_year: { type: [integer, 'null'], example: 2017 }
+            age: { type: [integer, 'null'], example: 9 }
+            is_adult: { type: boolean }
+            country_code: { type: [string, 'null'], example: CA }
+            status: { type: string, enum: [active, pending_invite, inactive, suspended] }
+            status_label: { type: string, example: لم يقبل الدعوة }
+            email: { type: [string, 'null'], description: Adult's own login email. }
+            guardian_email: { type: [string, 'null'] }
+            active_enrollments_count: { type: integer }
+            last_active_at: { type: [string, 'null'], format: date-time }
+            created_at: { type: string, format: date-time }
+        relationships: { type: object }
+        meta:
+          type: object
+          properties:
+            can:
+              type: object
+              properties:
+                update: { type: boolean }
+                suspend: { type: boolean }
+                activate: { type: boolean }
+                resend_invitation: { type: boolean }
+                manage_enrollments: { type: boolean }
+                export: { type: boolean }
+    EnrollmentResource:
+      type: object
+      properties:
+        type: { type: string, example: enrollments }
+        id: { type: string, example: '1' }
+        attributes:
+          type: object
+          properties:
+            course_id: { type: integer }
+            status: { type: string, enum: [active, archived] }
+            status_label: { type: string }
+            progress_percent: { type: number, example: 35.5 }
+            current_division_uid: { type: [string, 'null'] }
+            current_unit_uid: { type: [string, 'null'] }
+            archived_at: { type: [string, 'null'], format: date-time }
+            created_at: { type: string, format: date-time }
+        relationships: { type: object }
     InstitutionStatus:
       type: string
       enum: [active, trial, suspended]

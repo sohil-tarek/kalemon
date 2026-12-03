@@ -43,7 +43,7 @@ class TeamController extends Controller
                 AllowedFilter::exact('status'),
                 AllowedFilter::callback('search', function (Builder $query, mixed $value): void {
                     $term = '%'.(is_array($value) ? implode(',', $value) : $value).'%';
-                    $query->where(fn (Builder $inner) => $inner->where('name', 'like', $term)->orWhere('email', 'like', $term));
+                    $query->where(fn (Builder $inner) => $inner->whereLike('name', $term)->orWhereLike('email', $term));
                 }),
             )
             ->allowedSorts('name', 'email', 'created_at', 'last_active_at')

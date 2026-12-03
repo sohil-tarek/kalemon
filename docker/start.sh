@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+# Runs on every container start: listen on Render's $PORT, cache config, migrate, seed, serve.
+set -e
+cd /var/www/html
+
+if [ -z "${APP_KEY}" ]; then
+  echo "APP_KEY is missing. Generate one with: php artisan key:generate --show" >&2
+  exit 1
+fi
+
+# Render provides the public URL; use it for APP_URL unless one was set.
+if [ -z "${APP_URL}" ] && [ -n "${RENDER_EXTERNAL_URL}" ]; then
+  export APP_URL="${RENDER_EXTERNAL_URL}"
+fi
+
+PORT="${PORT:-10000}"
+sed -i "s/^Listen .*/Listen ${PORT}/" /etc/apache2/ports.conf
+sed -i "s/<VirtualHost \*:[0-9]*>/<VirtualHost *:${PORT}>/" /etc/apache2/sites-available/000-default.conf
+
+php artisan optimize
+
+# Safe to run on every start: migrations only add what is missing; the seeders never
+# overwrite existing data (demo data is skipped once it exists).
+php artisan migrate --force
+php artisan db:seed --force
+
+exec apache2-foreground

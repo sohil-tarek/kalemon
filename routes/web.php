@@ -3,9 +3,13 @@
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Route;
 
-Route::get('/', function () {
-    return view('welcome');
-});
+Route::get('/', fn () => response()->json([
+    'name' => config('app.name').' API',
+    'version' => 'v1',
+    'base_url' => url('/api/v1'),
+    'docs' => config('kalemon.api_docs_enabled') ? url('/docs') : null,
+    'health' => url('/up'),
+]));
 
 /*
 | API documentation (Swagger UI). Source of truth: docs/openapi.yaml.

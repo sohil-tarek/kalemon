@@ -22,4 +22,12 @@ return [
     'institution.course_disabled' => ':actor switched off a course: :target',
     'institution.admin_invited' => ':actor invited a school admin for :target',
     'institution.admin_invitation_resent' => ':actor resent a school-admin invitation for :target',
+    'learner.created' => ':actor added the learner :target',
+    'learner.updated' => ':actor updated :target',
+    'learner.suspended' => ':actor suspended :target',
+    'learner.activated' => ':actor reactivated :target',
+    'learner.invitation_resent' => ':actor resent the invitation of :target',
+    'learner.enrolled' => ':actor enrolled :target',
+    'learner.unenrolled' => ':actor unenrolled :target',
+    'learner.data_exported' => ':actor exported the data of :target',
 ];

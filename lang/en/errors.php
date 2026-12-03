@@ -36,6 +36,8 @@ return [
         'LAST_OWNER' => 'The platform must keep at least one active owner.',
         'SEATS_BELOW_USAGE' => 'Seats cannot be set below the number already in use.',
         'COURSE_NOT_PUBLISHED' => 'A course cannot be switched on before a version is published.',
+        'ALREADY_ENROLLED' => 'The learner is already enrolled in this course.',
+        'COURSE_AUDIENCE_MISMATCH' => 'This course is for :audience and does not fit the learner\'s age.',
         'VERSION_NOT_EDITABLE' => 'Only the draft version can be edited.',
         'DRAFT_ALREADY_EXISTS' => 'This course already has a draft version.',
         'CANNOT_DELETE_PUBLISHED' => 'Published content cannot be deleted; archive it instead.',

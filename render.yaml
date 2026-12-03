@@ -1,0 +1,43 @@
+# Render Blueprint: New → Blueprint → pick this repo. Values marked `sync: false`
+# are asked for once when the Blueprint is created (they are secrets or per-setup).
+services:
+  - type: web
+    name: kalemon-api
+    runtime: docker
+    plan: free
+    region: frankfurt
+    healthCheckPath: /up
+    autoDeploy: true
+    envVars:
+      - key: APP_KEY
+        sync: false
+      - key: DB_URL
+        sync: false
+      - key: OWNER_EMAIL
+        sync: false
+      - key: OWNER_PASSWORD
+        sync: false
+      - key: APP_NAME
+        value: Kalemon
+      - key: APP_LOCALE
+        value: ar
+      - key: APP_FALLBACK_LOCALE
+        value: en
+      - key: DB_CONNECTION
+        value: pgsql
+      - key: QUEUE_CONNECTION
+        value: sync
+      - key: CACHE_STORE
+        value: database
+      - key: SESSION_DRIVER
+        value: database
+      - key: MAIL_MAILER
+        value: log
+      - key: API_DOCS_ENABLED
+        value: "true"
+      - key: SEED_DEMO_DATA
+        value: "true"
+      - key: CORS_ALLOWED_ORIGINS
+        value: "*"
+      - key: FRONTEND_URL
+        value: http://localhost:3000

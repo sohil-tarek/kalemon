@@ -2,6 +2,7 @@
 
 namespace Database\Seeders;
 
+use App\Models\Course;
 use Illuminate\Database\Console\Seeds\WithoutModelEvents;
 use Illuminate\Database\Seeder;
 
@@ -10,10 +11,10 @@ class DatabaseSeeder extends Seeder
     use WithoutModelEvents;
 
     /**
-     * Seed the application's database.
-     *
-     * Reference data (countries, core content types, the platform owner) is seeded everywhere.
-     * Demo data from the admin prototype is only seeded in local and testing environments.
+     * Reference data (countries, core content types, the platform owner) is seeded everywhere
+     * and is safe to run again. Demo data from the admin prototype is seeded in local and
+     * testing, or anywhere SEED_DEMO_DATA=true, and is skipped once it exists, so the whole
+     * seeder is safe to run on every deploy.
      */
     public function run(): void
     {
@@ -23,12 +24,17 @@ class DatabaseSeeder extends Seeder
             ContentTypeSeeder::class,
         ]);
 
-        if (app()->environment(['local', 'testing'])) {
+        if (self::shouldSeedDemoData() && ! Course::query()->where('code', 'MST')->exists()) {
             $this->call([
                 DemoCourseSeeder::class,
                 DemoInstitutionSeeder::class,
                 DemoLearnerSeeder::class,
             ]);
         }
+    }
+
+    public static function shouldSeedDemoData(): bool
+    {
+        return app()->environment(['local', 'testing']) || config('kalemon.seed_demo_data');
     }
 }

@@ -26,4 +26,20 @@ return [
     | On by default everywhere except production.
     */
     'api_docs_enabled' => (bool) env('API_DOCS_ENABLED', env('APP_ENV') !== 'production'),
+
+    /*
+    | The first platform owner, created by the seeders. In production set OWNER_PASSWORD;
+    | if it is missing, a random password is generated and printed once in the seed output.
+    */
+    'owner' => [
+        'name' => env('OWNER_NAME', 'سارة'),
+        'email' => env('OWNER_EMAIL', 'sara@kalemon.app'),
+        'password' => env('OWNER_PASSWORD'),
+    ],
+
+    /*
+    | Seed the prototype's demo data (demo courses, schools, learners, extra team members).
+    | Always on in local and testing; set SEED_DEMO_DATA=true to seed it on a server too.
+    */
+    'seed_demo_data' => (bool) env('SEED_DEMO_DATA', false),
 ];

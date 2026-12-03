@@ -17,7 +17,7 @@ class ContentTypeSeeder extends Seeder
      */
     public function run(): void
     {
-        $owner = User::query()->where('email', 'sara@kalemon.app')->first();
+        $owner = User::query()->where('email', config('kalemon.owner.email'))->first();
 
         $types = [
             ['فيديو', 'ف', true, [

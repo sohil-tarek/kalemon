@@ -38,8 +38,8 @@ class InstitutionController extends Controller
             ->allowedFilters(
                 AllowedFilter::exact('status'),
                 AllowedFilter::exact('country_code'),
-                AllowedFilter::callback('search', fn (Builder $query, mixed $value) => $query->where(
-                    'name', 'like', '%'.(is_array($value) ? implode(',', $value) : $value).'%'
+                AllowedFilter::callback('search', fn (Builder $query, mixed $value) => $query->whereLike(
+                    'name', '%'.(is_array($value) ? implode(',', $value) : $value).'%'
                 )),
             )
             ->allowedSorts('name', 'created_at', 'contract_end', 'student_seats')

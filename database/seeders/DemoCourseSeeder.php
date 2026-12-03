@@ -43,7 +43,7 @@ class DemoCourseSeeder extends Seeder
      */
     public function run(): void
     {
-        $this->owner = User::query()->where('email', 'sara@kalemon.app')->firstOrFail();
+        $this->owner = User::query()->where('email', config('kalemon.owner.email'))->firstOrFail();
         $this->editor = User::query()->where('email', 'mona@kalemon.app')->firstOrFail();
 
         $brand = Brand::query()->updateOrCreate(['code' => 'B'], ['name' => 'بارق']);
