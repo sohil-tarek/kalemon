@@ -1,0 +1,1236 @@
+openapi: 3.1.0
+info:
+  title: Kalemon API
+  version: "1.0.0"
+  description: |
+    Kalemon (كَلِمُن) — Arabic-learning platform API.
+
+    **Conventions** (full details in `docs/api-conventions.md`):
+    - Responses are **JSON:API** (`application/vnd.api+json`). Request bodies are plain JSON.
+    - Authenticate with `Authorization: Bearer <token>` from **POST /auth/login**. In this page, click **Authorize** and paste the token.
+    - Each token is limited to one audience: `platform`, `school` or `learner`.
+    - Send `Accept-Language: ar` (default) or `en` for translated messages and labels.
+    - Errors use the JSON:API `errors` array; each has a machine-readable `code`.
+    - Lists: `page[number]`, `page[size]` (max 100), `filter[...]`, `sort` (`-` = descending).
+
+    Local demo accounts (password `password`): `sara@kalemon.app` (owner), `mona@kalemon.app` (editor),
+    `khaled@kalemon.app` (support), `reem@kalemon.app` (analytics).
+servers:
+  - url: /api/v1
+    description: This server
+tags:
+  - name: Auth
+    description: Login, two-factor authentication, invitations, password reset. Shared by every audience.
+  - name: Shared
+    description: Lookups any logged-in user may read.
+  - name: Platform · Team
+    description: Platform team management (فريق المنصة). Owner only.
+  - name: Platform · Institutions
+    description: Schools (المؤسسات) — seats, contract, trial, courses switched on, school admins. Owner manages; support and analytics may read.
+
+security:
+  - bearerAuth: []
+
+paths:
+  # ───────────────────────────── Auth ─────────────────────────────
+  /auth/login:
+    post:
+      tags: [Auth]
+      summary: Log in with email and password
+      description: |
+        Returns a Bearer token. If the account has 2FA enabled, returns `meta.two_factor_required = true`
+        and a `challenge_token` instead — send it with a code to **POST /auth/two-factor/challenge**.
+        Rate limit: 5 requests per minute per email + IP.
+      operationId: login
+      security: []
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password]
+              properties:
+                email: { type: string, format: email, example: sara@kalemon.app }
+                password: { type: string, example: password }
+                device_name: { type: string, maxLength: 100, example: admin-web }
+      responses:
+        '200':
+          description: Logged in, or a second (2FA) step is needed.
+          content:
+            application/vnd.api+json:
+              schema:
+                oneOf:
+                  - $ref: '#/components/schemas/UserWithTokenDocument'
+                  - $ref: '#/components/schemas/TwoFactorRequiredDocument'
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/UnprocessableEntity' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+
+  /auth/two-factor/challenge:
+    post:
+      tags: [Auth]
+      summary: Second login step (2FA code or recovery code)
+      operationId: twoFactorChallenge
+      security: []
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [challenge_token]
+              description: Send either `code` or `recovery_code`.
+              properties:
+                challenge_token: { type: string }
+                code: { type: string, example: '123456', description: 6-digit code from the authenticator app }
+                recovery_code: { type: string, example: 'a1b2c-d3e4f', description: One-time recovery code }
+                device_name: { type: string, maxLength: 100 }
+      responses:
+        '200':
+          description: Logged in.
+          content:
+            application/vnd.api+json:
+              schema: { $ref: '#/components/schemas/UserWithTokenDocument' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/UnprocessableEntity' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+
+  /auth/invitations/{token}/accept:
+    post:
+      tags: [Auth]
+      summary: Accept an invitation (set a password and log in)
+      description: The `token` comes from the invitation email link. Links are valid for 7 days.
+      operationId: acceptInvitation
+      security: []
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+        - name: token
+          in: path
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [password, password_confirmation]
+              properties:
+                name: { type: string, maxLength: 150, example: أحمد الكبيسي }
+                password: { type: string, minLength: 8, description: At least 8 characters with letters and numbers, example: secret123 }
+                password_confirmation: { type: string, example: secret123 }
+                device_name: { type: string, maxLength: 100 }
+      responses:
+        '200':
+          description: Account activated and logged in.
+          content:
+            application/vnd.api+json:
+              schema: { $ref: '#/components/schemas/UserWithTokenDocument' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '410':
+          description: '`INVITATION_EXPIRED` or `INVITATION_USED`.'
+          content:
+            application/vnd.api+json:
+              schema: { $ref: '#/components/schemas/ErrorDocument' }
+        '422': { $ref: '#/components/responses/UnprocessableEntity' }
+
+  /auth/forgot-password:
+    post:
+      tags: [Auth]
+      summary: Email a password reset link
+      description: Always returns 202, whether or not the email exists.
+      operationId: forgotPassword
+      security: []
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email]
+              properties:
+                email: { type: string, format: email }
+      responses:
+        '202':
+          description: Accepted.
+          content:
+            application/vnd.api+json:
+              schema: { $ref: '#/components/schemas/MessageDocument' }
+        '422': { $ref: '#/components/responses/UnprocessableEntity' }
+
+  /auth/reset-password:
+    post:
+      tags: [Auth]
+      summary: Set a new password with the emailed token
+      description: All of the user's existing tokens are revoked.
+      operationId: resetPassword
+      security: []
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [token, email, password, password_confirmation]
+              properties:
+                token: { type: string }
+                email: { type: string, format: email }
+                password: { type: string, minLength: 8 }
+                password_confirmation: { type: string }
+      responses:
+        '200':
+          description: Password changed.
+          content:
+            application/vnd.api+json:
+              schema: { $ref: '#/components/schemas/MessageDocument' }
+        '422': { $ref: '#/components/responses/UnprocessableEntity' }
+
+  /auth/me:
+    get:
+      tags: [Auth]
+      summary: The logged-in user
+      operationId: me
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+      responses:
+        '200':
+          description: The user and the current token's abilities.
+          content:
+            application/vnd.api+json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/UserDocument'
+                  - type: object
+                    properties:
+                      meta:
+                        type: object
+                        properties:
+                          abilities: { type: array, items: { type: string }, example: [platform] }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /auth/logout:
+    post:
+      tags: [Auth]
+      summary: Revoke the current token
+      operationId: logout
+      responses:
+        '204': { description: Logged out. }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+
+  /auth/two-factor/enable:
+    post:
+      tags: [Auth]
+      summary: Start 2FA setup
+      description: Show `otpauth_uri` as a QR code, then call **confirm** with the first code from the app.
+      operationId: enableTwoFactor
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+      responses:
+        '200':
+          description: Secret created (2FA is not active until confirmed).
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  meta:
+                    type: object
+                    properties:
+                      secret: { type: string, example: JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP }
+                      otpauth_uri: { type: string, example: 'otpauth://totp/Kalemon:sara%40kalemon.app?secret=...&issuer=Kalemon&digits=6&period=30' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+  /auth/two-factor/confirm:
+    post:
+      tags: [Auth]
+      summary: Finish 2FA setup
+      description: Returns 8 recovery codes. They are shown **only this once**.
+      operationId: confirmTwoFactor
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [code]
+              properties:
+                code: { type: string, example: '123456' }
+      responses:
+        '200':
+          description: 2FA is on.
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  meta:
+                    type: object
+                    properties:
+                      two_factor_enabled: { type: boolean, example: true }
+                      recovery_codes: { type: array, items: { type: string }, example: [a1b2c-d3e4f, g5h6i-j7k8l] }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/UnprocessableEntity' }
+
+  /auth/two-factor:
+    delete:
+      tags: [Auth]
+      summary: Turn 2FA off
+      description: Needs the current password. Not allowed for school admins (`TWO_FACTOR_MANDATORY`).
+      operationId: disableTwoFactor
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [password]
+              properties:
+                password: { type: string }
+      responses:
+        '204': { description: 2FA is off. }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/UnprocessableEntity' }
+
+  # ───────────────────────────── Shared ─────────────────────────────
+  /enums:
+    get:
+      tags: [Shared]
+      summary: Every enum with translated labels
+      description: Use this to fill dropdowns and to show labels — never hard-code them in the client.
+      operationId: listEnums
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+      responses:
+        '200':
+          description: One resource per enum.
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        type: { type: string, example: enums }
+                        id: { type: string, example: institution_status }
+                        attributes:
+                          type: object
+                          properties:
+                            options:
+                              type: array
+                              items:
+                                type: object
+                                properties:
+                                  value: { type: string, example: trial }
+                                  label: { type: string, example: تجريبية }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+
+  /countries:
+    get:
+      tags: [Shared]
+      summary: All countries, sorted by name in the request language
+      operationId: listCountries
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+      responses:
+        '200':
+          description: Countries.
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/CountryResource' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+
+  # ─────────────────────────── Platform · Team ───────────────────────────
+  /platform/team:
+    get:
+      tags: [Platform · Team]
+      summary: List team members
+      operationId: listTeamMembers
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+        - name: filter[platform_role]
+          in: query
+          description: Comma-separated = OR.
+          schema: { type: string, example: 'central_content_editor,technical_support' }
+        - name: filter[status]
+          in: query
+          schema: { type: string, example: active }
+        - name: filter[search]
+          in: query
+          description: Part of the name or email.
+          schema: { type: string, example: mona }
+        - name: sort
+          in: query
+          description: 'name, email, created_at, last_active_at. Prefix with `-` for descending. Default: name.'
+          schema: { type: string, example: -last_active_at }
+        - $ref: '#/components/parameters/PageNumber'
+        - $ref: '#/components/parameters/PageSize'
+      responses:
+        '200':
+          description: A page of members.
+          content:
+            application/vnd.api+json:
+              schema: { $ref: '#/components/schemas/UserCollectionDocument' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    post:
+      tags: [Platform · Team]
+      summary: Invite a new member
+      description: Creates an `invited` account and emails a link valid for 7 days. Audited as `team.member_invited`.
+      operationId: inviteTeamMember
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, email, platform_role]
+              properties:
+                name: { type: string, maxLength: 150, example: منى }
+                email: { type: string, format: email, example: mona@kalemon.app }
+                platform_role: { $ref: '#/components/schemas/PlatformRole' }
+      responses:
+        '201':
+          description: Invited.
+          content:
+            application/vnd.api+json:
+              schema: { $ref: '#/components/schemas/UserDocument' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/UnprocessableEntity' }
+
+  /platform/team/{member}:
+    parameters:
+      - $ref: '#/components/parameters/MemberId'
+    get:
+      tags: [Platform · Team]
+      summary: View one member
+      operationId: showTeamMember
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+      responses:
+        '200':
+          description: The member.
+          content:
+            application/vnd.api+json:
+              schema: { $ref: '#/components/schemas/UserDocument' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    patch:
+      tags: [Platform · Team]
+      summary: Rename a member or change their role
+      description: |
+        Send only the fields to change. You cannot change your own role (`CANNOT_CHANGE_OWN_ACCOUNT`),
+        and the last active owner cannot be demoted (`LAST_OWNER`). Audited with before/after values.
+      operationId: updateTeamMember
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name: { type: string, maxLength: 150 }
+                platform_role: { $ref: '#/components/schemas/PlatformRole' }
+      responses:
+        '200':
+          description: Updated.
+          content:
+            application/vnd.api+json:
+              schema: { $ref: '#/components/schemas/UserDocument' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/UnprocessableEntity' }
+
+  /platform/team/{member}/suspend:
+    parameters:
+      - $ref: '#/components/parameters/MemberId'
+    post:
+      tags: [Platform · Team]
+      summary: Suspend a member (إيقاف)
+      description: The member is logged out everywhere. Not allowed on yourself or on the last active owner.
+      operationId: suspendTeamMember
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+      responses:
+        '200':
+          description: Suspended.
+          content:
+            application/vnd.api+json:
+              schema: { $ref: '#/components/schemas/UserDocument' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+  /platform/team/{member}/activate:
+    parameters:
+      - $ref: '#/components/parameters/MemberId'
+    post:
+      tags: [Platform · Team]
+      summary: Lift a suspension
+      description: A member who never accepted their invitation goes back to `invited`.
+      operationId: activateTeamMember
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+      responses:
+        '200':
+          description: Reactivated.
+          content:
+            application/vnd.api+json:
+              schema: { $ref: '#/components/schemas/UserDocument' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /platform/team/{member}/resend-invitation:
+    parameters:
+      - $ref: '#/components/parameters/MemberId'
+    post:
+      tags: [Platform · Team]
+      summary: Resend the invitation (إعادة إرسال الدعوة)
+      description: Only while the member is `invited`. The old link stops working; the new one is valid for 7 days.
+      operationId: resendTeamInvitation
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+      responses:
+        '200':
+          description: Sent.
+          content:
+            application/vnd.api+json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/UserDocument'
+                  - type: object
+                    properties:
+                      meta:
+                        type: object
+                        properties:
+                          invitation_expires_at: { type: string, format: date-time }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  # ──────────────────────── Platform · Institutions ────────────────────────
+  /platform/institutions:
+    get:
+      tags: [Platform · Institutions]
+      summary: List institutions
+      description: Every item includes seat usage (`used_student_seats`, `used_teacher_seats`) and `meta.can`.
+      operationId: listInstitutions
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+        - name: filter[status]
+          in: query
+          description: active, trial, suspended (comma = OR).
+          schema: { type: string, example: 'active,trial' }
+        - name: filter[country_code]
+          in: query
+          schema: { type: string, example: AE }
+        - name: filter[search]
+          in: query
+          description: Part of the name.
+          schema: { type: string }
+        - name: sort
+          in: query
+          description: 'name, created_at, contract_end, student_seats. Default: name.'
+          schema: { type: string, example: -created_at }
+        - name: include
+          in: query
+          description: 'country, courses, admins, admins.user'
+          schema: { type: string, example: 'country,admins.user' }
+        - $ref: '#/components/parameters/PageNumber'
+        - $ref: '#/components/parameters/PageSize'
+      responses:
+        '200':
+          description: A page of institutions.
+          content:
+            application/vnd.api+json:
+              schema: { $ref: '#/components/schemas/InstitutionCollectionDocument' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    post:
+      tags: [Platform · Institutions]
+      summary: Create an institution (the 5-step wizard in one request)
+      description: |
+        Creates the school, switches on the chosen **published** courses, and invites the first school admin
+        (link valid 7 days; 2FA required at first login). With a trial, the status is `trial` and
+        `contract_start` must be on or after the trial's end. Audited as `institution.created`.
+      operationId: createInstitution
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/InstitutionWizard' }
+      responses:
+        '201':
+          description: Created.
+          content:
+            application/vnd.api+json:
+              schema: { $ref: '#/components/schemas/InstitutionDocument' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/UnprocessableEntity' }
+
+  /platform/institutions/validate:
+    post:
+      tags: [Platform · Institutions]
+      summary: Check one wizard step without saving
+      description: |
+        Send the fields of one step. Steps: **1** name, country_code, timezone · **2** seats and contract dates ·
+        **3** trial · **4** course_ids · **5** school_admin.
+      operationId: validateInstitutionStep
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+        - name: step
+          in: query
+          required: true
+          schema: { type: integer, minimum: 1, maximum: 5, example: 1 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/InstitutionWizard' }
+      responses:
+        '204': { description: The step is valid. }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/UnprocessableEntity' }
+
+  /platform/institutions/{institution}:
+    parameters:
+      - $ref: '#/components/parameters/InstitutionId'
+    get:
+      tags: [Platform · Institutions]
+      summary: View an institution
+      operationId: showInstitution
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+      responses:
+        '200':
+          description: The institution.
+          content:
+            application/vnd.api+json:
+              schema: { $ref: '#/components/schemas/InstitutionDocument' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    patch:
+      tags: [Platform · Institutions]
+      summary: Edit an institution
+      description: Send only the fields to change. Seats cannot go below current usage (`SEATS_BELOW_USAGE`, with `meta.used`). Audited with before/after values.
+      operationId: updateInstitution
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name: { type: string, maxLength: 190 }
+                country_code: { type: string, example: AE }
+                timezone: { type: string, example: Asia/Dubai }
+                student_seats: { type: integer, minimum: 1 }
+                teacher_seats: { type: integer, minimum: 1 }
+                contract_start: { type: string, format: date }
+                contract_end: { type: string, format: date }
+                trial_ends_at: { type: [string, 'null'], format: date }
+      responses:
+        '200':
+          description: Updated.
+          content:
+            application/vnd.api+json:
+              schema: { $ref: '#/components/schemas/InstitutionDocument' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/UnprocessableEntity' }
+
+  /platform/institutions/{institution}/suspend:
+    parameters:
+      - $ref: '#/components/parameters/InstitutionId'
+    post:
+      tags: [Platform · Institutions]
+      summary: Suspend an institution (تعليق)
+      description: Nothing is deleted. The school portal will refuse access while suspended.
+      operationId: suspendInstitution
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                reason: { type: string, maxLength: 500, example: انتهاء العقد }
+      responses:
+        '200':
+          description: Suspended.
+          content:
+            application/vnd.api+json:
+              schema: { $ref: '#/components/schemas/InstitutionDocument' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /platform/institutions/{institution}/activate:
+    parameters:
+      - $ref: '#/components/parameters/InstitutionId'
+    post:
+      tags: [Platform · Institutions]
+      summary: Lift a suspension
+      description: Goes back to `trial` if the trial has not ended, otherwise `active`.
+      operationId: activateInstitution
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+      responses:
+        '200':
+          description: Reactivated.
+          content:
+            application/vnd.api+json:
+              schema: { $ref: '#/components/schemas/InstitutionDocument' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /platform/institutions/{institution}/courses:
+    parameters:
+      - $ref: '#/components/parameters/InstitutionId'
+    get:
+      tags: [Platform · Institutions]
+      summary: Courses switched on (or previously on) for the institution
+      description: Each course has `meta.enablement` (`is_enabled`, `enabled_at`, `disabled_at`).
+      operationId: listInstitutionCourses
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+      responses:
+        '200':
+          description: Courses.
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/CourseResource' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /platform/institutions/{institution}/courses/{course}/enable:
+    parameters:
+      - $ref: '#/components/parameters/InstitutionId'
+      - $ref: '#/components/parameters/CourseId'
+    post:
+      tags: [Platform · Institutions]
+      summary: Switch a course on for the institution
+      description: Only courses with a published version (`COURSE_NOT_PUBLISHED`). Progress archived by an earlier switch-off is restored.
+      operationId: enableInstitutionCourse
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+      responses:
+        '200':
+          description: Switched on.
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/CourseResource' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+  /platform/institutions/{institution}/courses/{course}/disable:
+    parameters:
+      - $ref: '#/components/parameters/InstitutionId'
+      - $ref: '#/components/parameters/CourseId'
+    post:
+      tags: [Platform · Institutions]
+      summary: Switch a course off for the institution
+      description: Students' progress in the course is **archived, never deleted** (rule 11). The audit row records how many enrollments were archived.
+      operationId: disableInstitutionCourse
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+      responses:
+        '200':
+          description: Switched off.
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/CourseResource' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /platform/institutions/{institution}/admins:
+    parameters:
+      - $ref: '#/components/parameters/InstitutionId'
+    get:
+      tags: [Platform · Institutions]
+      summary: School admins of the institution
+      operationId: listInstitutionAdmins
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+        - name: include
+          in: query
+          schema: { type: string, example: user }
+      responses:
+        '200':
+          description: Admins.
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/InstitutionMemberResource' }
+                  included:
+                    type: array
+                    items: { $ref: '#/components/schemas/UserResource' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    post:
+      tags: [Platform · Institutions]
+      summary: Invite another school admin
+      operationId: inviteInstitutionAdmin
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, email]
+              properties:
+                name: { type: string, maxLength: 150, example: هدى السالم }
+                email: { type: string, format: email, example: huda@school.example }
+      responses:
+        '201':
+          description: Invited.
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/InstitutionMemberResource' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/UnprocessableEntity' }
+
+  /platform/institutions/{institution}/admins/{admin}/resend-invitation:
+    parameters:
+      - $ref: '#/components/parameters/InstitutionId'
+      - name: admin
+        in: path
+        required: true
+        description: Id of a school-admin membership of this institution.
+        schema: { type: integer }
+    post:
+      tags: [Platform · Institutions]
+      summary: Resend a school admin's invitation
+      description: Only while the admin has not accepted (`INVITATION_USED` otherwise). The old link stops working.
+      operationId: resendInstitutionAdminInvitation
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+      responses:
+        '200':
+          description: Sent.
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/InstitutionMemberResource' }
+                  meta:
+                    type: object
+                    properties:
+                      invitation_expires_at: { type: string, format: date-time }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      description: Token from POST /auth/login (the part after "Bearer ").
+
+  parameters:
+    AcceptLanguage:
+      name: Accept-Language
+      in: header
+      required: false
+      schema: { type: string, enum: [ar, en], default: ar }
+    PageNumber:
+      name: page[number]
+      in: query
+      schema: { type: integer, minimum: 1, default: 1 }
+    PageSize:
+      name: page[size]
+      in: query
+      schema: { type: integer, minimum: 1, maximum: 100, default: 25 }
+    InstitutionId:
+      name: institution
+      in: path
+      required: true
+      schema: { type: integer, example: 1 }
+    CourseId:
+      name: course
+      in: path
+      required: true
+      schema: { type: integer, example: 1 }
+    MemberId:
+      name: member
+      in: path
+      required: true
+      description: Id of a platform-team user.
+      schema: { type: integer, example: 2 }
+
+  schemas:
+    PlatformRole:
+      type: string
+      enum: [owner, central_content_editor, technical_support, platform_analytics]
+    UserStatus:
+      type: string
+      enum: [invited, active, suspended]
+
+    InstitutionStatus:
+      type: string
+      enum: [active, trial, suspended]
+    InstitutionResource:
+      type: object
+      properties:
+        type: { type: string, example: institutions }
+        id: { type: string, example: '1' }
+        attributes:
+          type: object
+          properties:
+            name: { type: string, example: المدرسة الدولية }
+            country_code: { type: string, example: AE }
+            timezone: { type: string, example: Asia/Dubai }
+            status: { $ref: '#/components/schemas/InstitutionStatus' }
+            status_label: { type: string, example: نشطة }
+            trial_ends_at: { type: [string, 'null'], format: date }
+            student_seats: { type: integer, example: 320 }
+            teacher_seats: { type: integer, example: 20 }
+            used_student_seats: { type: integer, example: 286 }
+            used_teacher_seats: { type: integer, example: 14 }
+            groups_count: { type: integer, example: 12 }
+            enabled_courses_count: { type: integer, example: 2 }
+            contract_start: { type: [string, 'null'], format: date, example: '2027-01-01' }
+            contract_end: { type: [string, 'null'], format: date, example: '2027-12-31' }
+            created_at: { type: string, format: date-time }
+        relationships:
+          type: object
+          description: Present for each relationship named in `include`.
+        meta:
+          type: object
+          properties:
+            can:
+              type: object
+              properties:
+                update: { type: boolean }
+                suspend: { type: boolean }
+                activate: { type: boolean }
+                manage_courses: { type: boolean }
+    InstitutionDocument:
+      type: object
+      properties:
+        data: { $ref: '#/components/schemas/InstitutionResource' }
+        included:
+          type: array
+          items: { type: object }
+    InstitutionCollectionDocument:
+      type: object
+      properties:
+        data:
+          type: array
+          items: { $ref: '#/components/schemas/InstitutionResource' }
+        included:
+          type: array
+          items: { type: object }
+        links: { $ref: '#/components/schemas/PaginationLinks' }
+        meta: { $ref: '#/components/schemas/PaginationMeta' }
+    InstitutionWizard:
+      type: object
+      required: [name, country_code, timezone, student_seats, teacher_seats, contract_start, contract_end, school_admin]
+      properties:
+        name: { type: string, maxLength: 190, example: المدرسة الدولية }
+        country_code: { type: string, example: AE }
+        timezone: { type: string, example: Asia/Dubai }
+        student_seats: { type: integer, minimum: 1, example: 320 }
+        teacher_seats: { type: integer, minimum: 1, example: 20 }
+        contract_start: { type: string, format: date, example: '2027-01-01' }
+        contract_end: { type: string, format: date, example: '2027-12-31' }
+        trial:
+          type: object
+          properties:
+            enabled: { type: boolean, example: false }
+            days: { type: integer, minimum: 1, maximum: 90, example: 30 }
+        course_ids:
+          type: array
+          description: Published courses to switch on.
+          items: { type: integer }
+          example: [1]
+        school_admin:
+          type: object
+          required: [name, email]
+          properties:
+            name: { type: string, example: أحمد الكبيسي }
+            email: { type: string, format: email, example: ahmed@intl-school.example }
+    CourseResource:
+      type: object
+      properties:
+        type: { type: string, example: courses }
+        id: { type: string, example: '1' }
+        attributes:
+          type: object
+          properties:
+            code: { type: string, example: MST }
+            name: { type: string, example: المستويات }
+            description: { type: [string, 'null'] }
+            category: { type: string, enum: [children_only, all_ages, adults] }
+            category_label: { type: string }
+            division_type: { type: string, enum: [levels, grades, stages, custom] }
+            division_type_label: { type: string }
+            status: { type: string, enum: [available, under_construction] }
+            status_label: { type: string }
+            visible_to_all_schools: { type: boolean }
+            is_published: { type: boolean }
+        meta:
+          type: object
+          properties:
+            enablement:
+              type: object
+              description: Only when listed for an institution.
+              properties:
+                is_enabled: { type: boolean }
+                enabled_at: { type: [string, 'null'], format: date-time }
+                disabled_at: { type: [string, 'null'], format: date-time }
+    InstitutionMemberResource:
+      type: object
+      properties:
+        type: { type: string, example: institution_members }
+        id: { type: string, example: '5' }
+        attributes:
+          type: object
+          properties:
+            role: { type: string, enum: [school_admin, teacher] }
+            role_label: { type: string, example: مدير المدرسة }
+            status: { $ref: '#/components/schemas/UserStatus' }
+            status_label: { type: string }
+            created_at: { type: string, format: date-time }
+        relationships:
+          type: object
+          properties:
+            user:
+              type: object
+              properties:
+                data:
+                  type: object
+                  properties:
+                    type: { type: string, example: users }
+                    id: { type: string }
+
+    UserResource:
+      type: object
+      properties:
+        type: { type: string, example: users }
+        id: { type: string, example: '1' }
+        attributes:
+          type: object
+          properties:
+            name: { type: [string, 'null'], example: سارة }
+            email: { type: string, example: sara@kalemon.app }
+            account_type: { type: string, enum: [platform, school, learner, guardian] }
+            account_type_label: { type: string, example: منصة }
+            platform_role: { oneOf: [{ $ref: '#/components/schemas/PlatformRole' }, { type: 'null' }] }
+            platform_role_label: { type: [string, 'null'], example: مالكة المنصة }
+            status: { $ref: '#/components/schemas/UserStatus' }
+            status_label: { type: string, example: نشط }
+            locale: { type: string, example: ar }
+            two_factor_enabled: { type: boolean }
+            last_active_at: { type: [string, 'null'], format: date-time }
+            created_at: { type: string, format: date-time }
+        meta:
+          type: object
+          description: Present for platform-team members when the viewer is on the platform team.
+          properties:
+            can:
+              type: object
+              properties:
+                update: { type: boolean }
+                suspend: { type: boolean }
+                activate: { type: boolean }
+                resend_invitation: { type: boolean }
+    UserDocument:
+      type: object
+      properties:
+        data: { $ref: '#/components/schemas/UserResource' }
+    UserWithTokenDocument:
+      type: object
+      properties:
+        data: { $ref: '#/components/schemas/UserResource' }
+        meta:
+          type: object
+          properties:
+            token: { type: string, example: '1|aBcDeFgHiJkLmNoPqRsTuVwXyZ' }
+            token_type: { type: string, example: Bearer }
+            audience: { type: string, enum: [platform, school, learner] }
+    TwoFactorRequiredDocument:
+      type: object
+      properties:
+        meta:
+          type: object
+          properties:
+            two_factor_required: { type: boolean, example: true }
+            challenge_token: { type: string }
+            expires_in: { type: integer, example: 300, description: Seconds }
+    UserCollectionDocument:
+      type: object
+      properties:
+        data:
+          type: array
+          items: { $ref: '#/components/schemas/UserResource' }
+        links: { $ref: '#/components/schemas/PaginationLinks' }
+        meta: { $ref: '#/components/schemas/PaginationMeta' }
+    CountryResource:
+      type: object
+      properties:
+        type: { type: string, example: countries }
+        id: { type: string, example: AE }
+        attributes:
+          type: object
+          properties:
+            name: { type: string, example: الإمارات }
+            name_ar: { type: string, example: الإمارات }
+            name_en: { type: string, example: United Arab Emirates }
+    MessageDocument:
+      type: object
+      properties:
+        meta:
+          type: object
+          properties:
+            message: { type: string }
+    PaginationLinks:
+      type: object
+      properties:
+        first: { type: [string, 'null'] }
+        last: { type: [string, 'null'] }
+        prev: { type: [string, 'null'] }
+        next: { type: [string, 'null'] }
+    PaginationMeta:
+      type: object
+      properties:
+        current_page: { type: integer, example: 1 }
+        per_page: { type: integer, example: 25 }
+        total: { type: integer, example: 4 }
+        last_page: { type: integer, example: 1 }
+        from: { type: [integer, 'null'] }
+        to: { type: [integer, 'null'] }
+
+    Error:
+      type: object
+      properties:
+        status: { type: string, example: '409' }
+        code: { type: string, example: LAST_OWNER }
+        title: { type: string, example: تعارض مع قواعد العمل }
+        detail: { type: string, example: يجب أن يبقى مالك نشط واحد على الأقل للمنصة. }
+        source:
+          type: object
+          properties:
+            pointer: { type: string, example: /email }
+    ErrorDocument:
+      type: object
+      properties:
+        errors:
+          type: array
+          items: { $ref: '#/components/schemas/Error' }
+        meta: { type: object, description: Extra details for some errors (e.g. failed publish checks). }
+
+  responses:
+    BadRequest:
+      description: '`BAD_REQUEST` — e.g. a filter, sort or include that is not allowed.'
+      content:
+        application/vnd.api+json:
+          schema: { $ref: '#/components/schemas/ErrorDocument' }
+    Unauthenticated:
+      description: '`UNAUTHENTICATED` — missing or invalid token.'
+      content:
+        application/vnd.api+json:
+          schema: { $ref: '#/components/schemas/ErrorDocument' }
+    Forbidden:
+      description: '`FORBIDDEN`, `ACCOUNT_SUSPENDED` or `ACCOUNT_NOT_ACTIVATED`.'
+      content:
+        application/vnd.api+json:
+          schema: { $ref: '#/components/schemas/ErrorDocument' }
+    NotFound:
+      description: '`NOT_FOUND`.'
+      content:
+        application/vnd.api+json:
+          schema: { $ref: '#/components/schemas/ErrorDocument' }
+    Conflict:
+      description: A business rule blocked the action. `code` says which (see docs/api-conventions.md §7).
+      content:
+        application/vnd.api+json:
+          schema: { $ref: '#/components/schemas/ErrorDocument' }
+    UnprocessableEntity:
+      description: '`VALIDATION_FAILED` (one error per field, with `source.pointer`) or a 422 business code such as `INVALID_CREDENTIALS`.'
+      content:
+        application/vnd.api+json:
+          schema: { $ref: '#/components/schemas/ErrorDocument' }
+    TooManyRequests:
+      description: '`TOO_MANY_REQUESTS`.'
+      content:
+        application/vnd.api+json:
+          schema: { $ref: '#/components/schemas/ErrorDocument' }

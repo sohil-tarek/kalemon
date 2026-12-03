@@ -1,0 +1,107 @@
+<?php
+
+namespace App\Models;
+
+use App\Enums\LearnerStatus;
+use Database\Factories\LearnerFactory;
+use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+
+/**
+ * A school student (institution_id set) or an independent learner (institution_id null).
+ */
+#[Fillable(['user_id', 'institution_id', 'guardian_id', 'name', 'birth_year', 'is_adult', 'country_code', 'status', 'last_active_at'])]
+class Learner extends Model
+{
+    /** @use HasFactory<LearnerFactory> */
+    use HasFactory;
+
+    /**
+     * @return array<string, string>
+     */
+    protected function casts(): array
+    {
+        return [
+            'status' => LearnerStatus::class,
+            'is_adult' => 'boolean',
+            'birth_year' => 'integer',
+            'last_active_at' => 'datetime',
+        ];
+    }
+
+    /**
+     * @return BelongsTo<User, $this>
+     */
+    public function user(): BelongsTo
+    {
+        return $this->belongsTo(User::class);
+    }
+
+    /**
+     * @return BelongsTo<Institution, $this>
+     */
+    public function institution(): BelongsTo
+    {
+        return $this->belongsTo(Institution::class);
+    }
+
+    /**
+     * @return BelongsTo<User, $this>
+     */
+    public function guardian(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'guardian_id');
+    }
+
+    /**
+     * @return BelongsTo<Country, $this>
+     */
+    public function country(): BelongsTo
+    {
+        return $this->belongsTo(Country::class, 'country_code', 'code');
+    }
+
+    /**
+     * @return HasMany<Enrollment, $this>
+     */
+    public function enrollments(): HasMany
+    {
+        return $this->hasMany(Enrollment::class);
+    }
+
+    /**
+     * @return BelongsToMany<LearnerGroup, $this>
+     */
+    public function groups(): BelongsToMany
+    {
+        return $this->belongsToMany(LearnerGroup::class, 'learner_group_learner');
+    }
+
+    /**
+     * @return HasMany<ExamAttempt, $this>
+     */
+    public function examAttempts(): HasMany
+    {
+        return $this->hasMany(ExamAttempt::class);
+    }
+
+    /**
+     * @return HasMany<OutcomeMastery, $this>
+     */
+    public function mastery(): HasMany
+    {
+        return $this->hasMany(OutcomeMastery::class);
+    }
+
+    /**
+     * Whether the learner signed up directly with the platform.
+     */
+    public function isIndependent(): bool
+    {
+        return $this->institution_id === null;
+    }
+}
