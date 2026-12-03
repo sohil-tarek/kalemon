@@ -16,13 +16,20 @@ use App\Models\InstitutionMember;
 use App\Models\Learner;
 use App\Models\Lesson;
 use App\Models\User;
+use Database\Seeders\Concerns\DemoNames;
 use Illuminate\Database\Seeder;
+use Illuminate\Support\Collection;
 
 class DemoInstitutionSeeder extends Seeder
 {
+    use DemoNames;
+
     /**
      * Three demo schools from the prototype (two active, one on trial), their admins,
-     * a few teachers and students, one class group, and two open school requests.
+     * teachers and students, one class group, and two open school requests.
+     *
+     * Resumable: every step only adds what is missing, so a run that stopped halfway
+     * is completed by the next run. Uses no factories (Faker is not installed in production).
      */
     public function run(): void
     {
@@ -30,8 +37,7 @@ class DemoInstitutionSeeder extends Seeder
         $levels = Course::query()->where('code', 'MST')->firstOrFail();
         $k12 = Course::query()->where('code', 'K12')->firstOrFail();
 
-        $international = $this->createInstitution($owner, [
-            'name' => 'المدرسة الدولية',
+        $international = $this->institution($owner, 'المدرسة الدولية', [
             'country_code' => 'AE',
             'timezone' => 'Asia/Dubai',
             'status' => InstitutionStatus::Active,
@@ -40,10 +46,9 @@ class DemoInstitutionSeeder extends Seeder
             'contract_start' => '2027-01-01',
             'contract_end' => '2027-12-31',
         ], [$levels, $k12]);
-        $ahmed = $this->createMember($international, 'أحمد الكبيسي', 'ahmed@intl-school.example', InstitutionRole::SchoolAdmin);
+        $ahmed = $this->member($international, 'أحمد الكبيسي', 'ahmed@intl-school.example', InstitutionRole::SchoolAdmin);
 
-        $malaysia = $this->createInstitution($owner, [
-            'name' => 'مدرسة النور الدولية',
+        $malaysia = $this->institution($owner, 'مدرسة النور الدولية', [
             'country_code' => 'MY',
             'timezone' => 'Asia/Kuala_Lumpur',
             'status' => InstitutionStatus::Active,
@@ -52,10 +57,9 @@ class DemoInstitutionSeeder extends Seeder
             'contract_start' => '2027-01-01',
             'contract_end' => '2027-12-31',
         ], [$levels]);
-        $aisha = $this->createMember($malaysia, 'عائشة عبد الله', 'aisha@alnoor-school.example', InstitutionRole::SchoolAdmin);
+        $aisha = $this->member($malaysia, 'عائشة عبد الله', 'aisha@alnoor-school.example', InstitutionRole::SchoolAdmin);
 
-        $jakarta = $this->createInstitution($owner, [
-            'name' => 'مدرسة جاكرتا العربية',
+        $jakarta = $this->institution($owner, 'مدرسة جاكرتا العربية', [
             'country_code' => 'ID',
             'timezone' => 'Asia/Jakarta',
             'status' => InstitutionStatus::Trial,
@@ -65,36 +69,33 @@ class DemoInstitutionSeeder extends Seeder
             'contract_start' => now()->addDays(30)->toDateString(),
             'contract_end' => now()->addDays(30)->addYear()->toDateString(),
         ], [$levels]);
-        $this->createMember($jakarta, 'رحمة سوسانتو', 'rahma@jakarta-arabic.example', InstitutionRole::SchoolAdmin, UserStatus::Invited);
+        $this->member($jakarta, 'رحمة سوسانتو', 'rahma@jakarta-arabic.example', InstitutionRole::SchoolAdmin, UserStatus::Invited);
 
         $teachers = collect(['فاطمة الزهراء', 'يوسف المنصوري', 'هدى السالم'])->map(
-            fn (string $name, int $i): InstitutionMember => $this->createMember($international, $name, "teacher{$i}@intl-school.example", InstitutionRole::Teacher)
+            fn (string $name, int $i): InstitutionMember => $this->member($international, $name, "teacher{$i}@intl-school.example", InstitutionRole::Teacher)
         );
 
-        $students = Learner::factory()->count(24)->student($international)->create(['status' => LearnerStatus::Active]);
-        Learner::factory()->count(8)->student($malaysia)->create(['status' => LearnerStatus::Active]);
+        $students = $this->students($international, 24, offset: 0);
+        $this->students($malaysia, 8, offset: 40);
 
-        $group = $international->groups()->create([
+        $group = $international->groups()->firstOrCreate(['name' => 'الصف الرابع (أ)'], [
             'course_id' => $levels->id,
-            'name' => 'الصف الرابع (أ)',
             'teaching_mode' => TeachingMode::InClass,
         ]);
-        $group->learners()->attach($students->take(12)->pluck('id'));
-        $group->teachers()->attach($teachers->first()->id);
+        $group->learners()->syncWithoutDetaching($students->take(12)->pluck('id'));
+        $group->teachers()->syncWithoutDetaching([$teachers->first()->id]);
 
-        $international->schoolRequests()->create([
+        $international->schoolRequests()->firstOrCreate(['title' => 'خطأ في تشكيل كلمة في درس صوت «م»'], [
             'submitted_by' => $ahmed->user_id,
             'type' => SchoolRequestType::ContentReport,
-            'title' => 'خطأ في تشكيل كلمة في درس صوت «م»',
             'details' => 'كلمة «مدرسة» تظهر بدون تشكيل في عنصر المفردات.',
             'related_lesson_uid' => Lesson::query()->where('code', 'L1-01-01')->value('uid'),
             'status' => SchoolRequestStatus::Open,
         ]);
 
-        $malaysia->schoolRequests()->create([
+        $malaysia->schoolRequests()->firstOrCreate(['title' => 'زيادة مقاعد المعلمين'], [
             'submitted_by' => $aisha->user_id,
             'type' => SchoolRequestType::Seats,
-            'title' => 'زيادة مقاعد المعلمين',
             'details' => 'نحتاج معلّمَين إضافيين للفصل الدراسي الثاني.',
             'requested_value' => ['teacher_seats' => ['from' => 10, 'to' => 12]],
             'status' => SchoolRequestStatus::Open,
@@ -105,32 +106,51 @@ class DemoInstitutionSeeder extends Seeder
      * @param  array<string, mixed>  $attributes
      * @param  list<Course>  $courses
      */
-    private function createInstitution(User $owner, array $attributes, array $courses): Institution
+    private function institution(User $owner, string $name, array $attributes, array $courses): Institution
     {
-        $institution = Institution::query()->create([...$attributes, 'created_by' => $owner->id]);
+        $institution = Institution::query()->firstOrCreate(['name' => $name], [...$attributes, 'created_by' => $owner->id]);
 
         foreach ($courses as $course) {
-            $institution->courses()->attach($course->id, [
+            $institution->courses()->syncWithoutDetaching([$course->id => [
                 'is_enabled' => true,
                 'enabled_at' => now(),
                 'enabled_by' => $owner->id,
-            ]);
+            ]]);
         }
 
         return $institution;
     }
 
-    private function createMember(Institution $institution, string $name, string $email, InstitutionRole $role, UserStatus $status = UserStatus::Active): InstitutionMember
+    private function member(Institution $institution, string $name, string $email, InstitutionRole $role, UserStatus $status = UserStatus::Active): InstitutionMember
     {
-        $user = User::query()->create([
+        $user = User::query()->firstOrCreate(['email' => $email], [
             'type' => UserType::School,
             'name' => $name,
-            'email' => $email,
             'password' => $status === UserStatus::Active ? 'password' : null,
             'status' => $status,
             'locale' => 'ar',
         ]);
 
-        return $institution->members()->create(['user_id' => $user->id, 'role' => $role, 'status' => $status]);
+        return $institution->members()->firstOrCreate(['user_id' => $user->id], ['role' => $role, 'status' => $status]);
+    }
+
+    /**
+     * Tops the school up to `$count` demo students.
+     *
+     * @return Collection<int, Learner>
+     */
+    private function students(Institution $institution, int $count, int $offset): Collection
+    {
+        for ($i = $institution->learners()->count(); $i < $count; $i++) {
+            $institution->learners()->create([
+                'name' => $this->demoName($offset + $i),
+                'birth_year' => $this->childBirthYear($i),
+                'is_adult' => false,
+                'country_code' => $institution->country_code,
+                'status' => LearnerStatus::Active,
+            ]);
+        }
+
+        return $institution->learners()->orderBy('id')->get();
     }
 }

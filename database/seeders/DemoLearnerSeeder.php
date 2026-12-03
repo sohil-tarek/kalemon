@@ -11,13 +11,18 @@ use App\Models\Division;
 use App\Models\Learner;
 use App\Models\Unit;
 use App\Models\User;
+use Database\Seeders\Concerns\DemoNames;
 use Illuminate\Database\Seeder;
 
 class DemoLearnerSeeder extends Seeder
 {
+    use DemoNames;
+
     /**
-     * Independent learners: a child with a guardian, an adult, one pending invitation,
-     * and a batch of random learners — all enrolled in المستويات.
+     * Independent learners: a child with a guardian, an adult, one pending invitation, and a
+     * batch of children with guardians — all enrolled in المستويات.
+     *
+     * Resumable and Faker-free, like DemoInstitutionSeeder.
      */
     public function run(): void
     {
@@ -25,33 +30,15 @@ class DemoLearnerSeeder extends Seeder
         $level1 = Division::query()->inVersion($levels->published_version_id)->where('code', 'L1')->firstOrFail();
         $firstUnit = Unit::query()->inVersion($levels->published_version_id)->where('code', 'L1-01')->firstOrFail();
 
-        $guardian = User::query()->create([
-            'type' => UserType::Guardian,
-            'email' => 'haddad.family@example.com',
-            'password' => 'password',
-            'status' => UserStatus::Active,
-        ]);
+        $lina = $this->child('لينا حدّاد', 'haddad.family@example.com', 'CA', (int) now()->subYears(9)->format('Y'), LearnerStatus::Active, guardianActive: true);
 
-        $lina = Learner::query()->create([
-            'guardian_id' => $guardian->id,
-            'name' => 'لينا حدّاد',
-            'birth_year' => (int) now()->subYears(9)->format('Y'),
-            'is_adult' => false,
-            'country_code' => 'CA',
-            'status' => LearnerStatus::Active,
-            'last_active_at' => now()->subDay(),
-        ]);
-
-        $adultUser = User::query()->create([
+        $adultUser = User::query()->firstOrCreate(['email' => 'maryam.schulz@example.com'], [
             'type' => UserType::Learner,
             'name' => 'مريم شولتز',
-            'email' => 'maryam.schulz@example.com',
             'password' => 'password',
             'status' => UserStatus::Active,
         ]);
-
-        $maryam = Learner::query()->create([
-            'user_id' => $adultUser->id,
+        $maryam = Learner::query()->firstOrCreate(['user_id' => $adultUser->id], [
             'name' => 'مريم شولتز',
             'is_adult' => true,
             'country_code' => 'DE',
@@ -59,23 +46,41 @@ class DemoLearnerSeeder extends Seeder
             'last_active_at' => now()->subHours(3),
         ]);
 
-        $pending = Learner::factory()->create([
-            'name' => 'عمر سليمان',
-            'country_code' => 'GB',
-            'status' => LearnerStatus::PendingInvite,
-            'last_active_at' => null,
-        ]);
+        $pending = $this->child('عمر سليمان', 'suleiman.family@example.com', 'GB', (int) now()->subYears(7)->format('Y'), LearnerStatus::PendingInvite, guardianActive: false);
 
-        $others = Learner::factory()->count(15)->create(['country_code' => 'US']);
+        $others = collect(range(0, 14))->map(fn (int $i): Learner => $this->child(
+            $this->demoName(100 + $i),
+            "family{$i}@example.com",
+            'US',
+            $this->childBirthYear($i),
+            LearnerStatus::Active,
+            guardianActive: true,
+        ));
 
-        foreach ([$lina, $maryam, $pending, ...$others] as $learner) {
-            $learner->enrollments()->create([
-                'course_id' => $levels->id,
+        foreach ([$lina, $maryam, $pending, ...$others] as $index => $learner) {
+            $learner->enrollments()->firstOrCreate(['course_id' => $levels->id], [
                 'current_division_uid' => $level1->uid,
                 'current_unit_uid' => $firstUnit->uid,
-                'progress_percent' => fake()->randomFloat(2, 0, 40),
+                'progress_percent' => ($index * 7) % 40,
                 'status' => EnrollmentStatus::Active,
             ]);
         }
+    }
+
+    private function child(string $name, string $guardianEmail, string $country, int $birthYear, LearnerStatus $status, bool $guardianActive): Learner
+    {
+        $guardian = User::query()->firstOrCreate(['email' => $guardianEmail], [
+            'type' => UserType::Guardian,
+            'password' => $guardianActive ? 'password' : null,
+            'status' => $guardianActive ? UserStatus::Active : UserStatus::Invited,
+        ]);
+
+        return Learner::query()->firstOrCreate(['guardian_id' => $guardian->id, 'name' => $name], [
+            'birth_year' => $birthYear,
+            'is_adult' => false,
+            'country_code' => $country,
+            'status' => $status,
+            'last_active_at' => $status === LearnerStatus::Active ? now()->subDays(1) : null,
+        ]);
     }
 }

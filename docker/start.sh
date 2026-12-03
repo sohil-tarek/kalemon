@@ -22,6 +22,8 @@ php artisan optimize
 # Safe to run on every start: migrations only add what is missing; the seeders never
 # overwrite existing data (demo data is skipped once it exists).
 php artisan migrate --force
-php artisan db:seed --force
+if ! php artisan db:seed --force; then
+  echo "WARNING: seeding failed (see the error above). The API will still start." >&2
+fi
 
 exec apache2-foreground
