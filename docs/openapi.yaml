@@ -13,7 +13,10 @@ info:
     - Errors use the JSON:API `errors` array; each has a machine-readable `code`.
     - Lists: `page[number]`, `page[size]` (max 100), `filter[...]`, `sort` (`-` = descending).
 
-    Local demo accounts (password `password`): `sara@kalemon.app` (owner), `mona@kalemon.app` (editor),
+    **Owner login:** on a server, the owner is the `OWNER_EMAIL` / `OWNER_PASSWORD` set in the server's
+    environment settings. Only on a local machine is it `sara@kalemon.app` / `password`.
+
+    Demo accounts (only when demo data is seeded, password `password`): `mona@kalemon.app` (editor),
     `khaled@kalemon.app` (support), `reem@kalemon.app` (analytics).
 servers:
   - url: /api/v1
