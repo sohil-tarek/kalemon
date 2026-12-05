@@ -1243,7 +1243,7 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
     patch:
-      tags: [Platform · Content]
+      tags: [Platform · Content, Platform · Courses]
       summary: "Edit a division (draft only)"
       description: "Send only the fields to change. Editing marks the lesson / unit above as modified in this draft."
       operationId: updateDivision
@@ -1273,7 +1273,7 @@ paths:
         '409': { $ref: '#/components/responses/Conflict' }
         '422': { $ref: '#/components/responses/UnprocessableEntity' }
     delete:
-      tags: [Platform · Content]
+      tags: [Platform · Content, Platform · Courses]
       summary: "Delete a division that was never published"
       description: "Deletes everything under it too. Published content returns CANNOT_DELETE_PUBLISHED: archive it instead."
       operationId: deleteDivision
@@ -1290,7 +1290,7 @@ paths:
       - $ref: '#/components/parameters/VersionRef'
       - { name: division, in: path, required: true, schema: { type: string } }
     post:
-      tags: [Platform · Content]
+      tags: [Platform · Content, Platform · Courses]
       summary: "Archive a division"
       operationId: archiveDivision
       parameters:
@@ -1315,7 +1315,7 @@ paths:
       - $ref: '#/components/parameters/VersionRef'
       - { name: division, in: path, required: true, schema: { type: string } }
     post:
-      tags: [Platform · Content]
+      tags: [Platform · Content, Platform · Courses]
       summary: "Restore an archived division"
       operationId: restoreDivision
       parameters:
