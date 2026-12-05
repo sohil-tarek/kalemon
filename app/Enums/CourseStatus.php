@@ -5,7 +5,7 @@ namespace App\Enums;
 use App\Enums\Concerns\HasLabel;
 
 /**
- * Course availability.
+ * Course availability. An archived course is kept (read-only) and can be restored.
  */
 enum CourseStatus: string
 {
@@ -13,4 +13,5 @@ enum CourseStatus: string
 
     case Available = 'available';
     case UnderConstruction = 'under_construction';
+    case Archived = 'archived';
 }

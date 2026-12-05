@@ -125,4 +125,9 @@ class Course extends Model
     {
         return $this->hasMany(Enrollment::class);
     }
+
+    public function isArchived(): bool
+    {
+        return $this->status === CourseStatus::Archived;
+    }
 }

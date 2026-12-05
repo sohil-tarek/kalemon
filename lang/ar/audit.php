@@ -94,4 +94,7 @@ return [
     'ticket_access_label' => 'بيانات الطالب :name (وصول طارئ بتذكرة #:no)',
     'audit_log.exported' => ':actor صدّر سجل التدقيق',
     'system' => 'النظام',
+    'course.archived' => ':actor أرشف الكورس :target',
+    'course.restored' => ':actor استعاد الكورس :target',
+    'course.deleted' => ':actor حذف الكورس :target',
 ];

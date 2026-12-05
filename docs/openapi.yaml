@@ -704,6 +704,67 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
         '422': { $ref: '#/components/responses/UnprocessableEntity' }
+    delete:
+      tags: [Platform · Courses]
+      summary: "Delete a course (owner only)"
+      description: "Only a course that was **never published** and is not used: no school has it, no student is enrolled, no group, no exam attempt. Everything in it is deleted too (versions, content, axes, questions, exams). Otherwise `409 COURSE_IN_USE` with `meta.reasons` (published, institutions, enrollments, groups, exam_attempts) \u2014 archive it instead."
+      operationId: deleteCourse
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+      responses:
+        '204': { description: Deleted. }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+  /platform/courses/{course}/archive:
+    parameters:
+      - $ref: '#/components/parameters/CourseId'
+    post:
+      tags: [Platform · Courses]
+      summary: "Archive a course (owner only)"
+      description: "Nothing is deleted. The course and all its content stay readable, but any change to it or inside it (content, versions, axes, questions, exams) answers `409 COURSE_ARCHIVED`, and it cannot be switched on for a new school. Schools that already have it keep it. `409 COURSE_ARCHIVED` if it is already archived."
+      operationId: archiveCourse
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+      responses:
+        '200':
+          description: "OK."
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/CourseResource' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+  /platform/courses/{course}/restore:
+    parameters:
+      - $ref: '#/components/parameters/CourseId'
+    post:
+      tags: [Platform · Courses]
+      summary: "Restore an archived course (owner only)"
+      description: "Back to `available` when it has a published version, otherwise `under_construction`. `409 COURSE_NOT_ARCHIVED` if it is not archived."
+      operationId: restoreCourse
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+      responses:
+        '200':
+          description: "OK."
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/CourseResource' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
 
   /platform/courses/{course}/visibility:
     parameters:
@@ -1390,7 +1451,7 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
     patch:
-      tags: [Platform · Content]
+      tags: [Platform · Content, Platform · Courses]
       summary: "Edit a unit (draft only)"
       description: "Send only the fields to change. Editing marks the lesson / unit above as modified in this draft."
       operationId: updateUnit
@@ -1421,7 +1482,7 @@ paths:
         '409': { $ref: '#/components/responses/Conflict' }
         '422': { $ref: '#/components/responses/UnprocessableEntity' }
     delete:
-      tags: [Platform · Content]
+      tags: [Platform · Content, Platform · Courses]
       summary: "Delete a unit that was never published"
       description: "Deletes everything under it too. Published content returns CANNOT_DELETE_PUBLISHED: archive it instead."
       operationId: deleteUnit
@@ -1438,7 +1499,7 @@ paths:
       - $ref: '#/components/parameters/VersionRef'
       - { name: unit, in: path, required: true, schema: { type: string } }
     post:
-      tags: [Platform · Content]
+      tags: [Platform · Content, Platform · Courses]
       summary: "Archive a unit"
       operationId: archiveUnit
       parameters:
@@ -1463,7 +1524,7 @@ paths:
       - $ref: '#/components/parameters/VersionRef'
       - { name: unit, in: path, required: true, schema: { type: string } }
     post:
-      tags: [Platform · Content]
+      tags: [Platform · Content, Platform · Courses]
       summary: "Restore an archived unit"
       operationId: restoreUnit
       parameters:
@@ -1779,7 +1840,7 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
     patch:
-      tags: [Platform · Content]
+      tags: [Platform · Content, Platform · Courses]
       summary: "Edit a lesson (draft only)"
       description: "Send only the fields to change. Editing marks the lesson / unit above as modified in this draft."
       operationId: updateLesson
@@ -1810,7 +1871,7 @@ paths:
         '409': { $ref: '#/components/responses/Conflict' }
         '422': { $ref: '#/components/responses/UnprocessableEntity' }
     delete:
-      tags: [Platform · Content]
+      tags: [Platform · Content, Platform · Courses]
       summary: "Delete a lesson that was never published"
       description: "Deletes everything under it too. Published content returns CANNOT_DELETE_PUBLISHED: archive it instead."
       operationId: deleteLesson
@@ -1827,7 +1888,7 @@ paths:
       - $ref: '#/components/parameters/VersionRef'
       - { name: lesson, in: path, required: true, schema: { type: string } }
     post:
-      tags: [Platform · Content]
+      tags: [Platform · Content, Platform · Courses]
       summary: "Archive a lesson"
       operationId: archiveLesson
       parameters:
@@ -1852,7 +1913,7 @@ paths:
       - $ref: '#/components/parameters/VersionRef'
       - { name: lesson, in: path, required: true, schema: { type: string } }
     post:
-      tags: [Platform · Content]
+      tags: [Platform · Content, Platform · Courses]
       summary: "Restore an archived lesson"
       operationId: restoreLesson
       parameters:
@@ -4733,7 +4794,7 @@ components:
             content_language: { type: string }
             division_type: { type: string, enum: [levels, grades, stages, custom] }
             division_type_label: { type: string }
-            status: { type: string, enum: [available, under_construction] }
+            status: { type: string, enum: [available, under_construction, archived] }
             status_label: { type: string }
             visible_to_all_schools: { type: boolean }
             is_published: { type: boolean }
@@ -4761,6 +4822,9 @@ components:
                 manage_axes: { type: boolean }
                 manage_versions: { type: boolean }
                 publish: { type: boolean }
+                archive: { type: boolean }
+                restore: { type: boolean }
+                delete: { type: boolean }
     CourseWizard:
       type: object
       required: [name, code, category, content_language, division_type]

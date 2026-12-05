@@ -94,4 +94,7 @@ return [
     'ticket_access_label' => 'the data of the student :name (emergency access with ticket #:no)',
     'audit_log.exported' => ':actor exported the audit log',
     'system' => 'The system',
+    'course.archived' => ':actor archived the course :target',
+    'course.restored' => ':actor restored the course :target',
+    'course.deleted' => ':actor deleted the course :target',
 ];

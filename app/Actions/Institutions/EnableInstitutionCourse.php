@@ -19,6 +19,10 @@ class EnableInstitutionCourse
 {
     public function handle(Institution $institution, Course $course): Institution
     {
+        if ($course->isArchived()) {
+            throw BusinessRuleException::make('COURSE_ARCHIVED');
+        }
+
         if ($course->published_version_id === null) {
             throw BusinessRuleException::make('COURSE_NOT_PUBLISHED');
         }

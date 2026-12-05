@@ -112,14 +112,17 @@ Route::prefix('learners')->name('learners.')->group(function (): void {
 | Courses (الكورسات), their axes and versions.
 */
 
-Route::prefix('courses')->name('courses.')->group(function (): void {
+Route::prefix('courses')->name('courses.')->middleware('course.editable')->group(function (): void {
     Route::controller(CourseController::class)->group(function (): void {
         Route::get('/', 'index')->name('index');
         Route::post('/', 'store')->name('store');
         Route::post('validate', 'validateStep')->name('validate');
         Route::get('{course}', 'show')->name('show');
         Route::patch('{course}', 'update')->name('update');
+        Route::delete('{course}', 'destroy')->name('destroy');
         Route::patch('{course}/visibility', 'visibility')->name('visibility');
+        Route::post('{course}/archive', 'archive')->name('archive');
+        Route::post('{course}/restore', 'restore')->name('restore');
     });
 
     Route::controller(AxisController::class)->group(function (): void {
@@ -157,7 +160,7 @@ $contentTypes = [
     'vocabulary' => [VocabularyItemController::class, 'vocabularyItem', VocabularyItem::class, false],
 ];
 
-Route::prefix('courses/{course}/versions/{version}')->name('content.')->group(function () use ($contentTypes): void {
+Route::prefix('courses/{course}/versions/{version}')->name('content.')->middleware('course.editable')->group(function () use ($contentTypes): void {
     foreach ($contentTypes as $segment => [$controller, $parameter, , $reorderable]) {
         Route::controller($controller)->prefix($segment)->name($segment.'.')->group(function () use ($parameter, $reorderable): void {
             Route::get('/', 'index')->name('index');
@@ -215,7 +218,7 @@ Route::prefix('media')->name('media.')->controller(MediaController::class)->grou
 /*
 | Question bank and exams of a course.
 */
-Route::prefix('courses/{course}/questions')->name('questions.')->controller(QuestionController::class)->group(function (): void {
+Route::prefix('courses/{course}/questions')->name('questions.')->middleware('course.editable')->controller(QuestionController::class)->group(function (): void {
     Route::get('/', 'index')->name('index');
     Route::post('/', 'store')->name('store');
     Route::get('{question}', 'show')->name('show');
@@ -226,7 +229,7 @@ Route::prefix('courses/{course}/questions')->name('questions.')->controller(Ques
     Route::post('{question}/restore', 'restore')->name('restore');
 });
 
-Route::prefix('courses/{course}/exams')->name('exams.')->controller(ExamController::class)->group(function (): void {
+Route::prefix('courses/{course}/exams')->name('exams.')->middleware('course.editable')->controller(ExamController::class)->group(function (): void {
     Route::get('/', 'index')->name('index');
     Route::post('/', 'store')->name('store');
     Route::get('{exam}', 'show')->name('show');

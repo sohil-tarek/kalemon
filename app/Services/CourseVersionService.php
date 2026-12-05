@@ -131,17 +131,25 @@ class CourseVersionService
             $course = $version->course;
             $course->update(['draft_version_id' => null]);
 
-            $elementIds = LessonElement::query()->inVersion($version)->pluck('id');
-            DB::table('element_vocabulary')->whereIn('lesson_element_id', $elementIds)->delete();
-
-            foreach ([LessonElement::class, VocabularyItem::class, LessonOutcome::class, Lesson::class, UnitOutcome::class, Unit::class, Division::class] as $model) {
-                $model::query()->inVersion($version)->delete();
-            }
+            $this->deleteTree($version);
 
             Audit::record('version.draft_discarded', AuditCategory::Content, $course, "{$course->name} › {$version->version_number}");
 
             $version->delete();
         });
+    }
+
+    /**
+     * Removes every content row of a version (children first). The caller deletes the version row.
+     */
+    public function deleteTree(CourseVersion $version): void
+    {
+        $elementIds = LessonElement::query()->inVersion($version)->pluck('id');
+        DB::table('element_vocabulary')->whereIn('lesson_element_id', $elementIds)->delete();
+
+        foreach ([LessonElement::class, VocabularyItem::class, LessonOutcome::class, Lesson::class, UnitOutcome::class, Unit::class, Division::class] as $model) {
+            $model::query()->inVersion($version)->delete();
+        }
     }
 
     /**

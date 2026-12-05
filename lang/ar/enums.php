@@ -69,6 +69,7 @@ return [
     'course_status' => [
         'available' => 'متاح',
         'under_construction' => 'قيد البناء',
+        'archived' => 'مؤرشف',
     ],
     'version_status' => [
         'draft' => 'مسودة',

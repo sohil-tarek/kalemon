@@ -2,7 +2,9 @@
 
 namespace App\Http\Controllers\Api\V1\Platform;
 
+use App\Actions\Courses\ArchiveCourse;
 use App\Actions\Courses\CreateCourse;
+use App\Actions\Courses\DeleteCourse;
 use App\Actions\Courses\UpdateCourse;
 use App\Actions\Courses\UpdateCourseVisibility;
 use App\Http\Controllers\Controller;
@@ -106,6 +108,36 @@ class CourseController extends Controller
         $visibleToAll = $request->has('visible_to_all_schools') ? $request->boolean('visible_to_all_schools') : null;
 
         return new CourseResource($updateVisibility->handle($course, $visibleToAll, $request->divisionVisibility()));
+    }
+
+    /**
+     * Archive (أرشفة): the course and its content stay, read-only, and it cannot be switched on
+     * for new schools. Owner only.
+     */
+    #[Authorize('archive', 'course')]
+    public function archive(Course $course, ArchiveCourse $archive): CourseResource
+    {
+        return new CourseResource($archive->archive($course));
+    }
+
+    /**
+     * Restore an archived course (back to available, or under construction if never published).
+     */
+    #[Authorize('archive', 'course')]
+    public function restore(Course $course, ArchiveCourse $archive): CourseResource
+    {
+        return new CourseResource($archive->restore($course));
+    }
+
+    /**
+     * Delete a course that was never published and is not used (COURSE_IN_USE otherwise; archive it instead).
+     */
+    #[Authorize('delete', 'course')]
+    public function destroy(Course $course, DeleteCourse $delete): Response
+    {
+        $delete->handle($course);
+
+        return response()->noContent();
     }
 
     /**

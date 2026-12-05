@@ -69,6 +69,7 @@ return [
     'course_status' => [
         'available' => 'Available',
         'under_construction' => 'Under construction',
+        'archived' => 'Archived',
     ],
     'version_status' => [
         'draft' => 'Draft',

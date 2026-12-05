@@ -81,6 +81,9 @@ class CourseResource extends JsonApiResource
                 'manage_axes' => $viewer->can('manageAxes', $this->resource),
                 'manage_versions' => $viewer->can('manageVersions', $this->resource),
                 'publish' => $viewer->can('publish', $this->resource),
+                'archive' => ! $this->resource->isArchived() && $viewer->can('archive', $this->resource),
+                'restore' => $this->resource->isArchived() && $viewer->can('archive', $this->resource),
+                'delete' => $viewer->can('delete', $this->resource),
             ];
         }
 
