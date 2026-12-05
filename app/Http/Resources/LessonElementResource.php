@@ -2,6 +2,7 @@
 
 namespace App\Http\Resources;
 
+use App\Http\Resources\Concerns\Preloaded;
 use App\Http\Resources\Concerns\VersionedResource;
 use App\Models\LessonElement;
 use Illuminate\Http\Request;
@@ -37,16 +38,16 @@ class LessonElementResource extends JsonApiResource
     {
         return [
             ...$this->versionAttributes(),
-            'lesson_uid' => fn (): string => $this->resource->loadMissing('lesson')->lesson->uid,
+            'lesson_uid' => fn (): string => Preloaded::get($this->resource, 'lesson_uid', fn () => $this->resource->loadMissing('lesson')->lesson->uid),
             'content_type_id' => $this->content_type_id,
-            'lesson_outcome_uid' => fn (): ?string => $this->resource->loadMissing('lessonOutcome')->lessonOutcome?->uid,
+            'lesson_outcome_uid' => fn (): ?string => Preloaded::get($this->resource, 'lesson_outcome_uid', fn () => $this->resource->loadMissing('lessonOutcome')->lessonOutcome?->uid),
             'title' => $this->title,
             'phase' => $this->phase->value,
             'phase_label' => $this->phase->label(),
             'sort_order' => $this->sort_order,
             'data' => (object) ($this->data ?? []),
             'exam_id' => $this->exam_id,
-            'vocabulary_item_uids' => fn (): array => $this->resource->loadMissing('vocabularyItems')->vocabularyItems->pluck('uid')->all(),
+            'vocabulary_item_uids' => fn (): array => Preloaded::get($this->resource, 'vocabulary_item_uids', fn () => $this->resource->loadMissing('vocabularyItems')->vocabularyItems->pluck('uid')->all()),
         ];
     }
 }

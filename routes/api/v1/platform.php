@@ -1,7 +1,5 @@
 <?php
 
-use App\Enums\InstitutionRole;
-use App\Enums\UserType;
 use App\Http\Controllers\Api\V1\Platform\AuditLogController;
 use App\Http\Controllers\Api\V1\Platform\AxisController;
 use App\Http\Controllers\Api\V1\Platform\Content\DivisionController;
@@ -28,36 +26,26 @@ use App\Http\Controllers\Api\V1\Platform\QuestionController;
 use App\Http\Controllers\Api\V1\Platform\SchoolRequestController;
 use App\Http\Controllers\Api\V1\Platform\SupportTicketController;
 use App\Http\Controllers\Api\V1\Platform\TeamController;
-use App\Models\Axis;
-use App\Models\ContentTypeProposal;
 use App\Models\Course;
-use App\Models\CourseVersion;
 use App\Models\Division;
-use App\Models\Enrollment;
-use App\Models\Exam;
-use App\Models\Institution;
-use App\Models\InstitutionMember;
-use App\Models\Learner;
 use App\Models\Lesson;
 use App\Models\LessonElement;
 use App\Models\LessonOutcome;
-use App\Models\MediaAsset;
 use App\Models\Question;
 use App\Models\Unit;
 use App\Models\UnitOutcome;
-use App\Models\User;
 use App\Models\VocabularyItem;
 use Illuminate\Support\Facades\Route;
 
 /*
-| /api/v1/platform — the platform-admin API (Bearer token with the `platform` ability).
+| Route-model bindings ({member}, {course}, {version}, content uids, …) live in
+| routes/api/v1/bindings.php, loaded by RouteBindingServiceProvider, so they also work
+| when routes are cached (`php artisan optimize` on the server).
 */
 
-// {member} only ever resolves to a platform-team account.
-Route::bind('member', fn (string $value): User => User::query()
-    ->where('type', UserType::Platform)
-    ->whereKey((int) $value)
-    ->firstOrFail());
+/*
+| /api/v1/platform — the platform-admin API (Bearer token with the `platform` ability).
+*/
 
 Route::prefix('team')->name('team.')->controller(TeamController::class)->group(function (): void {
     Route::get('/', 'index')->name('index');
@@ -72,15 +60,6 @@ Route::prefix('team')->name('team.')->controller(TeamController::class)->group(f
 /*
 | Institutions (المؤسسات).
 */
-Route::bind('admin', function (string $value, Illuminate\Routing\Route $route): InstitutionMember {
-    $institution = $route->parameter('institution');
-
-    return InstitutionMember::query()
-        ->where('institution_id', $institution instanceof Institution ? $institution->id : (int) $institution)
-        ->where('role', InstitutionRole::SchoolAdmin)
-        ->whereKey((int) $value)
-        ->firstOrFail();
-});
 
 Route::prefix('institutions')->name('institutions.')->group(function (): void {
     Route::controller(InstitutionController::class)->group(function (): void {
@@ -109,19 +88,6 @@ Route::prefix('institutions')->name('institutions.')->group(function (): void {
 /*
 | Independent learners (المتعلمون المستقلون). School students are never reachable here (404).
 */
-Route::bind('learner', fn (string $value): Learner => Learner::query()
-    ->whereNull('institution_id')
-    ->whereKey((int) $value)
-    ->firstOrFail());
-
-Route::bind('enrollment', function (string $value, Illuminate\Routing\Route $route): Enrollment {
-    $learner = $route->parameter('learner');
-
-    return Enrollment::query()
-        ->where('learner_id', $learner instanceof Learner ? $learner->id : (int) $learner)
-        ->whereKey((int) $value)
-        ->firstOrFail();
-});
 
 Route::prefix('learners')->name('learners.')->group(function (): void {
     Route::controller(LearnerController::class)->group(function (): void {
@@ -145,20 +111,6 @@ Route::prefix('learners')->name('learners.')->group(function (): void {
 /*
 | Courses (الكورسات), their axes and versions.
 */
-Route::bind('axis', function (string $value, Illuminate\Routing\Route $route): Axis {
-    $course = $route->parameter('course');
-
-    return Axis::query()
-        ->where('course_id', $course instanceof Course ? $course->id : (int) $course)
-        ->whereKey((int) $value)
-        ->firstOrFail();
-});
-
-Route::bind('version', function (string $value, Illuminate\Routing\Route $route): CourseVersion {
-    $course = $route->parameter('course');
-
-    return CourseVersionController::resolve($course instanceof Course ? $course : Course::query()->findOrFail((int) $course), $value);
-});
 
 Route::prefix('courses')->name('courses.')->group(function (): void {
     Route::controller(CourseController::class)->group(function (): void {
@@ -205,20 +157,6 @@ $contentTypes = [
     'vocabulary' => [VocabularyItemController::class, 'vocabularyItem', VocabularyItem::class, false],
 ];
 
-foreach ($contentTypes as [, $parameter, $model]) {
-    Route::bind($parameter, function (string $value, Illuminate\Routing\Route $route) use ($model) {
-        $version = $route->parameter('version');
-        $versionId = $version instanceof CourseVersion ? $version->id : null;
-
-        if ($versionId === null) {
-            $course = $route->parameter('course');
-            $versionId = CourseVersionController::resolve($course instanceof Course ? $course : Course::query()->findOrFail((int) $course), (string) $version)->id;
-        }
-
-        return $model::query()->where('course_version_id', $versionId)->where('uid', $value)->firstOrFail();
-    });
-}
-
 Route::prefix('courses/{course}/versions/{version}')->name('content.')->group(function () use ($contentTypes): void {
     foreach ($contentTypes as $segment => [$controller, $parameter, , $reorderable]) {
         Route::controller($controller)->prefix($segment)->name($segment.'.')->group(function () use ($parameter, $reorderable): void {
@@ -243,7 +181,6 @@ Route::prefix('courses/{course}/versions/{version}')->name('content.')->group(fu
 /*
 | Content types (أنواع المحتوى) and proposals for new ones.
 */
-Route::bind('proposal', fn (string $value): ContentTypeProposal => ContentTypeProposal::query()->findOrFail((int) $value));
 
 Route::prefix('content-types')->name('content-types.')->controller(ContentTypeController::class)->group(function (): void {
     Route::get('/', 'index')->name('index');
@@ -266,7 +203,6 @@ Route::prefix('content-type-proposals')->name('content-type-proposals.')->contro
 /*
 | Media library (مكتبة الوسائط).
 */
-Route::bind('media', fn (string $value): MediaAsset => MediaAsset::query()->findOrFail((int) $value));
 
 Route::prefix('media')->name('media.')->controller(MediaController::class)->group(function (): void {
     Route::get('/', 'index')->name('index');
@@ -279,17 +215,6 @@ Route::prefix('media')->name('media.')->controller(MediaController::class)->grou
 /*
 | Question bank and exams of a course.
 */
-foreach (['question' => Question::class, 'exam' => Exam::class] as $parameter => $model) {
-    Route::bind($parameter, function (string $value, Illuminate\Routing\Route $route) use ($model) {
-        $course = $route->parameter('course');
-
-        return $model::query()
-            ->where('course_id', $course instanceof Course ? $course->id : (int) $course)
-            ->whereKey((int) $value)
-            ->firstOrFail();
-    });
-}
-
 Route::prefix('courses/{course}/questions')->name('questions.')->controller(QuestionController::class)->group(function (): void {
     Route::get('/', 'index')->name('index');
     Route::post('/', 'store')->name('store');

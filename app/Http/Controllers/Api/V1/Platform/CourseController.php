@@ -10,9 +10,11 @@ use App\Http\Requests\Platform\Courses\StoreCourseRequest;
 use App\Http\Requests\Platform\Courses\UpdateCourseRequest;
 use App\Http\Requests\Platform\Courses\UpdateVisibilityRequest;
 use App\Http\Resources\CourseResource;
+use App\Http\Resources\CourseVersionResource;
 use App\Models\Course;
 use App\Support\JsonApiPagination;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\JsonApi\AnonymousResourceCollection;
@@ -26,6 +28,8 @@ use Spatie\QueryBuilder\QueryBuilder;
  */
 class CourseController extends Controller
 {
+    private const INCLUDES = ['brand', 'axes', 'versions', 'publishedVersion', 'draftVersion'];
+
     /**
      * Filters: filter[status], filter[category], filter[division_type], filter[visible_to_all_schools],
      * filter[search] (name or code). Sorts: name, code, created_at.
@@ -35,7 +39,9 @@ class CourseController extends Controller
     public function index(Request $request): AnonymousResourceCollection
     {
         $courses = QueryBuilder::for(
-            Course::query()->withCount(['institutions as enabled_institutions_count' => fn (Builder $query) => $query->where('institution_course.is_enabled', true)])
+            Course::query()
+                ->withCount(['institutions as enabled_institutions_count' => fn (Builder $query) => $query->where('institution_course.is_enabled', true)])
+                ->with('contentTypes:content_types.id')
         )
             ->allowedFilters(
                 AllowedFilter::exact('status'),
@@ -48,15 +54,22 @@ class CourseController extends Controller
                 }),
             )
             ->allowedSorts('name', 'code', 'created_at')
-            ->allowedIncludes('brand', 'axes', 'versions', 'publishedVersion', 'draftVersion')
+            ->allowedIncludes(...self::INCLUDES)
             ->defaultSort('name');
 
-        return CourseResource::collection(JsonApiPagination::paginate($courses, $request));
+        $page = JsonApiPagination::paginate($courses, $request);
+        $this->prepareIncludes($page->getCollection());
+
+        return CourseResource::collection($page);
     }
 
     #[Authorize('view', 'course')]
-    public function show(Course $course): CourseResource
+    public function show(Request $request, Course $course): CourseResource
     {
+        $includes = array_intersect(explode(',', (string) $request->query('include', '')), self::INCLUDES);
+        $course->loadMissing($includes);
+        $this->prepareIncludes(new EloquentCollection([$course]));
+
         return new CourseResource($course);
     }
 
@@ -93,5 +106,37 @@ class CourseController extends Controller
         $visibleToAll = $request->has('visible_to_all_schools') ? $request->boolean('visible_to_all_schools') : null;
 
         return new CourseResource($updateVisibility->handle($course, $visibleToAll, $request->divisionVisibility()));
+    }
+
+    /**
+     * Included versions are told their course (their `meta.can` reads it), and the counts the
+     * included versions and axes show are loaded for the whole page at once instead of per row.
+     *
+     * @param  EloquentCollection<int, Course>  $courses
+     */
+    private function prepareIncludes(EloquentCollection $courses): void
+    {
+        $versions = new EloquentCollection;
+        $axes = new EloquentCollection;
+
+        foreach ($courses as $course) {
+            if ($course->relationLoaded('axes')) {
+                $axes = $axes->merge($course->axes);
+            }
+
+            foreach (['versions', 'publishedVersion', 'draftVersion'] as $relation) {
+                if (! $course->relationLoaded($relation)) {
+                    continue;
+                }
+
+                foreach ($relation === 'versions' ? $course->versions : array_filter([$course->{$relation}]) as $version) {
+                    CourseVersionResource::knownCourse($version, $course);
+                    $versions->push($version);
+                }
+            }
+        }
+
+        $versions->loadCount(['divisions', 'units', 'lessons']);
+        $axes->loadCount('unitOutcomes');
     }
 }

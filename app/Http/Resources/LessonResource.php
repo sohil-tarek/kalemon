@@ -2,6 +2,7 @@
 
 namespace App\Http\Resources;
 
+use App\Http\Resources\Concerns\Preloaded;
 use App\Http\Resources\Concerns\VersionedResource;
 use App\Models\Lesson;
 use Illuminate\Http\Request;
@@ -31,7 +32,7 @@ class LessonResource extends JsonApiResource
     {
         return [
             ...$this->versionAttributes(),
-            'unit_uid' => fn (): string => $this->resource->loadMissing('unit')->unit->uid,
+            'unit_uid' => fn (): string => Preloaded::get($this->resource, 'unit_uid', fn () => $this->resource->loadMissing('unit')->unit->uid),
             'code' => $this->code,
             'title' => $this->title,
             'function' => $this->function->value,

@@ -25,16 +25,26 @@ class CourseVersionController extends Controller
     #[Authorize('view', 'course')]
     public function index(Course $course): AnonymousResourceCollection
     {
-        return CourseVersionResource::collection($course->versions()->latest('id')->get());
+        $versions = $course->versions()->latest('id')->withCount(['divisions', 'units', 'lessons'])->get()
+            ->each(fn (CourseVersion $version) => $version->setRelation('course', $course));
+
+        return CourseVersionResource::collection($versions);
     }
 
     /**
      * Includes the version's divisions; add ?include=divisions.
      */
     #[Authorize('view', 'course')]
-    public function show(Course $course, CourseVersion $version): CourseVersionResource
+    public function show(Request $request, Course $course, CourseVersion $version): CourseVersionResource
     {
-        return new CourseVersionResource($version->load('course'));
+        // One query for the three counts, and the included divisions with their unit counts.
+        $version->setRelation('course', $course)->loadCount(['divisions', 'units', 'lessons']);
+
+        if (in_array('divisions', explode(',', (string) $request->query('include', '')), true)) {
+            $version->load(['divisions' => fn ($query) => $query->withCount('units')]);
+        }
+
+        return new CourseVersionResource($version);
     }
 
     /**
@@ -45,7 +55,7 @@ class CourseVersionController extends Controller
     {
         $draft = $versions->startDraft($course, $request->input('change_summary'));
 
-        return (new CourseVersionResource($draft->load('course')))->response()->setStatusCode(201);
+        return (new CourseVersionResource($draft->setRelation('course', $course)))->response()->setStatusCode(201);
     }
 
     /**
@@ -63,7 +73,7 @@ class CourseVersionController extends Controller
     #[Authorize('publish', 'course')]
     public function publish(VersionActionRequest $request, Course $course, CourseVersion $version, CourseVersionService $versions): CourseVersionResource
     {
-        return new CourseVersionResource($versions->publish($version, $request->input('change_summary'))->load('course'));
+        return new CourseVersionResource($versions->publish($version, $request->input('change_summary'))->loadMissing('course'));
     }
 
     /**
@@ -104,6 +114,6 @@ class CourseVersionController extends Controller
             default => ctype_digit($value) ? (int) $value : null,
         };
 
-        return $course->versions()->whereKey($id)->firstOrFail();
+        return $course->versions()->whereKey($id)->firstOrFail()->setRelation('course', $course);
     }
 }

@@ -39,8 +39,12 @@ class CompareVersionsQuery
         $result = [];
 
         foreach (self::TYPES as $type => [$model, $fields, $labelField]) {
-            $old = $model::query()->inVersion($from)->get()->keyBy('uid');
-            $new = $model::query()->inVersion($to)->get()->keyBy('uid');
+            // Only the compared columns: elements carry large `data` JSON, everything else is not needed.
+            // Both versions in one query, split afterwards.
+            $columns = array_values(array_unique(['id', 'uid', 'course_version_id', $labelField, ...$fields]));
+            $rows = $model::query()->whereIn('course_version_id', [$from->id, $to->id])->get($columns);
+            $old = $rows->where('course_version_id', $from->id)->keyBy('uid');
+            $new = $rows->where('course_version_id', $to->id)->keyBy('uid');
 
             $label = fn ($row): array => ['uid' => $row->uid, 'label' => (string) $row->{$labelField}];
 

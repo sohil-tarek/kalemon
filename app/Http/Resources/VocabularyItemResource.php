@@ -2,6 +2,7 @@
 
 namespace App\Http\Resources;
 
+use App\Http\Resources\Concerns\Preloaded;
 use App\Http\Resources\Concerns\VersionedResource;
 use App\Models\VocabularyItem;
 use Illuminate\Http\Request;
@@ -23,7 +24,7 @@ class VocabularyItemResource extends JsonApiResource
     {
         return [
             ...$this->versionAttributes(),
-            'division_uid' => fn (): string => $this->resource->loadMissing('division')->division->uid,
+            'division_uid' => fn (): string => Preloaded::get($this->resource, 'division_uid', fn () => $this->resource->loadMissing('division')->division->uid),
             'word' => $this->word,
             'word_vocalized' => $this->word_vocalized,
             'image_media_id' => $this->image_media_id,

@@ -2,6 +2,7 @@
 
 namespace App\Http\Resources;
 
+use App\Models\Course;
 use App\Models\CourseVersion;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\JsonApi\JsonApiResource;
@@ -18,6 +19,20 @@ class CourseVersionResource extends JsonApiResource
         'divisions' => DivisionResource::class,
         'course' => CourseResource::class,
     ];
+
+    /**
+     * Courses already in memory for versions rendered inside a course response, so `meta.can`
+     * does not load the course again per version (and no extra relationship is serialised).
+     *
+     * @var \WeakMap<CourseVersion, Course>|null
+     */
+    private static ?\WeakMap $knownCourses = null;
+
+    public static function knownCourse(CourseVersion $version, Course $course): void
+    {
+        self::$knownCourses ??= new \WeakMap;
+        self::$knownCourses[$version] = $course;
+    }
 
     /**
      * @return array<string, mixed>
@@ -53,11 +68,14 @@ class CourseVersionResource extends JsonApiResource
         }
 
         $isDraft = $this->isEditable();
+        $course = $this->resource->relationLoaded('course')
+            ? $this->resource->course
+            : (self::$knownCourses[$this->resource] ?? $this->resource->course);
 
         return ['can' => [
-            'edit_content' => $isDraft && $viewer->can('update', $this->course),
-            'publish' => $isDraft && $viewer->can('publish', $this->course),
-            'discard' => $isDraft && $this->course->published_version_id !== null && $viewer->can('manageVersions', $this->course),
+            'edit_content' => $isDraft && $viewer->can('update', $course),
+            'publish' => $isDraft && $viewer->can('publish', $course),
+            'discard' => $isDraft && $course->published_version_id !== null && $viewer->can('manageVersions', $course),
         ]];
     }
 }

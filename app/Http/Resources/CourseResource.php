@@ -47,7 +47,9 @@ class CourseResource extends JsonApiResource
             'draft_version_id' => $this->draft_version_id,
             'institutions_count' => fn (): int => $this->enabled_institutions_count
                 ?? $this->institutions()->wherePivot('is_enabled', true)->count(),
-            'content_type_ids' => fn (): array => $this->contentTypes()->pluck('content_types.id')->all(),
+            'content_type_ids' => fn (): array => ($this->resource->relationLoaded('contentTypes')
+                ? $this->contentTypes->pluck('id')
+                : $this->contentTypes()->pluck('content_types.id'))->map(fn ($id): int => (int) $id)->sort()->values()->all(),
             'created_at' => $this->created_at?->toIso8601ZuluString(),
         ];
     }

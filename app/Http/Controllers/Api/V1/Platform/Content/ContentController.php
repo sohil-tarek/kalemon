@@ -7,6 +7,7 @@ use App\Http\Requests\Platform\Content\ReorderRequest;
 use App\Models\Course;
 use App\Models\CourseVersion;
 use App\Services\Content\ContentEditor;
+use App\Services\Content\ContentPreloader;
 use App\Support\JsonApiPagination;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -99,13 +100,24 @@ abstract class ContentController extends Controller
             ->allowedIncludes(...$this->includes())
             ->defaultSort($sorts[0], 'id');
 
-        return $this->resource()::collection(JsonApiPagination::paginate($rows, $request));
+        $page = JsonApiPagination::paginate($rows, $request);
+        app(ContentPreloader::class)->prepare($page->getCollection(), $this->requestedIncludes($request));
+
+        return $this->resource()::collection($page);
     }
 
     #[Authorize('view', 'course')]
     public function show(Request $request, Course $course): JsonApiResource
     {
-        return new ($this->resource())($this->row($request));
+        $row = $this->row($request);
+
+        // Load the requested includes here (the resource would otherwise load them itself)
+        // so their rows are prepared in bulk too.
+        $includes = $this->requestedIncludes($request);
+        $row->loadMissing($includes);
+        app(ContentPreloader::class)->prepare([$row], $includes);
+
+        return new ($this->resource())($row);
     }
 
     /**
@@ -146,6 +158,16 @@ abstract class ContentController extends Controller
         $this->editor->reorder($this->version($request), $this->model(), $request->input('uids'), $this->parent()[2] ?? null);
 
         return response()->noContent();
+    }
+
+    /**
+     * The allowed includes the request asked for.
+     *
+     * @return list<string>
+     */
+    protected function requestedIncludes(Request $request): array
+    {
+        return array_values(array_intersect(explode(',', (string) $request->query('include', '')), $this->includes()));
     }
 
     protected function created(Model $row): JsonResponse

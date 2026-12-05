@@ -2,6 +2,7 @@
 
 namespace App\Http\Resources;
 
+use App\Http\Resources\Concerns\Preloaded;
 use App\Http\Resources\Concerns\VersionedResource;
 use App\Models\Unit;
 use App\Models\UnitOutcome;
@@ -32,14 +33,14 @@ class UnitResource extends JsonApiResource
     {
         return [
             ...$this->versionAttributes(),
-            'division_uid' => fn (): string => $this->resource->loadMissing('division')->division->uid,
+            'division_uid' => fn (): string => Preloaded::get($this->resource, 'division_uid', fn () => $this->resource->loadMissing('division')->division->uid),
             'code' => $this->code,
             'title' => $this->title,
             'dominant_axis_id' => $this->dominant_axis_id,
             'sort_order' => $this->sort_order,
             'lessons_count' => fn (): int => $this->lessons_count ?? $this->lessons()->count(),
             'outcomes_count' => fn (): int => $this->outcomes_count ?? $this->outcomes()->count(),
-            'gaps_count' => fn (): int => UnitOutcome::query()->where('unit_id', $this->id)->gaps()->count(),
+            'gaps_count' => fn (): int => Preloaded::get($this->resource, 'gaps_count', fn () => UnitOutcome::query()->where('unit_id', $this->id)->gaps()->count()),
         ];
     }
 }
