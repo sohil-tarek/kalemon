@@ -1073,7 +1073,7 @@ paths:
       - $ref: '#/components/parameters/CourseId'
       - $ref: '#/components/parameters/VersionRef'
     get:
-      tags: [Platform · Content]
+      tags: [Platform · Content, Platform · Courses]
       summary: "List divisions of a version"
       description: "Includes: units, units.lessons, vocabularyItems. Visibility is changed with PATCH /courses/{course}/visibility."
       operationId: listDivisions
@@ -1163,7 +1163,7 @@ paths:
       - $ref: '#/components/parameters/VersionRef'
       - { name: division, in: path, required: true, schema: { type: string }, description: "The division uid." }
     get:
-      tags: [Platform · Content]
+      tags: [Platform · Content, Platform · Courses]
       summary: "View a division"
       operationId: showDivision
       parameters:
@@ -1278,7 +1278,7 @@ paths:
       - $ref: '#/components/parameters/CourseId'
       - $ref: '#/components/parameters/VersionRef'
     get:
-      tags: [Platform · Content]
+      tags: [Platform · Content, Platform · Courses]
       summary: "List units of a version"
       description: "Filter: filter[division]=<uid>. Includes: outcomes, lessons, lessons.elements."
       operationId: listUnits
@@ -1371,7 +1371,7 @@ paths:
       - $ref: '#/components/parameters/VersionRef'
       - { name: unit, in: path, required: true, schema: { type: string }, description: "The unit uid." }
     get:
-      tags: [Platform · Content]
+      tags: [Platform · Content, Platform · Courses]
       summary: "View a unit"
       operationId: showUnit
       parameters:
@@ -1667,7 +1667,7 @@ paths:
       - $ref: '#/components/parameters/CourseId'
       - $ref: '#/components/parameters/VersionRef'
     get:
-      tags: [Platform · Content]
+      tags: [Platform · Content, Platform · Courses]
       summary: "List lessons of a version"
       description: "Filter: filter[unit]=<uid>. Includes: outcomes, elements."
       operationId: listLessons
@@ -1760,7 +1760,7 @@ paths:
       - $ref: '#/components/parameters/VersionRef'
       - { name: lesson, in: path, required: true, schema: { type: string }, description: "The lesson uid." }
     get:
-      tags: [Platform · Content]
+      tags: [Platform · Content, Platform · Courses]
       summary: "View a lesson"
       operationId: showLesson
       parameters:
@@ -1901,7 +1901,7 @@ paths:
       - $ref: '#/components/parameters/CourseId'
       - $ref: '#/components/parameters/VersionRef'
     get:
-      tags: [Platform · Content]
+      tags: [Platform · Content, Platform · Courses]
       summary: "List lesson outcomes of a version"
       description: "Feeds one outcome of the same unit; its axis comes from there. Numbers are given automatically. Filter: filter[lesson]=<uid>."
       operationId: listLessonOutcomes
@@ -1966,7 +1966,7 @@ paths:
       - $ref: '#/components/parameters/VersionRef'
       - { name: lessonOutcome, in: path, required: true, schema: { type: string }, description: "The lesson outcome uid." }
     get:
-      tags: [Platform · Content]
+      tags: [Platform · Content, Platform · Courses]
       summary: "View a lesson outcome"
       operationId: showLessonOutcome
       parameters:
