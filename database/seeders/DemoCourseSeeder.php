@@ -339,9 +339,9 @@ class DemoCourseSeeder extends Seeder
         $type = fn (string $symbol): int => ContentType::query()->where('symbol', $symbol)->value('id');
 
         $elements = [
-            ['ف', ElementPhase::WarmUp, 'فيديو: صوت الميم', $outcomes[0], ['video_url' => 'https://www.youtube.com/watch?v=EXAMPLE0001', 'transcript' => null, 'duration' => 95, 'support_languages' => ['en', 'ms', 'id']]],
+            ['ف', ElementPhase::WarmUp, 'فيديو: صوت الميم', $outcomes[0], ['video_url' => 'https://www.youtube.com/watch?v=EXAMPLE0001', 'transcript' => 'transcripts/L1-01-01-meem.vtt', 'duration' => 95, 'support_languages' => ['en', 'ms', 'id']]],
             ['م', ElementPhase::Presentation, 'كلمات تبدأ بالميم', $outcomes[0], ['instructions' => 'اسمع الكلمة وكرّرها.']],
-            ['ت', ElementPhase::Practice, 'تدريب: ميّز صوت الميم', $outcomes[0], ['instructions' => 'اختر الإجابة الصحيحة.']],
+            ['ت', ElementPhase::Practice, 'تدريب: ميّز صوت الميم', $outcomes[0], ['instructions' => 'اختر الإجابة الصحيحة.', 'questions' => $selfCheck->questions()->pluck('questions.id')->all()]],
             ['ح', ElementPhase::Application, 'قُلْ معي: مَ مُ مِ', $outcomes[1], ['prompt' => 'سجّل صوتك وأنت تنطق الميم مع الحركات الثلاث.']],
             ['خ', ElementPhase::Closure, 'اختبر نفسك', $outcomes[1], ['instructions' => 'أجب عن الأسئلة التالية.']],
         ];

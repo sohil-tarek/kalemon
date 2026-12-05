@@ -28,6 +28,8 @@ tags:
     description: Lookups any logged-in user may read.
   - name: Platform · Team
     description: Platform team management (فريق المنصة). Owner only.
+  - name: Platform · Courses
+    description: Courses (الكورسات), axes (المحاور) and versions (النسخ). Everyone on the platform team may read; owner and central editors build; only the owner publishes and sets visibility.
   - name: Platform · Learners
     description: Independent learners (المتعلمون المستقلون) — not school students. Owner manages; technical support may look up.
   - name: Platform · Institutions
@@ -547,6 +549,503 @@ paths:
         '401': { $ref: '#/components/responses/Unauthenticated' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
+
+  # ───────────────────────── Platform · Courses ─────────────────────────
+  /platform/courses:
+    get:
+      tags: [Platform · Courses]
+      summary: "List courses"
+      description: "Filters: filter[status], filter[category], filter[division_type], filter[visible_to_all_schools], filter[search] (name or code). Sorts: name, code, created_at. Includes: brand, axes, versions, publishedVersion, draftVersion."
+      operationId: listCourses
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+        - { name: 'filter[status]', in: query, schema: { type: string, example: available } }
+        - { name: 'filter[category]', in: query, schema: { type: string, example: all_ages } }
+        - { name: 'filter[division_type]', in: query, schema: { type: string, example: levels } }
+        - { name: 'filter[visible_to_all_schools]', in: query, schema: { type: boolean } }
+        - { name: 'filter[search]', in: query, schema: { type: string, example: MST } }
+        - { name: sort, in: query, schema: { type: string, example: name } }
+        - { name: include, in: query, schema: { type: string, example: 'axes,publishedVersion,draftVersion' } }
+        - $ref: '#/components/parameters/PageNumber'
+        - $ref: '#/components/parameters/PageSize'
+      responses:
+        '200':
+          description: "A page of courses."
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  data: { type: array, items: { $ref: '#/components/schemas/CourseResource' } }
+                  included: { type: array, items: { type: object } }
+                  links: { $ref: '#/components/schemas/PaginationLinks' }
+                  meta: { $ref: '#/components/schemas/PaginationMeta' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    post:
+      tags: [Platform · Courses]
+      summary: "Create a course (the 4-step wizard in one request)"
+      description: "Creates the course as **draft 0.1**, hidden from schools (status `under_construction`), with its divisions (generated from `division_type` + `division_count`, or sent in `divisions`), its axes (the 6 standard ones if `axes` is omitted) and its allowed content types."
+      operationId: createCourse
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CourseWizard' }
+      responses:
+        '201':
+          description: "Created."
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/CourseResource' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/UnprocessableEntity' }
+
+  /platform/courses/validate:
+    post:
+      tags: [Platform · Courses]
+      summary: "Check one wizard step without saving"
+      description: "Steps: **1** name, code, description, category, content_language · **2** division_type, division_count or divisions · **3** axes · **4** content_type_ids."
+      operationId: validateCourseStep
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+        - { name: step, in: query, required: true, schema: { type: integer, minimum: 1, maximum: 4 } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CourseWizard' }
+      responses:
+        '204': { description: The step is valid. }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/UnprocessableEntity' }
+
+  /platform/courses/{course}:
+    parameters:
+      - $ref: '#/components/parameters/CourseId'
+    get:
+      tags: [Platform · Courses]
+      summary: "View a course"
+      operationId: showCourse
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+        - { name: include, in: query, schema: { type: string, example: 'brand,axes,versions' } }
+      responses:
+        '200':
+          description: "OK."
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/CourseResource' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    patch:
+      tags: [Platform · Courses]
+      summary: "Edit a course"
+      description: "Send only what changes. `content_type_ids` replaces the list of allowed content types. The code cannot change after the first publish (`COURSE_CODE_LOCKED`)."
+      operationId: updateCourse
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: 
+              type: object
+              properties:
+                name: { type: string }
+                code: { type: string, example: MST }
+                description: { type: [string, 'null'] }
+                category: { type: string, enum: [children_only, all_ages, adults] }
+                content_language: { type: string }
+                content_type_ids: { type: array, items: { type: integer } }
+      responses:
+        '200':
+          description: "OK."
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/CourseResource' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/UnprocessableEntity' }
+
+  /platform/courses/{course}/visibility:
+    parameters:
+      - $ref: '#/components/parameters/CourseId'
+    patch:
+      tags: [Platform · Courses]
+      summary: "Show or hide the course and its divisions (owner only)"
+      description: "Set once for **all** schools (rule 9): `visible_to_all_schools` (ظاهر لكل المدارس) and, per division uid, `is_visible_to_students`. Applies to the published version and the current draft at once."
+      operationId: updateCourseVisibility
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: 
+              type: object
+              properties:
+                visible_to_all_schools: { type: boolean }
+                divisions:
+                  type: array
+                  items:
+                    type: object
+                    required: [uid, is_visible_to_students]
+                    properties:
+                      uid: { type: string }
+                      is_visible_to_students: { type: boolean }
+      responses:
+        '200':
+          description: "OK."
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/CourseResource' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/UnprocessableEntity' }
+
+  /platform/courses/{course}/axes:
+    parameters:
+      - $ref: '#/components/parameters/CourseId'
+    get:
+      tags: [Platform · Courses]
+      summary: "List the course's axes"
+      operationId: listAxes
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+      responses:
+        '200':
+          description: "Axes."
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  data: { type: array, items: { $ref: '#/components/schemas/AxisResource' } }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    post:
+      tags: [Platform · Courses]
+      summary: "Add an axis"
+      description: "`code` is one letter, unique in the course."
+      operationId: createAxis
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: 
+              type: object
+              required: [code, name]
+              properties:
+                code: { type: string, example: L }
+                name: { type: string, example: الاستماع }
+                color: { type: string, example: '#2563EB' }
+      responses:
+        '201':
+          description: "Created."
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/AxisResource' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/UnprocessableEntity' }
+
+  /platform/courses/{course}/axes/{axis}:
+    parameters:
+      - $ref: '#/components/parameters/CourseId'
+      - $ref: '#/components/parameters/AxisId'
+    patch:
+      tags: [Platform · Courses]
+      summary: "Rename or recolor an axis"
+      description: "The code cannot change (outcome codes depend on it)."
+      operationId: updateAxis
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: 
+              type: object
+              properties:
+                name: { type: string }
+                color: { type: [string, 'null'] }
+                sort_order: { type: integer }
+      responses:
+        '200':
+          description: "OK."
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/AxisResource' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/UnprocessableEntity' }
+    delete:
+      tags: [Platform · Courses]
+      summary: "Delete an unused axis"
+      description: "Only if no outcome, unit or question uses it; otherwise archive it (`AXIS_IN_USE`, rule 5)."
+      operationId: deleteAxis
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+      responses:
+        '204': { description: Deleted. }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+  /platform/courses/{course}/axes/{axis}/archive:
+    parameters:
+      - $ref: '#/components/parameters/CourseId'
+      - $ref: '#/components/parameters/AxisId'
+    post:
+      tags: [Platform · Courses]
+      summary: "Archive an axis"
+      operationId: archiveAxis
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+      responses:
+        '200':
+          description: "OK."
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/AxisResource' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /platform/courses/{course}/axes/{axis}/restore:
+    parameters:
+      - $ref: '#/components/parameters/CourseId'
+      - $ref: '#/components/parameters/AxisId'
+    post:
+      tags: [Platform · Courses]
+      summary: "Restore an archived axis"
+      operationId: restoreAxis
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+      responses:
+        '200':
+          description: "OK."
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/AxisResource' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /platform/courses/{course}/versions:
+    parameters:
+      - $ref: '#/components/parameters/CourseId'
+    get:
+      tags: [Platform · Courses]
+      summary: "List the course's versions"
+      operationId: listCourseVersions
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+      responses:
+        '200':
+          description: "Versions, newest first."
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  data: { type: array, items: { $ref: '#/components/schemas/CourseVersionResource' } }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    post:
+      tags: [Platform · Courses]
+      summary: "Start a new draft"
+      description: "Copies the published version (e.g. 1.0 → 1.1); every row keeps its uid. Errors: `DRAFT_ALREADY_EXISTS`, `COURSE_NOT_PUBLISHED`."
+      operationId: startDraftVersion
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: 
+              type: object
+              properties:
+                change_summary: { type: string, example: تعديل 3 وحدات }
+      responses:
+        '201':
+          description: "Created."
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/CourseVersionResource' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+  /platform/courses/{course}/versions/compare:
+    parameters:
+      - $ref: '#/components/parameters/CourseId'
+    get:
+      tags: [Platform · Courses]
+      summary: "Compare two versions"
+      description: "Matched by uid. For each content type: `added`, `removed` and `modified` (with the changed fields)."
+      operationId: compareCourseVersions
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+        - { name: from, in: query, schema: { type: string, default: published }, description: 'Version id, `published` or `draft`.' }
+        - { name: to, in: query, schema: { type: string, default: draft } }
+      responses:
+        '200':
+          description: "The differences."
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  meta:
+                    type: object
+                    properties:
+                      from: { type: string, example: '1.0' }
+                      to: { type: string, example: '1.1' }
+                      changes: { type: object, description: 'divisions, units, unit_outcomes, lessons, lesson_outcomes, lesson_elements, vocabulary_items → {added, removed, modified}' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /platform/courses/{course}/versions/{version}:
+    parameters:
+      - $ref: '#/components/parameters/CourseId'
+      - $ref: '#/components/parameters/VersionRef'
+    get:
+      tags: [Platform · Courses]
+      summary: "View a version"
+      operationId: showCourseVersion
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+        - { name: include, in: query, schema: { type: string, example: divisions } }
+      responses:
+        '200':
+          description: "OK."
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/CourseVersionResource' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    delete:
+      tags: [Platform · Courses]
+      summary: "Discard a draft"
+      description: "Only drafts, and only when a published version exists (`CANNOT_DISCARD_ONLY_VERSION`)."
+      operationId: discardDraftVersion
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+      responses:
+        '204': { description: Discarded. }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+  /platform/courses/{course}/versions/{version}/publish-checks:
+    parameters:
+      - $ref: '#/components/parameters/CourseId'
+      - $ref: '#/components/parameters/VersionRef'
+    get:
+      tags: [Platform · Courses]
+      summary: "Dry-run the publish checks"
+      description: "**Blocking:** NO_DIVISIONS, ELEMENT_WITHOUT_OUTCOME, REQUIRED_FIELD_MISSING, VOCABULARY_WITHOUT_HUMAN_AUDIO. **Warnings:** OUTCOME_GAP, OUTCOME_WITHOUT_QUESTIONS."
+      operationId: courseVersionPublishChecks
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+      responses:
+        '200':
+          description: "The checks."
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  meta: { $ref: '#/components/schemas/PublishChecks' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /platform/courses/{course}/versions/{version}/publish:
+    parameters:
+      - $ref: '#/components/parameters/CourseId'
+      - $ref: '#/components/parameters/VersionRef'
+    post:
+      tags: [Platform · Courses]
+      summary: "Publish the draft (owner only)"
+      description: "Fails with 422 `PUBLISH_CHECKS_FAILED` (details in `meta.checks`) if a blocking check fails. The previous published version is archived; the course becomes `available`. A course's first published version is always 1.0."
+      operationId: publishCourseVersion
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: 
+              type: object
+              properties:
+                change_summary: { type: string }
+      responses:
+        '200':
+          description: "OK."
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/CourseVersionResource' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/UnprocessableEntity' }
 
   # ───────────────────────── Platform · Learners ─────────────────────────
   /platform/learners:
@@ -1258,6 +1757,17 @@ components:
       name: page[size]
       in: query
       schema: { type: integer, minimum: 1, maximum: 100, default: 25 }
+    AxisId:
+      name: axis
+      in: path
+      required: true
+      schema: { type: integer }
+    VersionRef:
+      name: version
+      in: path
+      required: true
+      description: 'A version id, or the keyword `draft` or `published`.'
+      schema: { type: string, example: draft }
     LearnerId:
       name: learner
       in: path
@@ -1431,17 +1941,25 @@ components:
         attributes:
           type: object
           properties:
+            brand_id: { type: integer }
             code: { type: string, example: MST }
             name: { type: string, example: المستويات }
             description: { type: [string, 'null'] }
             category: { type: string, enum: [children_only, all_ages, adults] }
             category_label: { type: string }
+            content_language: { type: string }
             division_type: { type: string, enum: [levels, grades, stages, custom] }
             division_type_label: { type: string }
             status: { type: string, enum: [available, under_construction] }
             status_label: { type: string }
             visible_to_all_schools: { type: boolean }
             is_published: { type: boolean }
+            published_version_id: { type: [integer, 'null'] }
+            draft_version_id: { type: [integer, 'null'] }
+            institutions_count: { type: integer }
+            content_type_ids: { type: array, items: { type: integer } }
+            created_at: { type: string, format: date-time }
+        relationships: { type: object }
         meta:
           type: object
           properties:
@@ -1452,6 +1970,118 @@ components:
                 is_enabled: { type: boolean }
                 enabled_at: { type: [string, 'null'], format: date-time }
                 disabled_at: { type: [string, 'null'], format: date-time }
+            can:
+              type: object
+              properties:
+                update: { type: boolean }
+                change_visibility: { type: boolean }
+                manage_axes: { type: boolean }
+                manage_versions: { type: boolean }
+                publish: { type: boolean }
+    CourseWizard:
+      type: object
+      required: [name, code, category, content_language, division_type]
+      properties:
+        name: { type: string, example: المستويات }
+        code: { type: string, description: '2–5 letters/digits, stored upper case', example: MST }
+        description: { type: string }
+        category: { type: string, enum: [children_only, all_ages, adults] }
+        content_language: { type: string, example: arabic_with_learner_language_support }
+        brand_id: { type: integer, description: Defaults to the first brand. }
+        division_type: { type: string, enum: [levels, grades, stages, custom] }
+        division_count: { type: integer, minimum: 1, maximum: 30, example: 6, description: 'Generates L1…, KG1/KG2/G1… (14 grades), S1…, C1….' }
+        divisions:
+          type: array
+          description: Optional explicit list instead of division_count.
+          items:
+            type: object
+            properties:
+              code: { type: string, example: L1 }
+              name: { type: string, example: المستوى الأول }
+        axes:
+          type: array
+          description: Optional; the 6 standard axes (L, P, R, W, I, T) are used when omitted.
+          items:
+            type: object
+            properties:
+              code: { type: string, example: L }
+              name: { type: string, example: الاستماع }
+              color: { type: string, example: '#2563EB' }
+        content_type_ids: { type: array, items: { type: integer } }
+    CourseVersionResource:
+      type: object
+      properties:
+        type: { type: string, example: course_versions }
+        id: { type: string, example: '1' }
+        attributes:
+          type: object
+          properties:
+            course_id: { type: integer }
+            version_number: { type: string, example: '1.1' }
+            status: { type: string, enum: [draft, published, archived] }
+            status_label: { type: string, example: مسودة }
+            source: { type: string, enum: [manual, excel_import] }
+            source_label: { type: string }
+            change_summary: { type: [string, 'null'] }
+            based_on_version_id: { type: [integer, 'null'] }
+            published_at: { type: [string, 'null'], format: date-time }
+            created_at: { type: string, format: date-time }
+            divisions_count: { type: integer }
+            units_count: { type: integer }
+            lessons_count: { type: integer }
+        relationships: { type: object }
+        meta:
+          type: object
+          properties:
+            can:
+              type: object
+              properties:
+                edit_content: { type: boolean }
+                publish: { type: boolean }
+                discard: { type: boolean }
+    AxisResource:
+      type: object
+      properties:
+        type: { type: string, example: axes }
+        id: { type: string }
+        attributes:
+          type: object
+          properties:
+            course_id: { type: integer }
+            code: { type: string, example: L }
+            name: { type: string, example: الاستماع }
+            color: { type: [string, 'null'], example: '#2563EB' }
+            sort_order: { type: integer }
+            status: { type: string, enum: [active, archived] }
+            status_label: { type: string }
+            unit_outcomes_count: { type: integer }
+    DivisionResource:
+      type: object
+      properties:
+        type: { type: string, example: divisions }
+        id: { type: string, description: The division uid. }
+        attributes:
+          type: object
+          properties:
+            course_version_id: { type: integer }
+            code: { type: string, example: L1 }
+            name: { type: string, example: المستوى الأول }
+            sort_order: { type: integer }
+            is_visible_to_students: { type: boolean }
+            status: { type: string, enum: [draft, published, archived] }
+            units_count: { type: integer }
+    PublishChecks:
+      type: object
+      properties:
+        blocking: { type: array, items: { $ref: '#/components/schemas/PublishCheckIssue' } }
+        warnings: { type: array, items: { $ref: '#/components/schemas/PublishCheckIssue' } }
+    PublishCheckIssue:
+      type: object
+      properties:
+        code: { type: string, example: OUTCOME_GAP }
+        detail: { type: string }
+        target_uid: { type: [string, 'null'] }
+        label: { type: [string, 'null'], example: B-L1-01.W }
     InstitutionMemberResource:
       type: object
       properties:
