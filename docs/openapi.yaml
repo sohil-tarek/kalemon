@@ -1576,7 +1576,7 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
     post:
-      tags: [Platform · Content]
+      tags: [Platform · Content, Platform · Courses]
       summary: "Add a unit outcome to the draft"
       operationId: createUnitOutcome
       parameters:
@@ -1632,7 +1632,7 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
     patch:
-      tags: [Platform · Content]
+      tags: [Platform · Content, Platform · Courses]
       summary: "Edit a unit outcome (draft only)"
       description: "Send only the fields to change. Editing marks the lesson / unit above as modified in this draft."
       operationId: updateUnitOutcome
@@ -1662,7 +1662,7 @@ paths:
         '409': { $ref: '#/components/responses/Conflict' }
         '422': { $ref: '#/components/responses/UnprocessableEntity' }
     delete:
-      tags: [Platform · Content]
+      tags: [Platform · Content, Platform · Courses]
       summary: "Delete a unit outcome that was never published"
       description: "Deletes everything under it too. Published content returns CANNOT_DELETE_PUBLISHED: archive it instead."
       operationId: deleteUnitOutcome
@@ -1679,7 +1679,7 @@ paths:
       - $ref: '#/components/parameters/VersionRef'
       - { name: unitOutcome, in: path, required: true, schema: { type: string } }
     post:
-      tags: [Platform · Content]
+      tags: [Platform · Content, Platform · Courses]
       summary: "Archive a unit outcome"
       operationId: archiveUnitOutcome
       parameters:
@@ -1704,7 +1704,7 @@ paths:
       - $ref: '#/components/parameters/VersionRef'
       - { name: unitOutcome, in: path, required: true, schema: { type: string } }
     post:
-      tags: [Platform · Content]
+      tags: [Platform · Content, Platform · Courses]
       summary: "Restore an archived unit outcome"
       operationId: restoreUnitOutcome
       parameters:
@@ -1990,7 +1990,7 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
     post:
-      tags: [Platform · Content]
+      tags: [Platform · Content, Platform · Courses]
       summary: "Add a lesson outcome to the draft"
       operationId: createLessonOutcome
       parameters:
@@ -2046,7 +2046,7 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
     patch:
-      tags: [Platform · Content]
+      tags: [Platform · Content, Platform · Courses]
       summary: "Edit a lesson outcome (draft only)"
       description: "Send only the fields to change. Editing marks the lesson / unit above as modified in this draft."
       operationId: updateLessonOutcome
@@ -2076,7 +2076,7 @@ paths:
         '409': { $ref: '#/components/responses/Conflict' }
         '422': { $ref: '#/components/responses/UnprocessableEntity' }
     delete:
-      tags: [Platform · Content]
+      tags: [Platform · Content, Platform · Courses]
       summary: "Delete a lesson outcome that was never published"
       description: "Deletes everything under it too. Published content returns CANNOT_DELETE_PUBLISHED: archive it instead."
       operationId: deleteLessonOutcome
@@ -2093,7 +2093,7 @@ paths:
       - $ref: '#/components/parameters/VersionRef'
       - { name: lessonOutcome, in: path, required: true, schema: { type: string } }
     post:
-      tags: [Platform · Content]
+      tags: [Platform · Content, Platform · Courses]
       summary: "Archive a lesson outcome"
       operationId: archiveLessonOutcome
       parameters:
@@ -2118,7 +2118,7 @@ paths:
       - $ref: '#/components/parameters/VersionRef'
       - { name: lessonOutcome, in: path, required: true, schema: { type: string } }
     post:
-      tags: [Platform · Content]
+      tags: [Platform · Content, Platform · Courses]
       summary: "Restore an archived lesson outcome"
       operationId: restoreLessonOutcome
       parameters:
@@ -2142,7 +2142,7 @@ paths:
       - $ref: '#/components/parameters/CourseId'
       - $ref: '#/components/parameters/VersionRef'
     get:
-      tags: [Platform · Content]
+      tags: [Platform · Content, Platform · Courses]
       summary: "List lesson elements of a version"
       description: "Filter: filter[lesson]=<uid>. Includes: contentType, lessonOutcome, vocabularyItems. On PATCH, `data` is merged into the existing values; `lesson_uid` and `content_type_id` cannot change."
       operationId: listLessonElements
@@ -2170,7 +2170,7 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
     post:
-      tags: [Platform · Content]
+      tags: [Platform · Content, Platform · Courses]
       summary: "Add a lesson element to the draft"
       operationId: createLessonElement
       parameters:
@@ -2211,7 +2211,7 @@ paths:
       - $ref: '#/components/parameters/CourseId'
       - $ref: '#/components/parameters/VersionRef'
     post:
-      tags: [Platform · Content]
+      tags: [Platform · Content, Platform · Courses]
       summary: "Reorder lesson elements that share a parent"
       operationId: reorderLessonElements
       parameters:
@@ -2239,7 +2239,7 @@ paths:
       - $ref: '#/components/parameters/VersionRef'
       - { name: element, in: path, required: true, schema: { type: string }, description: "The lesson element uid." }
     get:
-      tags: [Platform · Content]
+      tags: [Platform · Content, Platform · Courses]
       summary: "View a lesson element"
       operationId: showLessonElement
       parameters:
@@ -2258,7 +2258,7 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
     patch:
-      tags: [Platform · Content]
+      tags: [Platform · Content, Platform · Courses]
       summary: "Edit a lesson element (draft only)"
       description: "Send only the fields to change. Editing marks the lesson / unit above as modified in this draft."
       operationId: updateLessonElement
@@ -2292,7 +2292,7 @@ paths:
         '409': { $ref: '#/components/responses/Conflict' }
         '422': { $ref: '#/components/responses/UnprocessableEntity' }
     delete:
-      tags: [Platform · Content]
+      tags: [Platform · Content, Platform · Courses]
       summary: "Delete a lesson element that was never published"
       description: "Deletes everything under it too. Published content returns CANNOT_DELETE_PUBLISHED: archive it instead."
       operationId: deleteLessonElement
@@ -2309,7 +2309,7 @@ paths:
       - $ref: '#/components/parameters/VersionRef'
       - { name: element, in: path, required: true, schema: { type: string } }
     post:
-      tags: [Platform · Content]
+      tags: [Platform · Content, Platform · Courses]
       summary: "Archive a lesson element"
       operationId: archiveLessonElement
       parameters:
@@ -2334,7 +2334,7 @@ paths:
       - $ref: '#/components/parameters/VersionRef'
       - { name: element, in: path, required: true, schema: { type: string } }
     post:
-      tags: [Platform · Content]
+      tags: [Platform · Content, Platform · Courses]
       summary: "Restore an archived lesson element"
       operationId: restoreLessonElement
       parameters:
