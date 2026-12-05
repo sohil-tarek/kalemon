@@ -26,4 +26,7 @@ if ! php artisan db:seed --force; then
   echo "WARNING: seeding failed (see the error above). The API will still start." >&2
 fi
 
+# Creates the owner if missing; with OWNER_RESET_PASSWORD=true also resets their password.
+php artisan kalemon:sync-owner || echo "WARNING: owner sync failed (see above)." >&2
+
 exec apache2-foreground

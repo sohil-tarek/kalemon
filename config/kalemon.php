@@ -35,6 +35,8 @@ return [
         'name' => env('OWNER_NAME', 'سارة'),
         'email' => env('OWNER_EMAIL', 'sara@kalemon.app'),
         'password' => env('OWNER_PASSWORD'),
+        // true: set the existing owner's password from OWNER_PASSWORD on the next start (docker/start.sh).
+        'reset_password' => (bool) env('OWNER_RESET_PASSWORD', false),
     ],
 
     /*
