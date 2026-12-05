@@ -43,3 +43,11 @@ Every `git push` redeploys. Migrations and seeding run on every start and are sa
 - `SEED_DEMO_DATA`: `true` loads the demo courses, schools and learners (only once). Set it to `false` for a clean database.
 - `CORS_ALLOWED_ORIGINS`: `*` lets any frontend call the API. Set it to your frontend URL(s), comma-separated, to restrict access.
 - `MAIL_MAILER`: emails only go to the logs for now. Add a mail service (Resend, Mailgun…) to send them for real.
+
+## Uploaded files (media)
+Render's free disk is **wiped on every deploy and restart**, so files uploaded through `/platform/media`
+disappear there. That's fine for testing. For real use, point `MEDIA_DISK` at S3-compatible storage
+(for example Cloudflare R2 or Backblaze B2):
+1. Run `composer require league/flysystem-aws-s3-v3` locally, then commit and push.
+2. In Render → Environment set `MEDIA_DISK=s3` and the `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`,
+   `AWS_DEFAULT_REGION`, `AWS_BUCKET`, `AWS_ENDPOINT` and `AWS_URL` values from your storage provider.

@@ -44,4 +44,26 @@ return [
     | Always on in local and testing; set SEED_DEMO_DATA=true to seed it on a server too.
     */
     'seed_demo_data' => (bool) env('SEED_DEMO_DATA', false),
+
+    /*
+    | Uploaded media (images, audio, transcripts, Excel files).
+    | `disk` is a filesystem disk from config/filesystems.php. Locally `public` is fine; on hosts
+    | whose disk is wiped on redeploy (Render free), point it at S3-compatible storage (`s3`).
+    | Sizes are in kilobytes.
+    */
+    'media' => [
+        'disk' => env('MEDIA_DISK', 'public'),
+        'max_kb' => [
+            'image' => 5 * 1024,
+            'audio' => 10 * 1024,
+            'transcript' => 1024,
+            'xlsx' => 10 * 1024,
+        ],
+        'extensions' => [
+            'image' => ['jpg', 'jpeg', 'png', 'webp', 'gif'],
+            'audio' => ['mp3', 'm4a', 'wav', 'ogg', 'aac'],
+            'transcript' => ['vtt', 'srt', 'txt'],
+            'xlsx' => ['xlsx'],
+        ],
+    ],
 ];

@@ -1,0 +1,236 @@
+<?php
+
+namespace Tests\Feature\Api\V1\Platform;
+
+use App\Enums\ContentStatus;
+use App\Models\AuditLog;
+use App\Models\Course;
+use App\Models\Exam;
+use App\Models\Lesson;
+use App\Models\LessonOutcome;
+use App\Models\Question;
+use App\Models\Unit;
+use App\Models\UnitOutcome;
+use App\Models\User;
+use Database\Seeders\ContentTypeSeeder;
+use Database\Seeders\CountrySeeder;
+use Database\Seeders\DemoCourseSeeder;
+use Database\Seeders\PlatformTeamSeeder;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Laravel\Sanctum\Sanctum;
+use PHPUnit\Framework\Attributes\Test;
+use Tests\TestCase;
+
+class AssessmentTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private Course $course;
+
+    private string $base;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->seed([CountrySeeder::class, PlatformTeamSeeder::class, ContentTypeSeeder::class, DemoCourseSeeder::class]);
+        $this->course = Course::query()->where('code', 'MST')->firstOrFail();
+        $this->base = "/api/v1/platform/courses/{$this->course->id}";
+        $this->actingAsEmail('mona@kalemon.app');
+    }
+
+    #[Test]
+    public function an_editor_adds_a_question_and_its_links_come_from_the_lesson_outcome(): void
+    {
+        $outcome = $this->lessonOutcome('L1-01-01', 1);
+
+        $id = $this->postJson("{$this->base}/questions", [
+            'lesson_outcome_uid' => $outcome->uid,
+            'type' => 'multiple_choice',
+            'prompt' => 'أيّ كلمة تبدأ بصوت «م»؟',
+            'options' => [['text' => 'مِلح', 'is_correct' => true], ['text' => 'بَحر'], ['text' => 'سَمك']],
+        ])
+            ->assertCreated()
+            ->assertJsonPath('data.type', 'questions')
+            ->assertJsonPath('data.attributes.status', 'draft')
+            ->assertJsonPath('data.attributes.unit_outcome_uid', $outcome->unitOutcome->uid)
+            ->assertJsonPath('data.attributes.axis_id', $outcome->unitOutcome->axis_id)
+            ->assertJsonCount(3, 'data.attributes.options')
+            ->json('data.id');
+
+        $this->postJson("{$this->base}/questions/{$id}/publish")->assertOk()->assertJsonPath('data.attributes.status', 'published');
+        $this->assertTrue(AuditLog::query()->where('action', 'question.published')->exists());
+
+        $this->getJson("{$this->base}/questions?filter[lesson_outcome_uid]={$outcome->uid}&filter[status]=published")
+            ->assertOk()
+            ->assertJsonCount(4, 'data');
+
+        $this->getJson("{$this->base}/questions?filter[search]=مِلح")->assertJsonCount(0, 'data');
+        $this->getJson("{$this->base}/questions?filter[search]=أيّ كلمة")->assertJsonCount(1, 'data');
+    }
+
+    #[Test]
+    public function the_options_must_fit_the_question_type(): void
+    {
+        $uid = $this->lessonOutcome('L1-01-01', 1)->uid;
+        $post = fn (string $type, array $options) => $this->postJson("{$this->base}/questions", ['lesson_outcome_uid' => $uid, 'type' => $type, 'prompt' => 'سؤال', 'options' => $options]);
+
+        $post('multiple_choice', [['text' => 'أ', 'is_correct' => true], ['text' => 'ب', 'is_correct' => true]])
+            ->assertUnprocessable()->assertJsonPath('errors.0.source.pointer', '/options/correct');
+        $post('true_false', [['text' => 'صح', 'is_correct' => true], ['text' => 'خطأ'], ['text' => 'ربما']])->assertUnprocessable();
+        $post('ordering', [['text' => 'أ', 'correct_position' => 1], ['text' => 'ب', 'correct_position' => 1]])->assertUnprocessable();
+        $post('matching', [['text' => 'أ', 'match_key' => 'a'], ['text' => 'A', 'match_key' => 'a'], ['text' => 'ب', 'match_key' => 'b'], ['text' => 'C', 'match_key' => 'c']])->assertUnprocessable();
+        $post('voice_recording', [['text' => 'أ']])->assertUnprocessable();
+
+        $post('ordering', [['text' => 'أ', 'correct_position' => 2], ['text' => 'ب', 'correct_position' => 1]])->assertCreated();
+        $post('matching', [['text' => 'أ', 'match_key' => 'a'], ['text' => 'A', 'match_key' => 'a'], ['text' => 'ب', 'match_key' => 'b'], ['text' => 'B', 'match_key' => 'b']])->assertCreated();
+        $post('voice_recording', [])->assertCreated();
+
+        $this->postJson("{$this->base}/questions", ['lesson_outcome_uid' => str_repeat('0', 26), 'type' => 'voice_recording', 'prompt' => 'سؤال'])
+            ->assertUnprocessable()->assertJsonPath('errors.0.source.pointer', '/lesson_outcome_uid');
+    }
+
+    #[Test]
+    public function a_question_used_by_an_exam_cannot_be_deleted_only_archived(): void
+    {
+        $used = Exam::query()->where('scope', 'lesson')->firstOrFail()->questions()->firstOrFail();
+
+        $this->deleteJson("{$this->base}/questions/{$used->id}")->assertStatus(409)->assertJsonPath('errors.0.code', 'QUESTION_IN_USE');
+        $this->postJson("{$this->base}/questions/{$used->id}/archive")->assertOk()->assertJsonPath('data.attributes.status', 'archived');
+        $this->postJson("{$this->base}/questions/{$used->id}/restore")->assertOk()->assertJsonPath('data.attributes.status', 'draft');
+
+        $free = Question::query()->where('course_id', $this->course->id)->doesntHave('exams')->firstOrFail();
+        $this->deleteJson("{$this->base}/questions/{$free->id}")->assertNoContent();
+        $this->assertModelMissing($free);
+    }
+
+    #[Test]
+    public function a_question_of_another_course_is_not_found(): void
+    {
+        $other = Course::query()->whereKeyNot($this->course->id)->firstOrFail();
+        $question = Question::query()->where('course_id', $this->course->id)->firstOrFail();
+
+        $this->getJson("/api/v1/platform/courses/{$other->id}/questions/{$question->id}")->assertNotFound();
+    }
+
+    #[Test]
+    public function the_unit_exam_cannot_be_published_until_the_bank_is_ready(): void
+    {
+        $exam = Exam::query()->where('scope', 'unit')->firstOrFail();
+
+        $readiness = $this->getJson("{$this->base}/exams/{$exam->id}/readiness")
+            ->assertOk()
+            ->assertJsonPath('meta.ready', false)
+            ->assertJsonPath('meta.total_questions', 8)
+            ->json('meta.outcomes');
+
+        $listening = collect($readiness)->firstWhere('quota', 3);
+        $this->assertSame(9, $listening['needed']);
+
+        $this->postJson("{$this->base}/exams/{$exam->id}/publish")
+            ->assertStatus(409)
+            ->assertJsonPath('errors.0.code', 'BANK_NOT_READY')
+            ->assertJsonPath('meta.readiness.ready', false);
+
+        $this->patchJson("{$this->base}/exams/{$exam->id}", ['max_attempts' => 1])->assertOk();
+        $this->getJson("{$this->base}/exams/{$exam->id}/readiness")->assertJsonPath('meta.ready', true);
+        $this->postJson("{$this->base}/exams/{$exam->id}/publish")->assertOk()->assertJsonPath('data.attributes.status', 'published');
+
+        $this->patchJson("{$this->base}/exams/{$exam->id}", ['quotas' => []])->assertStatus(409)->assertJsonPath('errors.0.code', 'EXAM_NOT_EDITABLE');
+        $this->patchJson("{$this->base}/exams/{$exam->id}", ['title' => 'اختبار الوحدة الأولى'])->assertOk();
+    }
+
+    #[Test]
+    public function an_editor_builds_an_auto_exam_with_quotas_inside_its_scope(): void
+    {
+        $unit = Unit::query()->where('course_version_id', $this->course->published_version_id)->where('code', 'L1-01')->firstOrFail();
+        $outcomes = UnitOutcome::query()->where('unit_id', $unit->id)->pluck('uid');
+
+        $id = $this->postJson("{$this->base}/exams", [
+            'title' => 'مراجعة الأصوات',
+            'scope' => 'unit',
+            'unit_uid' => $unit->uid,
+            'selection_method' => 'auto_by_outcomes',
+            'max_attempts' => 1,
+            'quotas' => $outcomes->map(fn (string $uid): array => ['unit_outcome_uid' => $uid, 'question_count' => 2])->all(),
+        ])
+            ->assertCreated()
+            ->assertJsonPath('data.type', 'exams')
+            ->assertJsonPath('data.attributes.division_uid', $unit->loadMissing('division')->division->uid)
+            ->assertJsonPath('data.attributes.question_count', 2 * $outcomes->count())
+            ->assertJsonPath('data.attributes.pass_rate', null)
+            ->json('data.id');
+
+        $this->getJson("{$this->base}/exams/{$id}")->assertOk()->assertJsonCount($outcomes->count(), 'data.attributes.quotas');
+
+        $this->postJson("{$this->base}/exams", [
+            'title' => 'خارج النطاق',
+            'scope' => 'lesson',
+            'lesson_uid' => $this->lessonOutcome('L1-01-01', 1)->lesson->uid,
+            'selection_method' => 'auto_by_outcomes',
+            'quotas' => [['unit_outcome_uid' => $this->lessonOutcome('L1-01-02', 2)->unitOutcome->uid, 'question_count' => 1]],
+        ])->assertUnprocessable()->assertJsonPath('errors.0.source.pointer', '/quotas');
+
+        $this->postJson("{$this->base}/exams", ['title' => 'بلا نطاق', 'scope' => 'unit', 'selection_method' => 'manual'])
+            ->assertUnprocessable()->assertJsonPath('errors.0.source.pointer', '/unit_uid');
+    }
+
+    #[Test]
+    public function a_manual_exam_is_duplicated_and_a_draft_copy_can_be_deleted(): void
+    {
+        $exam = Exam::query()->where('scope', 'lesson')->firstOrFail();
+        $count = $exam->questions()->count();
+
+        $copy = $this->postJson("{$this->base}/exams/{$exam->id}/duplicate")
+            ->assertCreated()
+            ->assertJsonPath('data.attributes.status', 'draft')
+            ->assertJsonPath('data.attributes.duplicated_from_id', $exam->id)
+            ->assertJsonCount($count, 'data.attributes.question_ids')
+            ->json('data.id');
+
+        $this->deleteJson("{$this->base}/exams/{$exam->id}")->assertStatus(409)->assertJsonPath('errors.0.code', 'EXAM_IN_USE');
+        $this->deleteJson("{$this->base}/exams/{$copy}")->assertNoContent();
+        $this->assertDatabaseMissing('exams', ['id' => $copy]);
+    }
+
+    #[Test]
+    public function a_manual_pick_must_come_from_the_exam_scope_and_be_published_to_publish(): void
+    {
+        $lesson = $this->lessonOutcome('L1-01-01', 1)->lesson;
+        $inScope = Question::query()->whereIn('lesson_outcome_uid', LessonOutcome::query()->where('lesson_id', $lesson->id)->pluck('uid'))->pluck('id');
+        $outside = Question::query()->where('course_id', $this->course->id)->whereNotIn('id', $inScope)->value('id');
+
+        $this->postJson("{$this->base}/exams", ['title' => 'يدوي', 'scope' => 'lesson', 'lesson_uid' => $lesson->uid, 'selection_method' => 'manual', 'question_ids' => [$outside]])
+            ->assertUnprocessable()->assertJsonPath('errors.0.source.pointer', '/question_ids');
+
+        Question::query()->whereKey($inScope->first())->update(['status' => ContentStatus::Draft]);
+        $id = $this->postJson("{$this->base}/exams", ['title' => 'يدوي', 'scope' => 'lesson', 'lesson_uid' => $lesson->uid, 'selection_method' => 'manual', 'question_ids' => $inScope->all()])
+            ->assertCreated()
+            ->assertJsonPath('data.attributes.question_count', $inScope->count())
+            ->json('data.id');
+
+        $this->postJson("{$this->base}/exams/{$id}/publish")->assertStatus(409)->assertJsonPath('errors.0.code', 'BANK_NOT_READY');
+    }
+
+    #[Test]
+    public function analytics_can_read_the_bank_but_not_change_it(): void
+    {
+        $this->actingAsEmail('reem@kalemon.app');
+
+        $this->getJson("{$this->base}/questions")->assertOk();
+        $this->getJson("{$this->base}/exams?filter[scope]=unit")->assertOk()->assertJsonCount(1, 'data');
+        $this->postJson("{$this->base}/questions", ['lesson_outcome_uid' => $this->lessonOutcome('L1-01-01', 1)->uid, 'type' => 'voice_recording', 'prompt' => 'سؤال'])->assertForbidden();
+    }
+
+    private function lessonOutcome(string $lessonCode, int $number): LessonOutcome
+    {
+        $lesson = Lesson::query()->where('course_version_id', $this->course->published_version_id)->where('code', $lessonCode)->firstOrFail();
+
+        return LessonOutcome::query()->with(['unitOutcome', 'lesson'])->where('lesson_id', $lesson->id)->where('number', $number)->firstOrFail();
+    }
+
+    private function actingAsEmail(string $email): void
+    {
+        Sanctum::actingAs(User::query()->where('email', $email)->firstOrFail(), ['platform']);
+    }
+}

@@ -2,6 +2,7 @@
 
 use App\Enums\InstitutionRole;
 use App\Enums\UserType;
+use App\Http\Controllers\Api\V1\Platform\AuditLogController;
 use App\Http\Controllers\Api\V1\Platform\AxisController;
 use App\Http\Controllers\Api\V1\Platform\Content\DivisionController;
 use App\Http\Controllers\Api\V1\Platform\Content\LessonController;
@@ -10,25 +11,38 @@ use App\Http\Controllers\Api\V1\Platform\Content\LessonOutcomeController;
 use App\Http\Controllers\Api\V1\Platform\Content\UnitController;
 use App\Http\Controllers\Api\V1\Platform\Content\UnitOutcomeController;
 use App\Http\Controllers\Api\V1\Platform\Content\VocabularyItemController;
+use App\Http\Controllers\Api\V1\Platform\ContentTypeController;
+use App\Http\Controllers\Api\V1\Platform\ContentTypeProposalController;
 use App\Http\Controllers\Api\V1\Platform\CourseController;
 use App\Http\Controllers\Api\V1\Platform\CourseVersionController;
+use App\Http\Controllers\Api\V1\Platform\DashboardController;
+use App\Http\Controllers\Api\V1\Platform\ExamController;
+use App\Http\Controllers\Api\V1\Platform\ImportController;
 use App\Http\Controllers\Api\V1\Platform\InstitutionAdminController;
 use App\Http\Controllers\Api\V1\Platform\InstitutionController;
 use App\Http\Controllers\Api\V1\Platform\InstitutionCourseController;
 use App\Http\Controllers\Api\V1\Platform\LearnerController;
 use App\Http\Controllers\Api\V1\Platform\LearnerEnrollmentController;
+use App\Http\Controllers\Api\V1\Platform\MediaController;
+use App\Http\Controllers\Api\V1\Platform\QuestionController;
+use App\Http\Controllers\Api\V1\Platform\SchoolRequestController;
+use App\Http\Controllers\Api\V1\Platform\SupportTicketController;
 use App\Http\Controllers\Api\V1\Platform\TeamController;
 use App\Models\Axis;
+use App\Models\ContentTypeProposal;
 use App\Models\Course;
 use App\Models\CourseVersion;
 use App\Models\Division;
 use App\Models\Enrollment;
+use App\Models\Exam;
 use App\Models\Institution;
 use App\Models\InstitutionMember;
 use App\Models\Learner;
 use App\Models\Lesson;
 use App\Models\LessonElement;
 use App\Models\LessonOutcome;
+use App\Models\MediaAsset;
+use App\Models\Question;
 use App\Models\Unit;
 use App\Models\UnitOutcome;
 use App\Models\User;
@@ -225,3 +239,115 @@ Route::prefix('courses/{course}/versions/{version}')->name('content.')->group(fu
 
     Route::get('lessons/{lesson}/publish-checks', [LessonController::class, 'publishChecks'])->name('lessons.publish-checks');
 });
+
+/*
+| Content types (أنواع المحتوى) and proposals for new ones.
+*/
+Route::bind('proposal', fn (string $value): ContentTypeProposal => ContentTypeProposal::query()->findOrFail((int) $value));
+
+Route::prefix('content-types')->name('content-types.')->controller(ContentTypeController::class)->group(function (): void {
+    Route::get('/', 'index')->name('index');
+    Route::post('/', 'store')->name('store');
+    Route::get('{contentType}', 'show')->name('show');
+    Route::patch('{contentType}', 'update')->name('update');
+    Route::delete('{contentType}', 'destroy')->name('destroy');
+    Route::post('{contentType}/archive', 'archive')->name('archive');
+    Route::post('{contentType}/restore', 'restore')->name('restore');
+});
+
+Route::prefix('content-type-proposals')->name('content-type-proposals.')->controller(ContentTypeProposalController::class)->group(function (): void {
+    Route::get('/', 'index')->name('index');
+    Route::post('/', 'store')->name('store');
+    Route::get('{proposal}', 'show')->name('show');
+    Route::post('{proposal}/approve', 'approve')->name('approve');
+    Route::post('{proposal}/reject', 'reject')->name('reject');
+});
+
+/*
+| Media library (مكتبة الوسائط).
+*/
+Route::bind('media', fn (string $value): MediaAsset => MediaAsset::query()->findOrFail((int) $value));
+
+Route::prefix('media')->name('media.')->controller(MediaController::class)->group(function (): void {
+    Route::get('/', 'index')->name('index');
+    Route::post('/', 'store')->name('store');
+    Route::post('videos', 'linkVideo')->name('videos.store');
+    Route::get('{media}', 'show')->name('show');
+    Route::delete('{media}', 'destroy')->name('destroy');
+});
+
+/*
+| Question bank and exams of a course.
+*/
+foreach (['question' => Question::class, 'exam' => Exam::class] as $parameter => $model) {
+    Route::bind($parameter, function (string $value, Illuminate\Routing\Route $route) use ($model) {
+        $course = $route->parameter('course');
+
+        return $model::query()
+            ->where('course_id', $course instanceof Course ? $course->id : (int) $course)
+            ->whereKey((int) $value)
+            ->firstOrFail();
+    });
+}
+
+Route::prefix('courses/{course}/questions')->name('questions.')->controller(QuestionController::class)->group(function (): void {
+    Route::get('/', 'index')->name('index');
+    Route::post('/', 'store')->name('store');
+    Route::get('{question}', 'show')->name('show');
+    Route::patch('{question}', 'update')->name('update');
+    Route::delete('{question}', 'destroy')->name('destroy');
+    Route::post('{question}/publish', 'publish')->name('publish');
+    Route::post('{question}/archive', 'archive')->name('archive');
+    Route::post('{question}/restore', 'restore')->name('restore');
+});
+
+Route::prefix('courses/{course}/exams')->name('exams.')->controller(ExamController::class)->group(function (): void {
+    Route::get('/', 'index')->name('index');
+    Route::post('/', 'store')->name('store');
+    Route::get('{exam}', 'show')->name('show');
+    Route::patch('{exam}', 'update')->name('update');
+    Route::delete('{exam}', 'destroy')->name('destroy');
+    Route::post('{exam}/duplicate', 'duplicate')->name('duplicate');
+    Route::get('{exam}/readiness', 'readiness')->name('readiness');
+    Route::post('{exam}/publish', 'publish')->name('publish');
+    Route::post('{exam}/archive', 'archive')->name('archive');
+});
+
+/*
+| Excel course import.
+*/
+Route::prefix('imports')->name('imports.')->controller(ImportController::class)->group(function (): void {
+    Route::get('/', 'index')->name('index');
+    Route::get('template', 'template')->name('template');
+    Route::post('/', 'store')->name('store');
+    Route::get('{import}', 'show')->whereNumber('import')->name('show');
+    Route::delete('{import}', 'destroy')->whereNumber('import')->name('destroy');
+    Route::post('{import}/check', 'check')->whereNumber('import')->name('check');
+    Route::post('{import}/apply', 'apply')->whereNumber('import')->name('apply');
+});
+
+/*
+| School requests and support tickets.
+*/
+Route::prefix('school-requests')->name('school-requests.')->controller(SchoolRequestController::class)->group(function (): void {
+    Route::get('/', 'index')->name('index');
+    Route::get('{schoolRequest}', 'show')->whereNumber('schoolRequest')->name('show');
+    Route::post('{schoolRequest}/complete', 'complete')->whereNumber('schoolRequest')->name('complete');
+    Route::post('{schoolRequest}/reject', 'reject')->whereNumber('schoolRequest')->name('reject');
+});
+
+Route::prefix('tickets')->name('tickets.')->controller(SupportTicketController::class)->group(function (): void {
+    Route::get('/', 'index')->name('index');
+    Route::post('/', 'store')->name('store');
+    Route::get('{ticket}', 'show')->whereNumber('ticket')->name('show');
+    Route::patch('{ticket}', 'update')->whereNumber('ticket')->name('update');
+    Route::post('{ticket}/close', 'close')->whereNumber('ticket')->name('close');
+    Route::get('{ticket}/learner', 'learner')->whereNumber('ticket')->name('learner');
+});
+
+/*
+| Dashboard and audit log.
+*/
+Route::get('dashboard', DashboardController::class)->name('dashboard');
+Route::get('audit-logs', [AuditLogController::class, 'index'])->name('audit-logs.index');
+Route::get('audit-logs/export', [AuditLogController::class, 'export'])->name('audit-logs.export');

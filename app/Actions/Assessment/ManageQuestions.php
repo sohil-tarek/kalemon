@@ -1,0 +1,166 @@
+<?php
+
+namespace App\Actions\Assessment;
+
+use App\Enums\AuditCategory;
+use App\Enums\ContentStatus;
+use App\Enums\QuestionType;
+use App\Exceptions\BusinessRuleException;
+use App\Models\AttemptAnswer;
+use App\Models\Course;
+use App\Models\LessonOutcome;
+use App\Models\Question;
+use App\Services\Assessment\QuestionStructure;
+use App\Support\Audit;
+use App\Support\CourseContent;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
+
+/**
+ * The question bank (بنك الأسئلة). A question is tied to a lesson outcome by uid; its unit
+ * outcome and axis are taken from there, so it keeps working in every course version.
+ */
+class ManageQuestions
+{
+    /**
+     * @param  array{lesson_outcome_uid: string, type: string, prompt: string, prompt_audio_media_id?: int|null, options?: list<array<string, mixed>>}  $data
+     */
+    public function create(Course $course, array $data): Question
+    {
+        return DB::transaction(function () use ($course, $data): Question {
+            $question = $course->questions()->create([
+                ...$this->outcomeLinks($course, $data['lesson_outcome_uid']),
+                'type' => $data['type'],
+                'prompt' => $data['prompt'],
+                'prompt_audio_media_id' => $data['prompt_audio_media_id'] ?? null,
+                'status' => ContentStatus::Draft,
+                'created_by' => request()->user()?->getKey(),
+            ]);
+
+            $this->replaceOptions($question, $data['options'] ?? []);
+            Audit::record('question.created', AuditCategory::Content, $question, $this->label($question));
+
+            return $question;
+        });
+    }
+
+    /**
+     * @param  array<string, mixed>  $changes
+     */
+    public function update(Question $question, array $changes): Question
+    {
+        return DB::transaction(function () use ($question, $changes): Question {
+            if (isset($changes['lesson_outcome_uid'])) {
+                $question->fill($this->outcomeLinks($question->course, $changes['lesson_outcome_uid']));
+            }
+
+            $question->fill(array_intersect_key($changes, array_flip(['type', 'prompt', 'prompt_audio_media_id'])));
+            $dirty = array_keys($question->getDirty());
+            $question->save();
+
+            if (array_key_exists('options', $changes)) {
+                $this->replaceOptions($question, $changes['options']);
+                $dirty[] = 'options';
+            }
+
+            if ($dirty !== []) {
+                Audit::record('question.updated', AuditCategory::Content, $question, $this->label($question), ['fields' => $dirty]);
+            }
+
+            return $question;
+        });
+    }
+
+    /**
+     * Makes the question available to exams. Its options must fit its type.
+     */
+    public function publish(Question $question): Question
+    {
+        $options = $question->options()->get()->map->only(['text', 'media_id', 'is_correct', 'correct_position', 'match_key'])->all();
+        $errors = QuestionStructure::errors($question->type, $options);
+
+        if ($errors !== []) {
+            throw BusinessRuleException::make('QUESTION_STRUCTURE_INVALID', 422, meta: ['errors' => $errors]);
+        }
+
+        return $this->setStatus($question, ContentStatus::Published, 'question.published');
+    }
+
+    public function archive(Question $question): Question
+    {
+        return $this->setStatus($question, ContentStatus::Archived, 'question.archived');
+    }
+
+    public function restore(Question $question): Question
+    {
+        return $this->setStatus($question, ContentStatus::Draft, 'question.restored');
+    }
+
+    /**
+     * Deletes a question no exam uses and no learner has answered (otherwise archive it).
+     */
+    public function delete(Question $question): void
+    {
+        $used = $question->exams()->exists() || AttemptAnswer::query()->where('question_id', $question->id)->exists();
+
+        if ($used) {
+            throw BusinessRuleException::make('QUESTION_IN_USE');
+        }
+
+        DB::transaction(function () use ($question): void {
+            Audit::record('question.deleted', AuditCategory::Content, $question->course, $this->label($question));
+            $question->options()->delete();
+            $question->delete();
+        });
+    }
+
+    /**
+     * @return array{lesson_outcome_uid: string, unit_outcome_uid: string, axis_id: int}
+     */
+    private function outcomeLinks(Course $course, string $lessonOutcomeUid): array
+    {
+        $outcome = CourseContent::find($course, LessonOutcome::class, $lessonOutcomeUid)
+            ?? throw ValidationException::withMessages(['lesson_outcome_uid' => __('validation.exists', ['attribute' => 'lesson_outcome_uid'])]);
+        $outcome->loadMissing('unitOutcome');
+
+        return [
+            'lesson_outcome_uid' => $outcome->uid,
+            'unit_outcome_uid' => $outcome->unitOutcome->uid,
+            'axis_id' => $outcome->unitOutcome->axis_id,
+        ];
+    }
+
+    /**
+     * @param  list<array<string, mixed>>  $options
+     */
+    private function replaceOptions(Question $question, array $options): void
+    {
+        $question->options()->delete();
+
+        foreach (array_values($options) as $i => $option) {
+            $question->options()->create([
+                'text' => $option['text'] ?? null,
+                'media_id' => $option['media_id'] ?? null,
+                'is_correct' => (bool) ($option['is_correct'] ?? false),
+                'correct_position' => $question->type === QuestionType::Ordering ? ($option['correct_position'] ?? null) : null,
+                'match_key' => $question->type === QuestionType::Matching ? ($option['match_key'] ?? null) : null,
+                'sort_order' => $i + 1,
+            ]);
+        }
+    }
+
+    private function setStatus(Question $question, ContentStatus $status, string $action): Question
+    {
+        return DB::transaction(function () use ($question, $status, $action): Question {
+            $question->update(['status' => $status]);
+            Audit::record($action, AuditCategory::Content, $question, $this->label($question));
+
+            return $question;
+        });
+    }
+
+    private function label(Question $question): string
+    {
+        return $question->loadMissing('course')->course->code.' › '.mb_strimwidth($question->prompt, 0, 60, '…');
+    }
+}

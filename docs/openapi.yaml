@@ -32,6 +32,24 @@ tags:
     description: Courses (الكورسات), axes (المحاور) and versions (النسخ). Everyone on the platform team may read; owner and central editors build; only the owner publishes and sets visibility.
   - name: Platform · Content
     description: "The content tree of one course version: divisions, units, unit outcomes, lessons, lesson outcomes, elements and vocabulary. Items are addressed by their stable uid. Only the draft accepts changes (VERSION_NOT_EDITABLE); content that was never published can be deleted, published content can only be archived (CANNOT_DELETE_PUBLISHED)."
+  - name: Platform · Content types
+    description: "Content types (أنواع المحتوى) and their fields, and proposals for new ones. The whole team reads; the owner adds and changes; editors propose. The 6 core types are locked except for the courses they are available in (CORE_CONTENT_TYPE_LOCKED)."
+  - name: Platform · Media
+    description: "Media library (مكتبة الوسائط): images, audio, transcripts and Excel files, plus YouTube / Vimeo links. Used by vocabulary (image_media_id, audio_media_id), elements and questions. The team reads; the owner and central editors upload and delete."
+  - name: Platform · Question bank
+    description: "The question bank (\u0628\u0646\u0643 \u0627\u0644\u0623\u0633\u0626\u0644\u0629) of a course: six question types, each linked to a lesson outcome. The team reads; the owner and central editors write."
+  - name: Platform · Exams
+    description: "Lesson, unit and division exams (\u0627\u0644\u0627\u062e\u062a\u0628\u0627\u0631\u0627\u062a) drawn from the bank by outcome quotas or a manual pick. Publishing needs a ready bank (rule 15)."
+  - name: Platform · Excel import
+    description: "\u0631\u0641\u0639 \u0643\u0648\u0631\u0633 \u0645\u0646 \u0625\u0643\u0633\u0644: download the template, upload, read the check report (by sheet / row / column), then import. An import always lands in a new draft version and never deletes content (rule 20). Owner and central editors."
+  - name: Platform · School requests
+    description: "\u0637\u0644\u0628\u0627\u062a \u0627\u0644\u0645\u062f\u0627\u0631\u0633: content reports, seat requests and support requests sent by schools. Done (seats are applied) or rejected with a note."
+  - name: Platform · Support tickets
+    description: "\u062a\u0630\u0627\u0643\u0631 \u0627\u0644\u062f\u0639\u0645: the only way support staff may see one student data (rule 18), always audited as access."
+  - name: Platform · Dashboard
+    description: "The platform home: numbers, course health, decision queue (\u064a\u062d\u062a\u0627\u062c \u0642\u0631\u0627\u0631\u0643) and recent activity."
+  - name: Platform · Audit log
+    description: "\u0633\u062c\u0644 \u0627\u0644\u062a\u062f\u0642\u064a\u0642: read-only, owner only, exportable to CSV (rule 19)."
   - name: Platform · Learners
     description: Independent learners (المتعلمون المستقلون) — not school students. Owner manages; technical support may look up.
   - name: Platform · Institutions
@@ -2460,6 +2478,427 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
 
+  # ─────────────────────── Platform · Content types ───────────────────────
+  /platform/content-types:
+    get:
+      tags: [Platform · Content types]
+      summary: "List content types"
+      description: "Core types first. Filters: filter[status], filter[is_core], filter[course_id] (available in that course), filter[search] (name or symbol). Sorts: name, created_at."
+      operationId: listContentTypes
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+        - { name: 'filter[status]', in: query, schema: { type: string, enum: [active, archived] } }
+        - { name: 'filter[is_core]', in: query, schema: { type: boolean } }
+        - { name: 'filter[course_id]', in: query, schema: { type: integer } }
+        - { name: 'filter[search]', in: query, schema: { type: string } }
+        - $ref: '#/components/parameters/PageNumber'
+        - $ref: '#/components/parameters/PageSize'
+      responses:
+        '200':
+          description: "A page of content types."
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  data: { type: array, items: { $ref: '#/components/schemas/ContentTypeResource' } }
+                  included: { type: array, items: { type: object } }
+                  links: { $ref: '#/components/schemas/PaginationLinks' }
+                  meta: { $ref: '#/components/schemas/PaginationMeta' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    post:
+      tags: [Platform · Content types]
+      summary: "Add a custom content type (owner only)"
+      operationId: createContentType
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ContentTypeDefinition' }
+      responses:
+        '201':
+          description: "Created."
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/ContentTypeResource' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/UnprocessableEntity' }
+
+  /platform/content-types/{contentType}:
+    parameters:
+      - { name: contentType, in: path, required: true, schema: { type: integer } }
+    get:
+      tags: [Platform · Content types]
+      summary: "View a content type with its fields"
+      operationId: showContentType
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+      responses:
+        '200':
+          description: "OK."
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/ContentTypeResource' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    patch:
+      tags: [Platform · Content types]
+      summary: "Change a content type (owner only)"
+      description: "Send only what changes. `fields` replaces the whole field list. Core types accept only `course_ids`."
+      operationId: updateContentType
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ContentTypeDefinition' }
+      responses:
+        '200':
+          description: "OK."
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/ContentTypeResource' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/UnprocessableEntity' }
+    delete:
+      tags: [Platform · Content types]
+      summary: "Delete an unused custom type"
+      description: "Only custom types that no element uses (otherwise CONTENT_TYPE_IN_USE: archive it)."
+      operationId: deleteContentType
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+      responses:
+        '204': { description: Deleted. }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+  /platform/content-types/{contentType}/archive:
+    parameters:
+      - { name: contentType, in: path, required: true, schema: { type: integer } }
+    post:
+      tags: [Platform · Content types]
+      summary: "Archive a custom type"
+      description: "Hidden when adding new elements; existing elements keep working."
+      operationId: archiveContentType
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+      responses:
+        '200':
+          description: "OK."
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/ContentTypeResource' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /platform/content-types/{contentType}/restore:
+    parameters:
+      - { name: contentType, in: path, required: true, schema: { type: integer } }
+    post:
+      tags: [Platform · Content types]
+      summary: "Restore an archived type"
+      operationId: restoreContentType
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+      responses:
+        '200':
+          description: "OK."
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/ContentTypeResource' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /platform/content-type-proposals:
+    get:
+      tags: [Platform · Content types]
+      summary: "List proposals"
+      description: "The owner sees all proposals; a central editor sees their own. Filter: filter[status]. Includes: proposer, reviewer, contentType."
+      operationId: listContentTypeProposals
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+        - { name: 'filter[status]', in: query, schema: { type: string, enum: [pending, approved, rejected] } }
+        - { name: include, in: query, schema: { type: string, example: proposer } }
+        - $ref: '#/components/parameters/PageNumber'
+        - $ref: '#/components/parameters/PageSize'
+      responses:
+        '200':
+          description: "A page of proposals."
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  data: { type: array, items: { $ref: '#/components/schemas/ContentTypeProposalResource' } }
+                  included: { type: array, items: { type: object } }
+                  links: { $ref: '#/components/schemas/PaginationLinks' }
+                  meta: { $ref: '#/components/schemas/PaginationMeta' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    post:
+      tags: [Platform · Content types]
+      summary: "Propose a new content type (editor or owner)"
+      operationId: createContentTypeProposal
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: 
+              type: object
+              required: [name]
+              properties:
+                name: { type: string, example: بطاقات تكرار }
+                description: { type: string }
+      responses:
+        '201':
+          description: "Created."
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/ContentTypeProposalResource' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/UnprocessableEntity' }
+
+  /platform/content-type-proposals/{proposal}:
+    parameters:
+      - { name: proposal, in: path, required: true, schema: { type: integer } }
+    get:
+      tags: [Platform · Content types]
+      summary: "View a proposal"
+      operationId: showContentTypeProposal
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+      responses:
+        '200':
+          description: "OK."
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/ContentTypeProposalResource' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /platform/content-type-proposals/{proposal}/approve:
+    parameters:
+      - { name: proposal, in: path, required: true, schema: { type: integer } }
+    post:
+      tags: [Platform · Content types]
+      summary: "Approve a proposal (owner only)"
+      description: "Creates the content type from this definition. `symbol` is required; `name` defaults to the proposal's name."
+      operationId: approveContentTypeProposal
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ContentTypeDefinition' }
+      responses:
+        '200':
+          description: "OK."
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/ContentTypeProposalResource' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/UnprocessableEntity' }
+
+  /platform/content-type-proposals/{proposal}/reject:
+    parameters:
+      - { name: proposal, in: path, required: true, schema: { type: integer } }
+    post:
+      tags: [Platform · Content types]
+      summary: "Reject a proposal with a note (owner only)"
+      operationId: rejectContentTypeProposal
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: 
+              type: object
+              required: [review_note]
+              properties:
+                review_note: { type: string, example: يغطيه نوع التدريب. }
+      responses:
+        '200':
+          description: "OK."
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/ContentTypeProposalResource' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/UnprocessableEntity' }
+
+  # ───────────────────────────── Platform · Media ─────────────────────────────
+  /platform/media:
+    get:
+      tags: [Platform · Media]
+      summary: "List media"
+      description: "Newest first. Filters: filter[kind], filter[uploaded_by], filter[search] (file name or URL). Sorts: created_at, size_bytes."
+      operationId: listMedia
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+        - { name: 'filter[kind]', in: query, schema: { type: string, enum: [image, audio, video, transcript, xlsx] } }
+        - { name: 'filter[uploaded_by]', in: query, schema: { type: integer } }
+        - { name: 'filter[search]', in: query, schema: { type: string } }
+        - $ref: '#/components/parameters/PageNumber'
+        - $ref: '#/components/parameters/PageSize'
+      responses:
+        '200':
+          description: A page of media.
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  data: { type: array, items: { $ref: '#/components/schemas/MediaAssetResource' } }
+                  links: { $ref: '#/components/schemas/PaginationLinks' }
+                  meta: { $ref: '#/components/schemas/PaginationMeta' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    post:
+      tags: [Platform · Media]
+      summary: "Upload a file"
+      description: "Limits per kind: image jpg/jpeg/png/webp/gif up to 5 MB; audio mp3/m4a/wav/ogg/aac up to 10 MB; transcript vtt/srt/txt up to 1 MB; xlsx up to 10 MB. SVG is not accepted."
+      operationId: uploadMedia
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [kind, file]
+              properties:
+                kind: { type: string, enum: [image, audio, transcript, xlsx] }
+                file: { type: string, format: binary }
+      responses:
+        '201':
+          description: "Uploaded."
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/MediaAssetResource' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/UnprocessableEntity' }
+
+  /platform/media/videos:
+    post:
+      tags: [Platform · Media]
+      summary: "Add a YouTube or Vimeo video by URL"
+      description: "Other hosts return UNSUPPORTED_VIDEO_URL. The response includes a privacy-friendly embed_url."
+      operationId: linkMediaVideo
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [url]
+              properties:
+                url: { type: string, format: uri, example: 'https://www.youtube.com/watch?v=abc123XYZ00' }
+                duration_seconds: { type: integer, example: 95 }
+      responses:
+        '201':
+          description: "Added."
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/MediaAssetResource' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/UnprocessableEntity' }
+
+  /platform/media/{media}:
+    parameters:
+      - { name: media, in: path, required: true, schema: { type: integer } }
+    get:
+      tags: [Platform · Media]
+      summary: "View a media item"
+      operationId: showMedia
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+      responses:
+        '200':
+          description: "OK."
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/MediaAssetResource' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    delete:
+      tags: [Platform · Media]
+      summary: "Delete an unused media item and its file"
+      description: "Refused with MEDIA_IN_USE while vocabulary, a question or an import uses it."
+      operationId: deleteMedia
+      responses:
+        '204': { description: Deleted. }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
   # ───────────────────────── Platform · Learners ─────────────────────────
   /platform/learners:
     get:
@@ -3149,6 +3588,937 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
 
+  /platform/courses/{course}/questions:
+    parameters:
+      - $ref: '#/components/parameters/CourseId'
+    get:
+      tags: [Platform · Question bank]
+      summary: "List the question bank"
+      description: "Newest first. Filters: status, type, axis_id, lesson_outcome_uid, unit_outcome_uid, unused (true = in no exam), search (prompt). Every platform role can read."
+      operationId: listQuestions
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+        - { name: 'filter[status]', in: query, schema: { type: string, enum: [draft, published, archived] } }
+        - { name: 'filter[type]', in: query, schema: { type: string, enum: [multiple_choice, audio_discrimination, true_false, ordering, matching, voice_recording] } }
+        - { name: 'filter[axis_id]', in: query, schema: { type: integer } }
+        - { name: 'filter[lesson_outcome_uid]', in: query, schema: { type: string } }
+        - { name: 'filter[unit_outcome_uid]', in: query, schema: { type: string } }
+        - { name: 'filter[unused]', in: query, schema: { type: boolean } }
+        - { name: 'filter[search]', in: query, schema: { type: string } }
+        - $ref: '#/components/parameters/PageNumber'
+        - $ref: '#/components/parameters/PageSize'
+      responses:
+        '200':
+          description: "A page of questions."
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  data: { type: array, items: { $ref: '#/components/schemas/QuestionResource' } }
+                  links: { $ref: '#/components/schemas/PaginationLinks' }
+                  meta: { $ref: '#/components/schemas/PaginationMeta' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    post:
+      tags: [Platform · Question bank]
+      summary: "Add a question"
+      description: "Owner and central editors. The unit outcome and axis are taken from lesson_outcome_uid (draft first, then published version). Options rules: multiple_choice / audio_discrimination 2-8 options with exactly one correct; true_false exactly 2 with one correct; ordering 2-10 with correct_position 1..n; matching pairs sharing a match_key (at least 2 pairs); voice_recording no options."
+      operationId: createQuestion
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/QuestionInput' }
+      responses:
+        '201':
+          description: "Created as a draft."
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/QuestionResource' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/UnprocessableEntity' }
+
+  /platform/courses/{course}/questions/{question}:
+    parameters:
+      - $ref: '#/components/parameters/CourseId'
+      - { name: question, in: path, required: true, schema: { type: integer } }
+    get:
+      tags: [Platform · Question bank]
+      summary: "View a question"
+      operationId: showQuestion
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+      responses:
+        '200':
+          description: "OK."
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/QuestionResource' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    patch:
+      tags: [Platform · Question bank]
+      summary: "Edit a question"
+      description: "Send only what changes. options replaces all options and is checked against the type."
+      operationId: updateQuestion
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/QuestionInput' }
+      responses:
+        '200':
+          description: "OK."
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/QuestionResource' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/UnprocessableEntity' }
+    delete:
+      tags: [Platform · Question bank]
+      summary: "Delete a question"
+      description: "Only when no exam uses it and no learner answered it (QUESTION_IN_USE otherwise; archive it instead)."
+      operationId: deleteQuestion
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+      responses:
+        '204': { description: Deleted. }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+  /platform/courses/{course}/questions/{question}/publish:
+    parameters:
+      - $ref: '#/components/parameters/CourseId'
+      - { name: question, in: path, required: true, schema: { type: integer } }
+    post:
+      tags: [Platform · Question bank]
+      summary: "Publish a question"
+      description: "Makes it available to exams. QUESTION_STRUCTURE_INVALID (422, details in meta.errors) when the options do not fit the type."
+      operationId: publishQuestion
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+      responses:
+        '200':
+          description: "OK."
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/QuestionResource' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/UnprocessableEntity' }
+
+  /platform/courses/{course}/questions/{question}/archive:
+    parameters:
+      - $ref: '#/components/parameters/CourseId'
+      - { name: question, in: path, required: true, schema: { type: integer } }
+    post:
+      tags: [Platform · Question bank]
+      summary: "Archive a question"
+      description: "Archived questions are no longer drawn into exams."
+      operationId: archiveQuestion
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+      responses:
+        '200':
+          description: "OK."
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/QuestionResource' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /platform/courses/{course}/questions/{question}/restore:
+    parameters:
+      - $ref: '#/components/parameters/CourseId'
+      - { name: question, in: path, required: true, schema: { type: integer } }
+    post:
+      tags: [Platform · Question bank]
+      summary: "Restore an archived question"
+      description: "Back to draft."
+      operationId: restoreQuestion
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+      responses:
+        '200':
+          description: "OK."
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/QuestionResource' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /platform/courses/{course}/exams:
+    parameters:
+      - $ref: '#/components/parameters/CourseId'
+    get:
+      tags: [Platform · Exams]
+      summary: "List exams"
+      description: "Newest first. Filters: status, scope, selection_method, unit_uid, lesson_uid, search (title). Sorts: created_at, title."
+      operationId: listExams
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+        - { name: 'filter[status]', in: query, schema: { type: string, enum: [draft, published, archived] } }
+        - { name: 'filter[scope]', in: query, schema: { type: string, enum: [lesson, unit, division] } }
+        - { name: 'filter[selection_method]', in: query, schema: { type: string, enum: [auto_by_outcomes, manual] } }
+        - { name: 'filter[unit_uid]', in: query, schema: { type: string } }
+        - { name: 'filter[lesson_uid]', in: query, schema: { type: string } }
+        - { name: 'filter[search]', in: query, schema: { type: string } }
+        - { name: sort, in: query, schema: { type: string, example: '-created_at' } }
+        - $ref: '#/components/parameters/PageNumber'
+        - $ref: '#/components/parameters/PageSize'
+      responses:
+        '200':
+          description: "A page of exams."
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  data: { type: array, items: { $ref: '#/components/schemas/ExamResource' } }
+                  links: { $ref: '#/components/schemas/PaginationLinks' }
+                  meta: { $ref: '#/components/schemas/PaginationMeta' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    post:
+      tags: [Platform · Exams]
+      summary: "Create an exam"
+      description: "Send the uid that matches the scope (lesson_uid, unit_uid or division_uid); the levels above are filled in. auto_by_outcomes uses quotas (unit outcomes inside the scope); manual uses question_ids (questions of this course inside the scope; for a lesson exam, of that lesson)."
+      operationId: createExam
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ExamInput' }
+      responses:
+        '201':
+          description: "Created as a draft."
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/ExamResource' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/UnprocessableEntity' }
+
+  /platform/courses/{course}/exams/{exam}:
+    parameters:
+      - $ref: '#/components/parameters/CourseId'
+      - { name: exam, in: path, required: true, schema: { type: integer } }
+    get:
+      tags: [Platform · Exams]
+      summary: "View an exam"
+      operationId: showExam
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+      responses:
+        '200':
+          description: "OK."
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/ExamResource' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    patch:
+      tags: [Platform · Exams]
+      summary: "Edit an exam"
+      description: "Settings can always change. Scope, method, quotas and question_ids only while it is a draft (EXAM_NOT_EDITABLE)."
+      operationId: updateExam
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ExamInput' }
+      responses:
+        '200':
+          description: "OK."
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/ExamResource' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/UnprocessableEntity' }
+    delete:
+      tags: [Platform · Exams]
+      summary: "Delete an exam"
+      description: "Only a draft with no attempts (EXAM_IN_USE otherwise; archive it instead)."
+      operationId: deleteExam
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+      responses:
+        '204': { description: Deleted. }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+  /platform/courses/{course}/exams/{exam}/duplicate:
+    parameters:
+      - $ref: '#/components/parameters/CourseId'
+      - { name: exam, in: path, required: true, schema: { type: integer } }
+    post:
+      tags: [Platform · Exams]
+      summary: "Duplicate an exam"
+      description: "Copies settings and selection; the title gets a copy suffix."
+      operationId: duplicateExam
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+      responses:
+        '201':
+          description: "The copy, as a draft."
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/ExamResource' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /platform/courses/{course}/exams/{exam}/readiness:
+    parameters:
+      - $ref: '#/components/parameters/CourseId'
+      - { name: exam, in: path, required: true, schema: { type: integer } }
+    get:
+      tags: [Platform · Exams]
+      summary: "Check bank readiness"
+      description: "Rule 15: in auto mode each outcome needs at least quota x max_attempts published questions. In manual mode every picked question must be published."
+      operationId: examReadiness
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+      responses:
+        '200':
+          description: "Readiness report."
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  meta: { $ref: '#/components/schemas/ExamReadiness' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /platform/courses/{course}/exams/{exam}/publish:
+    parameters:
+      - $ref: '#/components/parameters/CourseId'
+      - { name: exam, in: path, required: true, schema: { type: integer } }
+    post:
+      tags: [Platform · Exams]
+      summary: "Publish an exam"
+      description: "Only when the bank is ready. Otherwise 409 BANK_NOT_READY with the report in meta.readiness."
+      operationId: publishExam
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+      responses:
+        '200':
+          description: "OK."
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/ExamResource' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+  /platform/courses/{course}/exams/{exam}/archive:
+    parameters:
+      - $ref: '#/components/parameters/CourseId'
+      - { name: exam, in: path, required: true, schema: { type: integer } }
+    post:
+      tags: [Platform · Exams]
+      summary: "Archive an exam"
+      operationId: archiveExam
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+      responses:
+        '200':
+          description: "OK."
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/ExamResource' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /platform/imports:
+    get:
+      tags: [Platform · Excel import]
+      summary: "List Excel imports"
+      description: "Newest first. Filters: status, goal, course_id. Owner and central editors."
+      operationId: listImports
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+        - { name: 'filter[status]', in: query, schema: { type: string, enum: [uploaded, validated, failed_validation, imported] } }
+        - { name: 'filter[goal]', in: query, schema: { type: string, enum: [create_course, update_course] } }
+        - { name: 'filter[course_id]', in: query, schema: { type: integer } }
+        - $ref: '#/components/parameters/PageNumber'
+        - $ref: '#/components/parameters/PageSize'
+      responses:
+        '200':
+          description: "A page of imports."
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  data: { type: array, items: { $ref: '#/components/schemas/ExcelImportResource' } }
+                  links: { $ref: '#/components/schemas/PaginationLinks' }
+                  meta: { $ref: '#/components/schemas/PaginationMeta' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    post:
+      tags: [Platform · Excel import]
+      summary: "Upload and check a course workbook"
+      description: "Step 1-2 of the wizard. goal create_course needs the course sheet; update_course needs course_id (a published course with no open draft). Rows are matched by code: new codes are added, known codes changed, nothing is deleted."
+      operationId: uploadImport
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [goal, file]
+              properties:
+                goal: { type: string, enum: [create_course, update_course] }
+                course_id: { type: integer, description: "Required for update_course" }
+                file: { type: string, format: binary, description: ".xlsx, max 10 MB" }
+      responses:
+        '201':
+          description: "Uploaded and checked. status is validated or failed_validation; the report lists every problem by sheet, row and column."
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/ExcelImportResource' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/UnprocessableEntity' }
+
+  /platform/imports/template:
+    get:
+      tags: [Platform · Excel import]
+      summary: "Download the template workbook"
+      description: "Sheets: \u0627\u0644\u0643\u0648\u0631\u0633, \u0627\u0644\u0645\u062d\u0627\u0648\u0631, \u0627\u0644\u0623\u0642\u0633\u0627\u0645, \u0627\u0644\u0648\u062d\u062f\u0627\u062a, \u0646\u0648\u0627\u062a\u062c \u0627\u0644\u0648\u062d\u062f\u0627\u062a, \u0627\u0644\u062f\u0631\u0648\u0633, \u0646\u0648\u0627\u062a\u062c \u0627\u0644\u062f\u0631\u0648\u0633. Headers are English keys (text after a space is ignored). ?goal=update_course leaves out the course sheet."
+      operationId: importTemplate
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+        - { name: goal, in: query, schema: { type: string, enum: [create_course, update_course] } }
+      responses:
+        '200':
+          description: "The .xlsx template with one example row per sheet."
+          content:
+            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
+              schema: { type: string, format: binary }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /platform/imports/{import}:
+    parameters:
+      - { name: import, in: path, required: true, schema: { type: integer } }
+    get:
+      tags: [Platform · Excel import]
+      summary: "View an import and its report"
+      operationId: showImport
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+      responses:
+        '200':
+          description: "OK."
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/ExcelImportResource' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    delete:
+      tags: [Platform · Excel import]
+      summary: "Delete an import"
+      description: "Not possible once imported (IMPORT_ALREADY_APPLIED)."
+      operationId: deleteImport
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+      responses:
+        '204': { description: Deleted with its file. }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+  /platform/imports/{import}/check:
+    parameters:
+      - { name: import, in: path, required: true, schema: { type: integer } }
+    post:
+      tags: [Platform · Excel import]
+      summary: "Check the file again"
+      description: "Re-runs the check against the course as it is now. 410 IMPORT_FILE_MISSING if the stored file is gone."
+      operationId: checkImport
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+      responses:
+        '200':
+          description: "OK."
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/ExcelImportResource' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '410': { $ref: '#/components/responses/Conflict' }
+
+  /platform/imports/{import}/apply:
+    parameters:
+      - { name: import, in: path, required: true, schema: { type: integer } }
+    post:
+      tags: [Platform · Excel import]
+      summary: "Import into a new draft version"
+      description: "Step 4. create_course creates the course and its draft 0.1; update_course starts a new draft from the published version. The file is checked again first (422 IMPORT_NOT_VALIDATED with meta.report on errors)."
+      operationId: applyImport
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+      responses:
+        '200':
+          description: "Imported. resulting_version_id is the new draft (source excel_import)."
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/ExcelImportResource' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/UnprocessableEntity' }
+
+  /platform/school-requests:
+    get:
+      tags: [Platform · School requests]
+      summary: "List school requests"
+      description: "Open first, then newest. Owner and technical support see all; central editors see content reports only. Filters: status, type, institution_id, search."
+      operationId: listSchoolRequests
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+        - { name: 'filter[status]', in: query, schema: { type: string, enum: [open, done, rejected] } }
+        - { name: 'filter[type]', in: query, schema: { type: string, enum: [content_report, seats, support] } }
+        - { name: 'filter[institution_id]', in: query, schema: { type: integer } }
+        - { name: 'filter[search]', in: query, schema: { type: string } }
+        - $ref: '#/components/parameters/PageNumber'
+        - $ref: '#/components/parameters/PageSize'
+      responses:
+        '200':
+          description: "A page of requests."
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  data: { type: array, items: { $ref: '#/components/schemas/SchoolRequestResource' } }
+                  links: { $ref: '#/components/schemas/PaginationLinks' }
+                  meta: { $ref: '#/components/schemas/PaginationMeta' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /platform/school-requests/{schoolRequest}:
+    parameters:
+      - { name: schoolRequest, in: path, required: true, schema: { type: integer } }
+    get:
+      tags: [Platform · School requests]
+      summary: "View a school request"
+      operationId: showSchoolRequest
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+      responses:
+        '200':
+          description: "OK."
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/SchoolRequestResource' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /platform/school-requests/{schoolRequest}/complete:
+    parameters:
+      - { name: schoolRequest, in: path, required: true, schema: { type: integer } }
+    post:
+      tags: [Platform · School requests]
+      summary: "Mark a request done"
+      description: "A seats request also sets the school seats from requested_value (e.g. teacher_seats.to); owner only, and never below the seats in use (SEATS_BELOW_USAGE). REQUEST_ALREADY_HANDLED if not open."
+      operationId: completeSchoolRequest
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                resolution_note: { type: string, maxLength: 2000 }
+      responses:
+        '200':
+          description: "OK."
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/SchoolRequestResource' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/UnprocessableEntity' }
+
+  /platform/school-requests/{schoolRequest}/reject:
+    parameters:
+      - { name: schoolRequest, in: path, required: true, schema: { type: integer } }
+    post:
+      tags: [Platform · School requests]
+      summary: "Reject a request with a note"
+      description: "resolution_note is required."
+      operationId: rejectSchoolRequest
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [resolution_note]
+              properties:
+                resolution_note: { type: string, maxLength: 2000 }
+      responses:
+        '200':
+          description: "OK."
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/SchoolRequestResource' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/UnprocessableEntity' }
+
+  /platform/tickets:
+    get:
+      tags: [Platform · Support tickets]
+      summary: "List support tickets"
+      description: "Owner and technical support. Newest first. Filters: status, institution_id, learner_id, assigned_to, ticket_no, mine (true = assigned to me). Sorts: opened_at, ticket_no."
+      operationId: listTickets
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+        - { name: 'filter[status]', in: query, schema: { type: string, enum: [open, closed] } }
+        - { name: 'filter[institution_id]', in: query, schema: { type: integer } }
+        - { name: 'filter[learner_id]', in: query, schema: { type: integer } }
+        - { name: 'filter[assigned_to]', in: query, schema: { type: integer } }
+        - { name: 'filter[ticket_no]', in: query, schema: { type: integer } }
+        - { name: 'filter[mine]', in: query, schema: { type: boolean } }
+        - $ref: '#/components/parameters/PageNumber'
+        - $ref: '#/components/parameters/PageSize'
+      responses:
+        '200':
+          description: "A page of tickets."
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  data: { type: array, items: { $ref: '#/components/schemas/SupportTicketResource' } }
+                  links: { $ref: '#/components/schemas/PaginationLinks' }
+                  meta: { $ref: '#/components/schemas/PaginationMeta' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    post:
+      tags: [Platform · Support tickets]
+      summary: "Open a ticket"
+      description: "With learner_id the assignee (default: you; must be technical support or the owner) may view that learner data while the ticket is open (rule 18). Logged in the access category."
+      operationId: openTicket
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/TicketInput' }
+      responses:
+        '201':
+          description: "Opened with the next ticket number."
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/SupportTicketResource' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/UnprocessableEntity' }
+
+  /platform/tickets/{ticket}:
+    parameters:
+      - { name: ticket, in: path, required: true, schema: { type: integer } }
+    get:
+      tags: [Platform · Support tickets]
+      summary: "View a ticket"
+      operationId: showTicket
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+      responses:
+        '200':
+          description: "OK."
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/SupportTicketResource' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    patch:
+      tags: [Platform · Support tickets]
+      summary: "Edit a ticket"
+      description: "reason and assigned_to, while open (TICKET_CLOSED otherwise)."
+      operationId: updateTicket
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                reason: { type: string, maxLength: 2000 }
+                assigned_to: { type: integer }
+      responses:
+        '200':
+          description: "OK."
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/SupportTicketResource' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/UnprocessableEntity' }
+
+  /platform/tickets/{ticket}/close:
+    parameters:
+      - { name: ticket, in: path, required: true, schema: { type: integer } }
+    post:
+      tags: [Platform · Support tickets]
+      summary: "Close a ticket"
+      description: "Ends the access to the learner data."
+      operationId: closeTicket
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                note: { type: string, maxLength: 2000 }
+      responses:
+        '200':
+          description: "OK."
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/SupportTicketResource' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+  /platform/tickets/{ticket}/learner:
+    parameters:
+      - { name: ticket, in: path, required: true, schema: { type: integer } }
+    get:
+      tags: [Platform · Support tickets]
+      summary: "View the learner data through the ticket"
+      description: "Only the assignee, only while the ticket is open (403 DATA_ACCESS_REQUIRES_TICKET). Every call is written to the audit log in the access category."
+      operationId: ticketLearner
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+      responses:
+        '200':
+          description: "The learner profile, enrollments, recent exam attempts and mastery."
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  meta: { $ref: '#/components/schemas/TicketLearnerRecord' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /platform/dashboard:
+    get:
+      tags: [Platform · Dashboard]
+      summary: "Platform dashboard"
+      description: "Every platform role. Recent activity shows access and team entries to the owner only."
+      operationId: dashboard
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+      responses:
+        '200':
+          description: "Numbers, course health, decision queue and recent activity."
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  meta: { $ref: '#/components/schemas/Dashboard' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+
+  /platform/audit-logs:
+    get:
+      tags: [Platform · Audit log]
+      summary: "Read the audit log"
+      description: "Owner only. Read-only (rule 19). Newest first. Filters: category, action, actor_id, target_type (e.g. course, institution, excel_import), target_id, from / to (dates), search (target label)."
+      operationId: listAuditLogs
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+        - { name: 'filter[category]', in: query, schema: { type: string, enum: [content, institutions, access, team] } }
+        - { name: 'filter[action]', in: query, schema: { type: string } }
+        - { name: 'filter[actor_id]', in: query, schema: { type: integer } }
+        - { name: 'filter[target_type]', in: query, schema: { type: string } }
+        - { name: 'filter[target_id]', in: query, schema: { type: integer } }
+        - { name: 'filter[from]', in: query, schema: { type: string, format: date } }
+        - { name: 'filter[to]', in: query, schema: { type: string, format: date } }
+        - { name: 'filter[search]', in: query, schema: { type: string } }
+        - $ref: '#/components/parameters/PageNumber'
+        - $ref: '#/components/parameters/PageSize'
+      responses:
+        '200':
+          description: "A page of log rows."
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  data: { type: array, items: { $ref: '#/components/schemas/AuditLogResource' } }
+                  links: { $ref: '#/components/schemas/PaginationLinks' }
+                  meta: { $ref: '#/components/schemas/PaginationMeta' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /platform/audit-logs/export:
+    get:
+      tags: [Platform · Audit log]
+      summary: "Export the audit log to CSV"
+      description: "Same filters as the list. The export itself is logged (access)."
+      operationId: exportAuditLogs
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+        - { name: 'filter[category]', in: query, schema: { type: string, enum: [content, institutions, access, team] } }
+        - { name: 'filter[action]', in: query, schema: { type: string } }
+        - { name: 'filter[actor_id]', in: query, schema: { type: integer } }
+        - { name: 'filter[target_type]', in: query, schema: { type: string } }
+        - { name: 'filter[target_id]', in: query, schema: { type: integer } }
+        - { name: 'filter[from]', in: query, schema: { type: string, format: date } }
+        - { name: 'filter[to]', in: query, schema: { type: string, format: date } }
+        - { name: 'filter[search]', in: query, schema: { type: string } }
+      responses:
+        '200':
+          description: "UTF-8 CSV (with BOM, opens in Excel)."
+          content:
+            text/csv:
+              schema: { type: string }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
 components:
   securitySchemes:
     bearerAuth:
@@ -3605,6 +4975,428 @@ components:
             audio_media_id: { type: [integer, 'null'] }
             has_human_audio: { type: boolean }
         relationships: { type: object }
+    ContentTypeDefinition:
+      type: object
+      properties:
+        name: { type: string, example: بطاقات تكرار }
+        symbol: { type: string, maxLength: 2, example: ب }
+        fields:
+          type: array
+          items:
+            type: object
+            required: [field_key, name, data_kind]
+            properties:
+              field_key: { type: string, example: cards, description: "Lower-case key used in lesson_elements.data." }
+              name: { type: string, example: البطاقات }
+              data_kind: { type: string, enum: [url, text, rich_text, image, image_text, audio_file, transcript_file, duration, bank_items, number, language_list] }
+              is_required: { type: boolean, description: Checked when publishing. }
+        course_ids: { type: array, items: { type: integer }, description: Courses where this type is available. }
+        review_note: { type: string, description: Approval only. }
+    ContentTypeResource:
+      type: object
+      properties:
+        type: { type: string, example: content_types }
+        id: { type: string }
+        attributes:
+          type: object
+          properties:
+            name: { type: string, example: فيديو }
+            symbol: { type: string, example: ف }
+            is_core: { type: boolean }
+            status: { type: string, enum: [active, archived] }
+            status_label: { type: string }
+            fields:
+              type: array
+              items:
+                type: object
+                properties:
+                  key: { type: string }
+                  name: { type: string }
+                  data_kind: { type: string }
+                  data_kind_label: { type: string }
+                  is_required: { type: boolean }
+                  sort_order: { type: integer }
+            course_ids: { type: array, items: { type: integer } }
+            elements_count: { type: integer }
+            created_by: { type: [integer, 'null'] }
+            created_at: { type: string, format: date-time }
+        meta:
+          type: object
+          properties:
+            can:
+              type: object
+              properties:
+                update: { type: boolean }
+                edit_definition: { type: boolean }
+                archive: { type: boolean }
+                restore: { type: boolean }
+                delete: { type: boolean }
+    ContentTypeProposalResource:
+      type: object
+      properties:
+        type: { type: string, example: content_type_proposals }
+        id: { type: string }
+        attributes:
+          type: object
+          properties:
+            name: { type: string }
+            description: { type: [string, 'null'] }
+            status: { type: string, enum: [pending, approved, rejected] }
+            status_label: { type: string }
+            review_note: { type: [string, 'null'] }
+            proposed_by: { type: integer }
+            proposer_name: { type: [string, 'null'] }
+            reviewed_by: { type: [integer, 'null'] }
+            reviewed_at: { type: [string, 'null'], format: date-time }
+            content_type_id: { type: [integer, 'null'] }
+            created_at: { type: string, format: date-time }
+        relationships: { type: object }
+        meta:
+          type: object
+          properties:
+            can:
+              type: object
+              properties:
+                review: { type: boolean }
+    MediaAssetResource:
+      type: object
+      properties:
+        type: { type: string, example: media_assets }
+        id: { type: string }
+        attributes:
+          type: object
+          properties:
+            kind: { type: string, enum: [image, audio, video, transcript, xlsx] }
+            kind_label: { type: string }
+            url: { type: [string, 'null'], description: "Public file URL, or the external video URL." }
+            external_provider: { type: [string, 'null'], enum: [youtube, vimeo, null] }
+            embed_url: { type: [string, 'null'] }
+            mime_type: { type: [string, 'null'] }
+            size_bytes: { type: [integer, 'null'] }
+            duration_seconds: { type: [integer, 'null'] }
+            original_name: { type: [string, 'null'] }
+            uploaded_by: { type: [integer, 'null'] }
+            created_at: { type: string, format: date-time }
+    QuestionOption:
+      type: object
+      properties:
+        id: { type: integer, readOnly: true }
+        text: { type: [string, 'null'], maxLength: 500 }
+        media_id: { type: [integer, 'null'] }
+        is_correct: { type: boolean }
+        correct_position: { type: [integer, 'null'], description: "ordering only" }
+        match_key: { type: [string, 'null'], description: "matching only; two options share a key" }
+        sort_order: { type: integer, readOnly: true }
+    QuestionInput:
+      type: object
+      properties:
+        lesson_outcome_uid: { type: string, example: '01JF0000000000000000000000' }
+        type: { type: string, enum: [multiple_choice, audio_discrimination, true_false, ordering, matching, voice_recording] }
+        prompt: { type: string, maxLength: 2000 }
+        prompt_audio_media_id: { type: [integer, 'null'] }
+        options: { type: array, maxItems: 10, items: { $ref: '#/components/schemas/QuestionOption' } }
+      example:
+        lesson_outcome_uid: '01JF0000000000000000000000'
+        type: multiple_choice
+        prompt: "\u0623\u064a\u0651 \u0643\u0644\u0645\u0629 \u062a\u0628\u062f\u0623 \u0628\u0635\u0648\u062a \u00ab\u0645\u00bb\u061f"
+        options:
+          - { text: "\u0645\u0650\u0644\u062d", is_correct: true }
+          - { text: "\u0628\u064e\u062d\u0631", is_correct: false }
+          - { text: "\u0633\u064e\u0645\u0643", is_correct: false }
+    QuestionResource:
+      type: object
+      properties:
+        type: { type: string, example: questions }
+        id: { type: string }
+        attributes:
+          type: object
+          properties:
+            course_id: { type: integer }
+            lesson_outcome_uid: { type: string }
+            unit_outcome_uid: { type: string }
+            axis_id: { type: integer }
+            type: { type: string, enum: [multiple_choice, audio_discrimination, true_false, ordering, matching, voice_recording] }
+            type_label: { type: string }
+            prompt: { type: string }
+            prompt_audio_media_id: { type: [integer, 'null'] }
+            status: { type: string, enum: [draft, published, archived] }
+            status_label: { type: string }
+            options: { type: array, items: { $ref: '#/components/schemas/QuestionOption' } }
+            used_in_exams: { type: integer }
+            created_at: { type: string, format: date-time }
+    ExamInput:
+      type: object
+      properties:
+        title: { type: string, maxLength: 190 }
+        scope: { type: string, enum: [lesson, unit, division] }
+        lesson_uid: { type: [string, 'null'] }
+        unit_uid: { type: [string, 'null'] }
+        division_uid: { type: [string, 'null'] }
+        selection_method: { type: string, enum: [auto_by_outcomes, manual] }
+        pass_threshold: { type: integer, minimum: 1, maximum: 100, default: 70 }
+        max_attempts: { type: integer, minimum: 1, maximum: 10, default: 3 }
+        time_limit_minutes: { type: [integer, 'null'], description: "null = no timer" }
+        shuffle_questions: { type: boolean, default: true }
+        counts_toward_mastery: { type: boolean, default: true }
+        quotas:
+          type: array
+          description: "auto_by_outcomes only"
+          items:
+            type: object
+            required: [unit_outcome_uid, question_count]
+            properties:
+              unit_outcome_uid: { type: string }
+              question_count: { type: integer, minimum: 1, maximum: 50 }
+        question_ids: { type: array, description: "manual only, in display order", items: { type: integer } }
+      example:
+        title: "\u0627\u062e\u062a\u0628\u0627\u0631 \u0627\u0644\u0648\u062d\u062f\u0629 \u00b7 \u0623\u0635\u0648\u0627\u062a \u0648\u062d\u0631\u0648\u0641"
+        scope: unit
+        unit_uid: '01JF0000000000000000000000'
+        selection_method: auto_by_outcomes
+        max_attempts: 3
+        quotas:
+          - { unit_outcome_uid: '01JF0000000000000000000001', question_count: 3 }
+    ExamResource:
+      type: object
+      properties:
+        type: { type: string, example: exams }
+        id: { type: string }
+        attributes:
+          type: object
+          properties:
+            course_id: { type: integer }
+            title: { type: string }
+            scope: { type: string, enum: [lesson, unit, division] }
+            scope_label: { type: string }
+            division_uid: { type: [string, 'null'] }
+            unit_uid: { type: [string, 'null'] }
+            lesson_uid: { type: [string, 'null'] }
+            selection_method: { type: string, enum: [auto_by_outcomes, manual] }
+            selection_method_label: { type: string }
+            pass_threshold: { type: integer }
+            max_attempts: { type: integer }
+            time_limit_minutes: { type: [integer, 'null'] }
+            shuffle_questions: { type: boolean }
+            counts_toward_mastery: { type: boolean }
+            status: { type: string, enum: [draft, published, archived] }
+            status_label: { type: string }
+            quotas: { type: array, items: { type: object, properties: { unit_outcome_uid: { type: string }, question_count: { type: integer } } } }
+            question_ids: { type: array, items: { type: integer } }
+            question_count: { type: integer, description: "Questions per attempt" }
+            attempts_count: { type: integer }
+            pass_rate: { type: [number, 'null'], description: "Percent of submitted attempts that passed" }
+            average_score: { type: [number, 'null'] }
+            duplicated_from_id: { type: [integer, 'null'] }
+            created_at: { type: string, format: date-time }
+    ExamReadiness:
+      type: object
+      properties:
+        ready: { type: boolean }
+        total_questions: { type: integer }
+        outcomes:
+          type: array
+          items:
+            type: object
+            properties:
+              unit_outcome_uid: { type: string }
+              quota: { type: integer }
+              needed: { type: integer, description: "quota x max_attempts" }
+              available: { type: integer, description: "Published questions for this outcome" }
+              ready: { type: boolean }
+        issues: { type: array, items: { type: string } }
+    ImportReportEntry:
+      type: object
+      properties:
+        sheet: { type: [string, 'null'], enum: [course, axes, divisions, units, unit_outcomes, lessons, lesson_outcomes, null] }
+        sheet_name: { type: [string, 'null'], example: "الوحدات" }
+        row: { type: [integer, 'null'], description: "Excel row number (1 = header)" }
+        column: { type: [string, 'null'], example: division_code }
+        code: { type: string, example: unknown_reference }
+        message: { type: string }
+    ImportReport:
+      type: object
+      properties:
+        ok: { type: boolean }
+        error_count: { type: integer }
+        warning_count: { type: integer }
+        errors: { type: array, items: { $ref: '#/components/schemas/ImportReportEntry' } }
+        warnings: { type: array, items: { $ref: '#/components/schemas/ImportReportEntry' } }
+        summary:
+          type: object
+          description: "Per sheet: rows added, changed and unchanged"
+          additionalProperties:
+            type: object
+            properties:
+              added: { type: integer }
+              changed: { type: integer }
+              unchanged: { type: integer }
+    ExcelImportResource:
+      type: object
+      properties:
+        type: { type: string, example: excel_imports }
+        id: { type: string }
+        attributes:
+          type: object
+          properties:
+            goal: { type: string, enum: [create_course, update_course] }
+            goal_label: { type: string }
+            course_id: { type: [integer, 'null'] }
+            status: { type: string, enum: [uploaded, validated, failed_validation, imported] }
+            status_label: { type: string }
+            file:
+              type: [object, 'null']
+              properties:
+                id: { type: integer }
+                original_name: { type: string }
+                size_bytes: { type: integer }
+            report: { $ref: '#/components/schemas/ImportReport' }
+            resulting_version_id: { type: [integer, 'null'] }
+            uploaded_by: { type: integer }
+            created_at: { type: string, format: date-time }
+            updated_at: { type: string, format: date-time }
+    SchoolRequestResource:
+      type: object
+      properties:
+        type: { type: string, example: school_requests }
+        id: { type: string }
+        attributes:
+          type: object
+          properties:
+            institution_id: { type: integer }
+            institution_name: { type: string }
+            submitted_by: { type: integer }
+            submitted_by_name: { type: string }
+            type: { type: string, enum: [content_report, seats, support] }
+            type_label: { type: string }
+            title: { type: string }
+            details: { type: [string, 'null'] }
+            related_lesson_uid: { type: [string, 'null'] }
+            related_element_uid: { type: [string, 'null'] }
+            requested_value: { type: [object, 'null'], example: { teacher_seats: { from: 10, to: 12 } } }
+            status: { type: string, enum: [open, done, rejected] }
+            status_label: { type: string }
+            resolution_note: { type: [string, 'null'] }
+            handled_by: { type: [integer, 'null'] }
+            handled_at: { type: [string, 'null'], format: date-time }
+            created_at: { type: string, format: date-time }
+    TicketInput:
+      type: object
+      required: [reason]
+      properties:
+        reason: { type: string, maxLength: 2000 }
+        institution_id: { type: [integer, 'null'] }
+        learner_id: { type: [integer, 'null'], description: "Grants the assignee access to this learner while open" }
+        school_request_id: { type: [integer, 'null'] }
+        assigned_to: { type: [integer, 'null'], description: "Technical support or owner; default: you" }
+    SupportTicketResource:
+      type: object
+      properties:
+        type: { type: string, example: support_tickets }
+        id: { type: string }
+        attributes:
+          type: object
+          properties:
+            ticket_no: { type: integer, example: 482 }
+            institution_id: { type: [integer, 'null'] }
+            institution_name: { type: [string, 'null'] }
+            learner_id: { type: [integer, 'null'] }
+            learner_name: { type: [string, 'null'] }
+            school_request_id: { type: [integer, 'null'] }
+            opened_by: { type: integer }
+            assigned_to: { type: [integer, 'null'] }
+            assigned_to_name: { type: [string, 'null'] }
+            reason: { type: string }
+            status: { type: string, enum: [open, closed] }
+            status_label: { type: string }
+            grants_data_access: { type: boolean }
+            opened_at: { type: string, format: date-time }
+            closed_at: { type: [string, 'null'], format: date-time }
+    TicketLearnerRecord:
+      type: object
+      properties:
+        ticket_no: { type: integer }
+        learner:
+          type: object
+          properties:
+            id: { type: integer }
+            name: { type: string }
+            birth_year: { type: [integer, 'null'] }
+            is_adult: { type: boolean }
+            country_code: { type: [string, 'null'] }
+            status: { type: string }
+            institution: { type: [object, 'null'] }
+            last_active_at: { type: [string, 'null'], format: date-time }
+        enrollments: { type: array, items: { type: object } }
+        recent_attempts: { type: array, items: { type: object } }
+        mastery: { type: array, items: { type: object, properties: { unit_outcome_uid: { type: string }, mastery_level: { type: number } } } }
+    Dashboard:
+      type: object
+      properties:
+        stats:
+          type: object
+          properties:
+            institutions: { type: object, properties: { total: { type: integer }, active: { type: integer }, trial: { type: integer }, suspended: { type: integer } } }
+            courses: { type: integer }
+            published_lessons: { type: integer }
+            independent_learners: { type: integer }
+            school_students: { type: integer }
+            active_this_month: { type: integer }
+            pending_invitations: { type: integer }
+            children_with_guardian: { type: integer }
+        course_health:
+          type: array
+          items:
+            type: object
+            properties:
+              course_id: { type: integer }
+              code: { type: string }
+              name: { type: string }
+              status: { type: string }
+              version_id: { type: [integer, 'null'] }
+              is_published: { type: boolean }
+              divisions: { type: integer }
+              lessons_total: { type: integer }
+              lessons_published: { type: integer }
+              outcome_gaps: { type: integer, description: "Unit outcomes no lesson outcome feeds" }
+              institutions: { type: integer }
+        decision_queue:
+          type: object
+          properties:
+            pending_imports: { type: integer }
+            open_school_requests: { type: integer }
+            pending_content_type_proposals: { type: integer }
+            outcome_gaps: { type: integer }
+        recent_activity:
+          type: array
+          items:
+            type: object
+            properties:
+              id: { type: integer }
+              occurred_at: { type: string, format: date-time }
+              category: { type: string }
+              action: { type: string }
+              sentence: { type: string }
+        generated_at: { type: string, format: date-time }
+    AuditLogResource:
+      type: object
+      properties:
+        type: { type: string, example: audit_logs }
+        id: { type: string }
+        attributes:
+          type: object
+          properties:
+            occurred_at: { type: string, format: date-time }
+            category: { type: string, enum: [content, institutions, access, team] }
+            category_label: { type: string }
+            action: { type: string, example: version.published }
+            sentence: { type: string }
+            actor_id: { type: [integer, 'null'] }
+            actor_name: { type: [string, 'null'] }
+            target_type: { type: [string, 'null'], example: course_version }
+            target_id: { type: [integer, 'null'] }
+            target_label: { type: [string, 'null'] }
+            metadata: { type: [object, 'null'] }
+            ip_address: { type: [string, 'null'] }
     PublishChecks:
       type: object
       properties:
