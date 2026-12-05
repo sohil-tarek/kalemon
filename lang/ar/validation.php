@@ -62,7 +62,14 @@ return [
     'timezone' => 'يجب أن يكون :attribute منطقة زمنية صالحة.',
     'ulid' => 'يجب أن يكون :attribute معرّف ULID صالحًا.',
     'unique' => 'قيمة :attribute مستخدمة من قبل.',
+    'any_of' => 'قيمة :attribute غير صالحة.',
+    'prohibited' => 'لا يمكن إرسال حقل :attribute هنا.',
     'url' => 'يجب أن يكون :attribute رابطًا صالحًا.',
+    'custom' => [
+        'unit_outcome_uid' => ['same_unit' => 'يجب أن يكون ناتج الوحدة من وحدة هذا الدرس نفسها.'],
+        'lesson_outcome_uid' => ['same_lesson' => 'يجب أن يكون ناتج الدرس من هذا الدرس نفسه.'],
+        'vocabulary_item_uids' => ['same_division' => 'يجب أن تكون المفردات من قائمة مستوى هذا الدرس.'],
+    ],
 
     'attributes' => [
         'email' => 'البريد الإلكتروني',

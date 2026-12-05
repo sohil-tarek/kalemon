@@ -10,4 +10,5 @@ return [
     'VOCABULARY_WITHOUT_HUMAN_AUDIO' => 'مفردة بلا تسجيل صوت بشري.',
     'OUTCOME_GAP' => 'ناتج وحدة لا يغذّيه أي ناتج درس (فجوة).',
     'OUTCOME_WITHOUT_QUESTIONS' => 'ناتج وحدة بلا أسئلة منشورة في البنك.',
+    'LESSON_WITHOUT_OUTCOMES' => 'الدرس بلا نواتج تعلّم.',
 ];

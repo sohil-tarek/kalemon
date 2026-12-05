@@ -30,6 +30,8 @@ tags:
     description: Platform team management (فريق المنصة). Owner only.
   - name: Platform · Courses
     description: Courses (الكورسات), axes (المحاور) and versions (النسخ). Everyone on the platform team may read; owner and central editors build; only the owner publishes and sets visibility.
+  - name: Platform · Content
+    description: "The content tree of one course version: divisions, units, unit outcomes, lessons, lesson outcomes, elements and vocabulary. Items are addressed by their stable uid. Only the draft accepts changes (VERSION_NOT_EDITABLE); content that was never published can be deleted, published content can only be archived (CANNOT_DELETE_PUBLISHED)."
   - name: Platform · Learners
     description: Independent learners (المتعلمون المستقلون) — not school students. Owner manages; technical support may look up.
   - name: Platform · Institutions
@@ -1046,6 +1048,1417 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
         '422': { $ref: '#/components/responses/UnprocessableEntity' }
+
+  # ───────────────────────── Platform · Content ─────────────────────────
+  /platform/courses/{course}/versions/{version}/divisions:
+    parameters:
+      - $ref: '#/components/parameters/CourseId'
+      - $ref: '#/components/parameters/VersionRef'
+    get:
+      tags: [Platform · Content]
+      summary: "List divisions of a version"
+      description: "Includes: units, units.lessons, vocabularyItems. Visibility is changed with PATCH /courses/{course}/visibility."
+      operationId: listDivisions
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+        - { name: 'filter[status]', in: query, schema: { type: string, enum: [draft, published, archived] } }
+        - { name: include, in: query, schema: { type: string } }
+        - $ref: '#/components/parameters/PageNumber'
+        - $ref: '#/components/parameters/PageSize'
+      responses:
+        '200':
+          description: "A page of divisions."
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  data: { type: array, items: { $ref: '#/components/schemas/DivisionResource' } }
+                  included: { type: array, items: { type: object } }
+                  links: { $ref: '#/components/schemas/PaginationLinks' }
+                  meta: { $ref: '#/components/schemas/PaginationMeta' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    post:
+      tags: [Platform · Content]
+      summary: "Add a division to the draft"
+      operationId: createDivision
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [code, name]
+              properties:
+                code: { type: string, example: L7 }
+                name: { type: string, example: المستوى السابع }
+      responses:
+        '201':
+          description: "Created."
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/DivisionResource' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/UnprocessableEntity' }
+
+  /platform/courses/{course}/versions/{version}/divisions/reorder:
+    parameters:
+      - $ref: '#/components/parameters/CourseId'
+      - $ref: '#/components/parameters/VersionRef'
+    post:
+      tags: [Platform · Content]
+      summary: "Reorder divisions that share a parent"
+      operationId: reorderDivisions
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [uids]
+              properties:
+                uids: { type: array, items: { type: string }, description: "All uids, in the new order (REORDER_UNKNOWN_ITEMS / REORDER_MIXED_PARENTS)." }
+      responses:
+        '204': { description: Reordered. }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/UnprocessableEntity' }
+
+  /platform/courses/{course}/versions/{version}/divisions/{division}:
+    parameters:
+      - $ref: '#/components/parameters/CourseId'
+      - $ref: '#/components/parameters/VersionRef'
+      - { name: division, in: path, required: true, schema: { type: string }, description: "The division uid." }
+    get:
+      tags: [Platform · Content]
+      summary: "View a division"
+      operationId: showDivision
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+        - { name: include, in: query, schema: { type: string } }
+      responses:
+        '200':
+          description: "OK."
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/DivisionResource' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    patch:
+      tags: [Platform · Content]
+      summary: "Edit a division (draft only)"
+      description: "Send only the fields to change. Editing marks the lesson / unit above as modified in this draft."
+      operationId: updateDivision
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                code: { type: string, example: L7 }
+                name: { type: string, example: المستوى السابع }
+      responses:
+        '200':
+          description: "OK."
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/DivisionResource' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/UnprocessableEntity' }
+    delete:
+      tags: [Platform · Content]
+      summary: "Delete a division that was never published"
+      description: "Deletes everything under it too. Published content returns CANNOT_DELETE_PUBLISHED: archive it instead."
+      operationId: deleteDivision
+      responses:
+        '204': { description: Deleted. }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+  /platform/courses/{course}/versions/{version}/divisions/{division}/archive:
+    parameters:
+      - $ref: '#/components/parameters/CourseId'
+      - $ref: '#/components/parameters/VersionRef'
+      - { name: division, in: path, required: true, schema: { type: string } }
+    post:
+      tags: [Platform · Content]
+      summary: "Archive a division"
+      operationId: archiveDivision
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+      responses:
+        '200':
+          description: "OK."
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/DivisionResource' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+  /platform/courses/{course}/versions/{version}/divisions/{division}/restore:
+    parameters:
+      - $ref: '#/components/parameters/CourseId'
+      - $ref: '#/components/parameters/VersionRef'
+      - { name: division, in: path, required: true, schema: { type: string } }
+    post:
+      tags: [Platform · Content]
+      summary: "Restore an archived division"
+      operationId: restoreDivision
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+      responses:
+        '200':
+          description: "OK."
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/DivisionResource' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+  /platform/courses/{course}/versions/{version}/units:
+    parameters:
+      - $ref: '#/components/parameters/CourseId'
+      - $ref: '#/components/parameters/VersionRef'
+    get:
+      tags: [Platform · Content]
+      summary: "List units of a version"
+      description: "Filter: filter[division]=<uid>. Includes: outcomes, lessons, lessons.elements."
+      operationId: listUnits
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+        - { name: 'filter[division]', in: query, schema: { type: string }, description: "Parent uid." }
+        - { name: 'filter[status]', in: query, schema: { type: string, enum: [draft, published, archived] } }
+        - { name: include, in: query, schema: { type: string } }
+        - $ref: '#/components/parameters/PageNumber'
+        - $ref: '#/components/parameters/PageSize'
+      responses:
+        '200':
+          description: "A page of units."
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  data: { type: array, items: { $ref: '#/components/schemas/UnitResource' } }
+                  included: { type: array, items: { type: object } }
+                  links: { $ref: '#/components/schemas/PaginationLinks' }
+                  meta: { $ref: '#/components/schemas/PaginationMeta' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    post:
+      tags: [Platform · Content]
+      summary: "Add a unit to the draft"
+      operationId: createUnit
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [division_uid, code, title]
+              properties:
+                division_uid: { type: string }
+                code: { type: string, example: L1-03 }
+                title: { type: string, example: ألوان }
+                dominant_axis_id: { type: [integer, 'null'] }
+      responses:
+        '201':
+          description: "Created."
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/UnitResource' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/UnprocessableEntity' }
+
+  /platform/courses/{course}/versions/{version}/units/reorder:
+    parameters:
+      - $ref: '#/components/parameters/CourseId'
+      - $ref: '#/components/parameters/VersionRef'
+    post:
+      tags: [Platform · Content]
+      summary: "Reorder units that share a parent"
+      operationId: reorderUnits
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [uids]
+              properties:
+                uids: { type: array, items: { type: string }, description: "All uids, in the new order (REORDER_UNKNOWN_ITEMS / REORDER_MIXED_PARENTS)." }
+      responses:
+        '204': { description: Reordered. }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/UnprocessableEntity' }
+
+  /platform/courses/{course}/versions/{version}/units/{unit}:
+    parameters:
+      - $ref: '#/components/parameters/CourseId'
+      - $ref: '#/components/parameters/VersionRef'
+      - { name: unit, in: path, required: true, schema: { type: string }, description: "The unit uid." }
+    get:
+      tags: [Platform · Content]
+      summary: "View a unit"
+      operationId: showUnit
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+        - { name: include, in: query, schema: { type: string } }
+      responses:
+        '200':
+          description: "OK."
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/UnitResource' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    patch:
+      tags: [Platform · Content]
+      summary: "Edit a unit (draft only)"
+      description: "Send only the fields to change. Editing marks the lesson / unit above as modified in this draft."
+      operationId: updateUnit
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                code: { type: string, example: L1-03 }
+                title: { type: string, example: ألوان }
+                dominant_axis_id: { type: [integer, 'null'] }
+      responses:
+        '200':
+          description: "OK."
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/UnitResource' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/UnprocessableEntity' }
+    delete:
+      tags: [Platform · Content]
+      summary: "Delete a unit that was never published"
+      description: "Deletes everything under it too. Published content returns CANNOT_DELETE_PUBLISHED: archive it instead."
+      operationId: deleteUnit
+      responses:
+        '204': { description: Deleted. }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+  /platform/courses/{course}/versions/{version}/units/{unit}/archive:
+    parameters:
+      - $ref: '#/components/parameters/CourseId'
+      - $ref: '#/components/parameters/VersionRef'
+      - { name: unit, in: path, required: true, schema: { type: string } }
+    post:
+      tags: [Platform · Content]
+      summary: "Archive a unit"
+      operationId: archiveUnit
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+      responses:
+        '200':
+          description: "OK."
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/UnitResource' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+  /platform/courses/{course}/versions/{version}/units/{unit}/restore:
+    parameters:
+      - $ref: '#/components/parameters/CourseId'
+      - $ref: '#/components/parameters/VersionRef'
+      - { name: unit, in: path, required: true, schema: { type: string } }
+    post:
+      tags: [Platform · Content]
+      summary: "Restore an archived unit"
+      operationId: restoreUnit
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+      responses:
+        '200':
+          description: "OK."
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/UnitResource' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+  /platform/courses/{course}/versions/{version}/unit-outcomes:
+    parameters:
+      - $ref: '#/components/parameters/CourseId'
+      - $ref: '#/components/parameters/VersionRef'
+    get:
+      tags: [Platform · Content]
+      summary: "List unit outcomes of a version"
+      description: "At most one per axis per unit (OUTCOME_AXIS_TAKEN). The code is generated (B-L1-03.L). Filter: filter[unit]=<uid>. Includes: axis, lessonOutcomes. In-use outcomes cannot be deleted (OUTCOME_IN_USE)."
+      operationId: listUnitOutcomes
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+        - { name: 'filter[unit]', in: query, schema: { type: string }, description: "Parent uid." }
+        - { name: 'filter[status]', in: query, schema: { type: string, enum: [draft, published, archived] } }
+        - { name: include, in: query, schema: { type: string } }
+        - $ref: '#/components/parameters/PageNumber'
+        - $ref: '#/components/parameters/PageSize'
+      responses:
+        '200':
+          description: "A page of unit outcomes."
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  data: { type: array, items: { $ref: '#/components/schemas/UnitOutcomeResource' } }
+                  included: { type: array, items: { type: object } }
+                  links: { $ref: '#/components/schemas/PaginationLinks' }
+                  meta: { $ref: '#/components/schemas/PaginationMeta' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    post:
+      tags: [Platform · Content]
+      summary: "Add a unit outcome to the draft"
+      operationId: createUnitOutcome
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [unit_uid, axis_id, text]
+              properties:
+                unit_uid: { type: string }
+                axis_id: { type: integer }
+                text: { type: string, example: يميّز أسماء الألوان. }
+      responses:
+        '201':
+          description: "Created."
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/UnitOutcomeResource' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/UnprocessableEntity' }
+
+  /platform/courses/{course}/versions/{version}/unit-outcomes/{unitOutcome}:
+    parameters:
+      - $ref: '#/components/parameters/CourseId'
+      - $ref: '#/components/parameters/VersionRef'
+      - { name: unitOutcome, in: path, required: true, schema: { type: string }, description: "The unit outcome uid." }
+    get:
+      tags: [Platform · Content]
+      summary: "View a unit outcome"
+      operationId: showUnitOutcome
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+        - { name: include, in: query, schema: { type: string } }
+      responses:
+        '200':
+          description: "OK."
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/UnitOutcomeResource' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    patch:
+      tags: [Platform · Content]
+      summary: "Edit a unit outcome (draft only)"
+      description: "Send only the fields to change. Editing marks the lesson / unit above as modified in this draft."
+      operationId: updateUnitOutcome
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                axis_id: { type: integer }
+                text: { type: string, example: يميّز أسماء الألوان. }
+      responses:
+        '200':
+          description: "OK."
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/UnitOutcomeResource' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/UnprocessableEntity' }
+    delete:
+      tags: [Platform · Content]
+      summary: "Delete a unit outcome that was never published"
+      description: "Deletes everything under it too. Published content returns CANNOT_DELETE_PUBLISHED: archive it instead."
+      operationId: deleteUnitOutcome
+      responses:
+        '204': { description: Deleted. }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+  /platform/courses/{course}/versions/{version}/unit-outcomes/{unitOutcome}/archive:
+    parameters:
+      - $ref: '#/components/parameters/CourseId'
+      - $ref: '#/components/parameters/VersionRef'
+      - { name: unitOutcome, in: path, required: true, schema: { type: string } }
+    post:
+      tags: [Platform · Content]
+      summary: "Archive a unit outcome"
+      operationId: archiveUnitOutcome
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+      responses:
+        '200':
+          description: "OK."
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/UnitOutcomeResource' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+  /platform/courses/{course}/versions/{version}/unit-outcomes/{unitOutcome}/restore:
+    parameters:
+      - $ref: '#/components/parameters/CourseId'
+      - $ref: '#/components/parameters/VersionRef'
+      - { name: unitOutcome, in: path, required: true, schema: { type: string } }
+    post:
+      tags: [Platform · Content]
+      summary: "Restore an archived unit outcome"
+      operationId: restoreUnitOutcome
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+      responses:
+        '200':
+          description: "OK."
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/UnitOutcomeResource' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+  /platform/courses/{course}/versions/{version}/lessons:
+    parameters:
+      - $ref: '#/components/parameters/CourseId'
+      - $ref: '#/components/parameters/VersionRef'
+    get:
+      tags: [Platform · Content]
+      summary: "List lessons of a version"
+      description: "Filter: filter[unit]=<uid>. Includes: outcomes, elements."
+      operationId: listLessons
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+        - { name: 'filter[unit]', in: query, schema: { type: string }, description: "Parent uid." }
+        - { name: 'filter[status]', in: query, schema: { type: string, enum: [draft, published, archived] } }
+        - { name: include, in: query, schema: { type: string } }
+        - $ref: '#/components/parameters/PageNumber'
+        - $ref: '#/components/parameters/PageSize'
+      responses:
+        '200':
+          description: "A page of lessons."
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  data: { type: array, items: { $ref: '#/components/schemas/LessonResource' } }
+                  included: { type: array, items: { type: object } }
+                  links: { $ref: '#/components/schemas/PaginationLinks' }
+                  meta: { $ref: '#/components/schemas/PaginationMeta' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    post:
+      tags: [Platform · Content]
+      summary: "Add a lesson to the draft"
+      operationId: createLesson
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [unit_uid, code, title]
+              properties:
+                unit_uid: { type: string }
+                code: { type: string, example: L1-03-01 }
+                title: { type: string, example: الأحمر والأزرق }
+                function: { type: string, enum: [core, enrichment] }
+      responses:
+        '201':
+          description: "Created."
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/LessonResource' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/UnprocessableEntity' }
+
+  /platform/courses/{course}/versions/{version}/lessons/reorder:
+    parameters:
+      - $ref: '#/components/parameters/CourseId'
+      - $ref: '#/components/parameters/VersionRef'
+    post:
+      tags: [Platform · Content]
+      summary: "Reorder lessons that share a parent"
+      operationId: reorderLessons
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [uids]
+              properties:
+                uids: { type: array, items: { type: string }, description: "All uids, in the new order (REORDER_UNKNOWN_ITEMS / REORDER_MIXED_PARENTS)." }
+      responses:
+        '204': { description: Reordered. }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/UnprocessableEntity' }
+
+  /platform/courses/{course}/versions/{version}/lessons/{lesson}:
+    parameters:
+      - $ref: '#/components/parameters/CourseId'
+      - $ref: '#/components/parameters/VersionRef'
+      - { name: lesson, in: path, required: true, schema: { type: string }, description: "The lesson uid." }
+    get:
+      tags: [Platform · Content]
+      summary: "View a lesson"
+      operationId: showLesson
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+        - { name: include, in: query, schema: { type: string } }
+      responses:
+        '200':
+          description: "OK."
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/LessonResource' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    patch:
+      tags: [Platform · Content]
+      summary: "Edit a lesson (draft only)"
+      description: "Send only the fields to change. Editing marks the lesson / unit above as modified in this draft."
+      operationId: updateLesson
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                code: { type: string, example: L1-03-01 }
+                title: { type: string, example: الأحمر والأزرق }
+                function: { type: string, enum: [core, enrichment] }
+      responses:
+        '200':
+          description: "OK."
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/LessonResource' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/UnprocessableEntity' }
+    delete:
+      tags: [Platform · Content]
+      summary: "Delete a lesson that was never published"
+      description: "Deletes everything under it too. Published content returns CANNOT_DELETE_PUBLISHED: archive it instead."
+      operationId: deleteLesson
+      responses:
+        '204': { description: Deleted. }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+  /platform/courses/{course}/versions/{version}/lessons/{lesson}/archive:
+    parameters:
+      - $ref: '#/components/parameters/CourseId'
+      - $ref: '#/components/parameters/VersionRef'
+      - { name: lesson, in: path, required: true, schema: { type: string } }
+    post:
+      tags: [Platform · Content]
+      summary: "Archive a lesson"
+      operationId: archiveLesson
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+      responses:
+        '200':
+          description: "OK."
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/LessonResource' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+  /platform/courses/{course}/versions/{version}/lessons/{lesson}/restore:
+    parameters:
+      - $ref: '#/components/parameters/CourseId'
+      - $ref: '#/components/parameters/VersionRef'
+      - { name: lesson, in: path, required: true, schema: { type: string } }
+    post:
+      tags: [Platform · Content]
+      summary: "Restore an archived lesson"
+      operationId: restoreLesson
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+      responses:
+        '200':
+          description: "OK."
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/LessonResource' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+  /platform/courses/{course}/versions/{version}/lessons/{lesson}/publish-checks:
+    parameters:
+      - $ref: '#/components/parameters/CourseId'
+      - $ref: '#/components/parameters/VersionRef'
+      - { name: lesson, in: path, required: true, schema: { type: string } }
+    get:
+      tags: [Platform · Content]
+      summary: "Publish checks for one lesson"
+      description: "Same checks as the version publish, limited to this lesson, plus LESSON_WITHOUT_OUTCOMES (warning)."
+      operationId: lessonPublishChecks
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+      responses:
+        '200':
+          description: The checks.
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  meta: { $ref: '#/components/schemas/PublishChecks' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /platform/courses/{course}/versions/{version}/lesson-outcomes:
+    parameters:
+      - $ref: '#/components/parameters/CourseId'
+      - $ref: '#/components/parameters/VersionRef'
+    get:
+      tags: [Platform · Content]
+      summary: "List lesson outcomes of a version"
+      description: "Feeds one outcome of the same unit; its axis comes from there. Numbers are given automatically. Filter: filter[lesson]=<uid>."
+      operationId: listLessonOutcomes
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+        - { name: 'filter[lesson]', in: query, schema: { type: string }, description: "Parent uid." }
+        - { name: 'filter[status]', in: query, schema: { type: string, enum: [draft, published, archived] } }
+        - { name: include, in: query, schema: { type: string } }
+        - $ref: '#/components/parameters/PageNumber'
+        - $ref: '#/components/parameters/PageSize'
+      responses:
+        '200':
+          description: "A page of lesson outcomes."
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  data: { type: array, items: { $ref: '#/components/schemas/LessonOutcomeResource' } }
+                  included: { type: array, items: { type: object } }
+                  links: { $ref: '#/components/schemas/PaginationLinks' }
+                  meta: { $ref: '#/components/schemas/PaginationMeta' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    post:
+      tags: [Platform · Content]
+      summary: "Add a lesson outcome to the draft"
+      operationId: createLessonOutcome
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [lesson_uid, unit_outcome_uid, text]
+              properties:
+                lesson_uid: { type: string }
+                unit_outcome_uid: { type: string, description: An outcome of the same unit. }
+                text: { type: string }
+      responses:
+        '201':
+          description: "Created."
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/LessonOutcomeResource' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/UnprocessableEntity' }
+
+  /platform/courses/{course}/versions/{version}/lesson-outcomes/{lessonOutcome}:
+    parameters:
+      - $ref: '#/components/parameters/CourseId'
+      - $ref: '#/components/parameters/VersionRef'
+      - { name: lessonOutcome, in: path, required: true, schema: { type: string }, description: "The lesson outcome uid." }
+    get:
+      tags: [Platform · Content]
+      summary: "View a lesson outcome"
+      operationId: showLessonOutcome
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+        - { name: include, in: query, schema: { type: string } }
+      responses:
+        '200':
+          description: "OK."
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/LessonOutcomeResource' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    patch:
+      tags: [Platform · Content]
+      summary: "Edit a lesson outcome (draft only)"
+      description: "Send only the fields to change. Editing marks the lesson / unit above as modified in this draft."
+      operationId: updateLessonOutcome
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                unit_outcome_uid: { type: string, description: An outcome of the same unit. }
+                text: { type: string }
+      responses:
+        '200':
+          description: "OK."
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/LessonOutcomeResource' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/UnprocessableEntity' }
+    delete:
+      tags: [Platform · Content]
+      summary: "Delete a lesson outcome that was never published"
+      description: "Deletes everything under it too. Published content returns CANNOT_DELETE_PUBLISHED: archive it instead."
+      operationId: deleteLessonOutcome
+      responses:
+        '204': { description: Deleted. }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+  /platform/courses/{course}/versions/{version}/lesson-outcomes/{lessonOutcome}/archive:
+    parameters:
+      - $ref: '#/components/parameters/CourseId'
+      - $ref: '#/components/parameters/VersionRef'
+      - { name: lessonOutcome, in: path, required: true, schema: { type: string } }
+    post:
+      tags: [Platform · Content]
+      summary: "Archive a lesson outcome"
+      operationId: archiveLessonOutcome
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+      responses:
+        '200':
+          description: "OK."
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/LessonOutcomeResource' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+  /platform/courses/{course}/versions/{version}/lesson-outcomes/{lessonOutcome}/restore:
+    parameters:
+      - $ref: '#/components/parameters/CourseId'
+      - $ref: '#/components/parameters/VersionRef'
+      - { name: lessonOutcome, in: path, required: true, schema: { type: string } }
+    post:
+      tags: [Platform · Content]
+      summary: "Restore an archived lesson outcome"
+      operationId: restoreLessonOutcome
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+      responses:
+        '200':
+          description: "OK."
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/LessonOutcomeResource' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+  /platform/courses/{course}/versions/{version}/elements:
+    parameters:
+      - $ref: '#/components/parameters/CourseId'
+      - $ref: '#/components/parameters/VersionRef'
+    get:
+      tags: [Platform · Content]
+      summary: "List lesson elements of a version"
+      description: "Filter: filter[lesson]=<uid>. Includes: contentType, lessonOutcome, vocabularyItems. On PATCH, `data` is merged into the existing values; `lesson_uid` and `content_type_id` cannot change."
+      operationId: listLessonElements
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+        - { name: 'filter[lesson]', in: query, schema: { type: string }, description: "Parent uid." }
+        - { name: 'filter[status]', in: query, schema: { type: string, enum: [draft, published, archived] } }
+        - { name: include, in: query, schema: { type: string } }
+        - $ref: '#/components/parameters/PageNumber'
+        - $ref: '#/components/parameters/PageSize'
+      responses:
+        '200':
+          description: "A page of lesson elements."
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  data: { type: array, items: { $ref: '#/components/schemas/LessonElementResource' } }
+                  included: { type: array, items: { type: object } }
+                  links: { $ref: '#/components/schemas/PaginationLinks' }
+                  meta: { $ref: '#/components/schemas/PaginationMeta' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    post:
+      tags: [Platform · Content]
+      summary: "Add a lesson element to the draft"
+      operationId: createLessonElement
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [lesson_uid, content_type_id, title, phase]
+              properties:
+                lesson_uid: { type: string }
+                content_type_id: { type: integer, description: Must be allowed for the course. }
+                lesson_outcome_uid: { type: [string, 'null'] }
+                title: { type: string }
+                phase: { type: string, enum: [warm_up, presentation, practice, application, closure] }
+                data: { type: object, description: Values keyed by the content type's field keys. }
+                vocabulary_item_uids: { type: array, items: { type: string }, description: From the lesson's level list. }
+                exam_id: { type: [integer, 'null'] }
+      responses:
+        '201':
+          description: "Created."
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/LessonElementResource' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/UnprocessableEntity' }
+
+  /platform/courses/{course}/versions/{version}/elements/reorder:
+    parameters:
+      - $ref: '#/components/parameters/CourseId'
+      - $ref: '#/components/parameters/VersionRef'
+    post:
+      tags: [Platform · Content]
+      summary: "Reorder lesson elements that share a parent"
+      operationId: reorderLessonElements
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [uids]
+              properties:
+                uids: { type: array, items: { type: string }, description: "All uids, in the new order (REORDER_UNKNOWN_ITEMS / REORDER_MIXED_PARENTS)." }
+      responses:
+        '204': { description: Reordered. }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/UnprocessableEntity' }
+
+  /platform/courses/{course}/versions/{version}/elements/{element}:
+    parameters:
+      - $ref: '#/components/parameters/CourseId'
+      - $ref: '#/components/parameters/VersionRef'
+      - { name: element, in: path, required: true, schema: { type: string }, description: "The lesson element uid." }
+    get:
+      tags: [Platform · Content]
+      summary: "View a lesson element"
+      operationId: showLessonElement
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+        - { name: include, in: query, schema: { type: string } }
+      responses:
+        '200':
+          description: "OK."
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/LessonElementResource' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    patch:
+      tags: [Platform · Content]
+      summary: "Edit a lesson element (draft only)"
+      description: "Send only the fields to change. Editing marks the lesson / unit above as modified in this draft."
+      operationId: updateLessonElement
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                lesson_outcome_uid: { type: [string, 'null'] }
+                title: { type: string }
+                phase: { type: string, enum: [warm_up, presentation, practice, application, closure] }
+                data: { type: object, description: Values keyed by the content type's field keys. }
+                vocabulary_item_uids: { type: array, items: { type: string }, description: From the lesson's level list. }
+                exam_id: { type: [integer, 'null'] }
+      responses:
+        '200':
+          description: "OK."
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/LessonElementResource' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/UnprocessableEntity' }
+    delete:
+      tags: [Platform · Content]
+      summary: "Delete a lesson element that was never published"
+      description: "Deletes everything under it too. Published content returns CANNOT_DELETE_PUBLISHED: archive it instead."
+      operationId: deleteLessonElement
+      responses:
+        '204': { description: Deleted. }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+  /platform/courses/{course}/versions/{version}/elements/{element}/archive:
+    parameters:
+      - $ref: '#/components/parameters/CourseId'
+      - $ref: '#/components/parameters/VersionRef'
+      - { name: element, in: path, required: true, schema: { type: string } }
+    post:
+      tags: [Platform · Content]
+      summary: "Archive a lesson element"
+      operationId: archiveLessonElement
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+      responses:
+        '200':
+          description: "OK."
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/LessonElementResource' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+  /platform/courses/{course}/versions/{version}/elements/{element}/restore:
+    parameters:
+      - $ref: '#/components/parameters/CourseId'
+      - $ref: '#/components/parameters/VersionRef'
+      - { name: element, in: path, required: true, schema: { type: string } }
+    post:
+      tags: [Platform · Content]
+      summary: "Restore an archived lesson element"
+      operationId: restoreLessonElement
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+      responses:
+        '200':
+          description: "OK."
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/LessonElementResource' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+  /platform/courses/{course}/versions/{version}/vocabulary:
+    parameters:
+      - $ref: '#/components/parameters/CourseId'
+      - $ref: '#/components/parameters/VersionRef'
+    get:
+      tags: [Platform · Content]
+      summary: "List vocabulary items of a version"
+      description: "The level vocabulary list. Filter: filter[division]=<uid>."
+      operationId: listVocabularyItems
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+        - { name: 'filter[division]', in: query, schema: { type: string }, description: "Parent uid." }
+        - { name: 'filter[status]', in: query, schema: { type: string, enum: [draft, published, archived] } }
+        - { name: include, in: query, schema: { type: string } }
+        - $ref: '#/components/parameters/PageNumber'
+        - $ref: '#/components/parameters/PageSize'
+      responses:
+        '200':
+          description: "A page of vocabulary items."
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  data: { type: array, items: { $ref: '#/components/schemas/VocabularyItemResource' } }
+                  included: { type: array, items: { type: object } }
+                  links: { $ref: '#/components/schemas/PaginationLinks' }
+                  meta: { $ref: '#/components/schemas/PaginationMeta' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    post:
+      tags: [Platform · Content]
+      summary: "Add a vocabulary item to the draft"
+      operationId: createVocabularyItem
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [division_uid, word]
+              properties:
+                division_uid: { type: string }
+                word: { type: string, example: أحمر }
+                word_vocalized: { type: [string, 'null'], example: أَحْمَرُ }
+                image_media_id: { type: [integer, 'null'] }
+                audio_media_id: { type: [integer, 'null'] }
+                has_human_audio: { type: boolean, description: Required (true) before publishing. }
+      responses:
+        '201':
+          description: "Created."
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/VocabularyItemResource' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/UnprocessableEntity' }
+
+  /platform/courses/{course}/versions/{version}/vocabulary/{vocabularyItem}:
+    parameters:
+      - $ref: '#/components/parameters/CourseId'
+      - $ref: '#/components/parameters/VersionRef'
+      - { name: vocabularyItem, in: path, required: true, schema: { type: string }, description: "The vocabulary item uid." }
+    get:
+      tags: [Platform · Content]
+      summary: "View a vocabulary item"
+      operationId: showVocabularyItem
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+        - { name: include, in: query, schema: { type: string } }
+      responses:
+        '200':
+          description: "OK."
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/VocabularyItemResource' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    patch:
+      tags: [Platform · Content]
+      summary: "Edit a vocabulary item (draft only)"
+      description: "Send only the fields to change. Editing marks the lesson / unit above as modified in this draft."
+      operationId: updateVocabularyItem
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                word: { type: string, example: أحمر }
+                word_vocalized: { type: [string, 'null'], example: أَحْمَرُ }
+                image_media_id: { type: [integer, 'null'] }
+                audio_media_id: { type: [integer, 'null'] }
+                has_human_audio: { type: boolean, description: Required (true) before publishing. }
+      responses:
+        '200':
+          description: "OK."
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/VocabularyItemResource' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/UnprocessableEntity' }
+    delete:
+      tags: [Platform · Content]
+      summary: "Delete a vocabulary item that was never published"
+      description: "Deletes everything under it too. Published content returns CANNOT_DELETE_PUBLISHED: archive it instead."
+      operationId: deleteVocabularyItem
+      responses:
+        '204': { description: Deleted. }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+  /platform/courses/{course}/versions/{version}/vocabulary/{vocabularyItem}/archive:
+    parameters:
+      - $ref: '#/components/parameters/CourseId'
+      - $ref: '#/components/parameters/VersionRef'
+      - { name: vocabularyItem, in: path, required: true, schema: { type: string } }
+    post:
+      tags: [Platform · Content]
+      summary: "Archive a vocabulary item"
+      operationId: archiveVocabularyItem
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+      responses:
+        '200':
+          description: "OK."
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/VocabularyItemResource' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+  /platform/courses/{course}/versions/{version}/vocabulary/{vocabularyItem}/restore:
+    parameters:
+      - $ref: '#/components/parameters/CourseId'
+      - $ref: '#/components/parameters/VersionRef'
+      - { name: vocabularyItem, in: path, required: true, schema: { type: string } }
+    post:
+      tags: [Platform · Content]
+      summary: "Restore an archived vocabulary item"
+      operationId: restoreVocabularyItem
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+      responses:
+        '200':
+          description: "OK."
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/VocabularyItemResource' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
 
   # ───────────────────────── Platform · Learners ─────────────────────────
   /platform/learners:
@@ -2069,7 +3482,129 @@ components:
             sort_order: { type: integer }
             is_visible_to_students: { type: boolean }
             status: { type: string, enum: [draft, published, archived] }
+            status_label: { type: string }
             units_count: { type: integer }
+        relationships: { type: object }
+    UnitResource:
+      type: object
+      properties:
+        type: { type: string, example: units }
+        id: { type: string, description: The uid. }
+        attributes:
+          type: object
+          properties:
+            course_version_id: { type: integer }
+            status: { type: string, enum: [draft, published, archived] }
+            status_label: { type: string }
+            change_state: { type: string, enum: [unchanged, added, modified], description: Shown as "modified in 1.1". }
+            change_state_label: { type: string }
+            division_uid: { type: string }
+            code: { type: string, example: L1-01 }
+            title: { type: string, example: أصواتٌ وحروف }
+            dominant_axis_id: { type: [integer, 'null'] }
+            sort_order: { type: integer }
+            lessons_count: { type: integer }
+            outcomes_count: { type: integer }
+            gaps_count: { type: integer }
+        relationships: { type: object }
+    UnitOutcomeResource:
+      type: object
+      properties:
+        type: { type: string, example: unit_outcomes }
+        id: { type: string, description: The uid. }
+        attributes:
+          type: object
+          properties:
+            course_version_id: { type: integer }
+            status: { type: string, enum: [draft, published, archived] }
+            status_label: { type: string }
+            unit_uid: { type: string }
+            axis_id: { type: integer }
+            code: { type: string, example: B-L1-01.L }
+            text: { type: string }
+            fed_by_count: { type: integer }
+            is_gap: { type: boolean }
+        relationships: { type: object }
+    LessonResource:
+      type: object
+      properties:
+        type: { type: string, example: lessons }
+        id: { type: string, description: The uid. }
+        attributes:
+          type: object
+          properties:
+            course_version_id: { type: integer }
+            status: { type: string, enum: [draft, published, archived] }
+            status_label: { type: string }
+            change_state: { type: string, enum: [unchanged, added, modified], description: Shown as "modified in 1.1". }
+            change_state_label: { type: string }
+            unit_uid: { type: string }
+            code: { type: string, example: L1-01-01 }
+            title: { type: string, example: صَوْتُ «م» }
+            function: { type: string, enum: [core, enrichment] }
+            function_label: { type: string }
+            sort_order: { type: integer }
+            elements_count: { type: integer }
+            outcomes_count: { type: integer }
+        relationships: { type: object }
+    LessonOutcomeResource:
+      type: object
+      properties:
+        type: { type: string, example: lesson_outcomes }
+        id: { type: string, description: The uid. }
+        attributes:
+          type: object
+          properties:
+            course_version_id: { type: integer }
+            status: { type: string, enum: [draft, published, archived] }
+            status_label: { type: string }
+            lesson_uid: { type: string }
+            unit_outcome_uid: { type: string }
+            axis_id: { type: integer }
+            number: { type: integer, example: 1 }
+            text: { type: string }
+            elements_count: { type: integer }
+        relationships: { type: object }
+    LessonElementResource:
+      type: object
+      properties:
+        type: { type: string, example: lesson_elements }
+        id: { type: string, description: The uid. }
+        attributes:
+          type: object
+          properties:
+            course_version_id: { type: integer }
+            status: { type: string, enum: [draft, published, archived] }
+            status_label: { type: string }
+            lesson_uid: { type: string }
+            content_type_id: { type: integer }
+            lesson_outcome_uid: { type: [string, 'null'] }
+            title: { type: string }
+            phase: { type: string, enum: [warm_up, presentation, practice, application, closure] }
+            phase_label: { type: string }
+            sort_order: { type: integer }
+            data: { type: object }
+            exam_id: { type: [integer, 'null'] }
+            vocabulary_item_uids: { type: array, items: { type: string } }
+        relationships: { type: object }
+    VocabularyItemResource:
+      type: object
+      properties:
+        type: { type: string, example: vocabulary_items }
+        id: { type: string, description: The uid. }
+        attributes:
+          type: object
+          properties:
+            course_version_id: { type: integer }
+            status: { type: string, enum: [draft, published, archived] }
+            status_label: { type: string }
+            division_uid: { type: string }
+            word: { type: string, example: موز }
+            word_vocalized: { type: [string, 'null'], example: مَوْزٌ }
+            image_media_id: { type: [integer, 'null'] }
+            audio_media_id: { type: [integer, 'null'] }
+            has_human_audio: { type: boolean }
+        relationships: { type: object }
     PublishChecks:
       type: object
       properties:

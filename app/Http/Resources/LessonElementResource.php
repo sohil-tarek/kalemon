@@ -1,0 +1,52 @@
+<?php
+
+namespace App\Http\Resources;
+
+use App\Http\Resources\Concerns\VersionedResource;
+use App\Models\LessonElement;
+use Illuminate\Http\Request;
+use Illuminate\Http\Resources\JsonApi\JsonApiResource;
+
+/**
+ * Includable: contentType, lessonOutcome, vocabularyItems.
+ *
+ * @mixin LessonElement
+ */
+class LessonElementResource extends JsonApiResource
+{
+    use VersionedResource;
+
+    /**
+     * @var array<string, class-string>
+     */
+    public $relationships = [
+        'contentType' => ContentTypeResource::class,
+        'lessonOutcome' => LessonOutcomeResource::class,
+        'vocabularyItems' => VocabularyItemResource::class,
+    ];
+
+    public function toType(Request $request): string
+    {
+        return 'lesson_elements';
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function toAttributes(Request $request): array
+    {
+        return [
+            ...$this->versionAttributes(),
+            'lesson_uid' => fn (): string => $this->resource->loadMissing('lesson')->lesson->uid,
+            'content_type_id' => $this->content_type_id,
+            'lesson_outcome_uid' => fn (): ?string => $this->resource->loadMissing('lessonOutcome')->lessonOutcome?->uid,
+            'title' => $this->title,
+            'phase' => $this->phase->value,
+            'phase_label' => $this->phase->label(),
+            'sort_order' => $this->sort_order,
+            'data' => (object) ($this->data ?? []),
+            'exam_id' => $this->exam_id,
+            'vocabulary_item_uids' => fn (): array => $this->resource->loadMissing('vocabularyItems')->vocabularyItems->pluck('uid')->all(),
+        ];
+    }
+}

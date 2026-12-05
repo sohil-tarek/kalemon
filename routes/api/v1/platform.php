@@ -3,6 +3,13 @@
 use App\Enums\InstitutionRole;
 use App\Enums\UserType;
 use App\Http\Controllers\Api\V1\Platform\AxisController;
+use App\Http\Controllers\Api\V1\Platform\Content\DivisionController;
+use App\Http\Controllers\Api\V1\Platform\Content\LessonController;
+use App\Http\Controllers\Api\V1\Platform\Content\LessonElementController;
+use App\Http\Controllers\Api\V1\Platform\Content\LessonOutcomeController;
+use App\Http\Controllers\Api\V1\Platform\Content\UnitController;
+use App\Http\Controllers\Api\V1\Platform\Content\UnitOutcomeController;
+use App\Http\Controllers\Api\V1\Platform\Content\VocabularyItemController;
 use App\Http\Controllers\Api\V1\Platform\CourseController;
 use App\Http\Controllers\Api\V1\Platform\CourseVersionController;
 use App\Http\Controllers\Api\V1\Platform\InstitutionAdminController;
@@ -14,11 +21,18 @@ use App\Http\Controllers\Api\V1\Platform\TeamController;
 use App\Models\Axis;
 use App\Models\Course;
 use App\Models\CourseVersion;
+use App\Models\Division;
 use App\Models\Enrollment;
 use App\Models\Institution;
 use App\Models\InstitutionMember;
 use App\Models\Learner;
+use App\Models\Lesson;
+use App\Models\LessonElement;
+use App\Models\LessonOutcome;
+use App\Models\Unit;
+use App\Models\UnitOutcome;
 use App\Models\User;
+use App\Models\VocabularyItem;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -160,4 +174,54 @@ Route::prefix('courses')->name('courses.')->group(function (): void {
         Route::get('{course}/versions/{version}/publish-checks', 'publishChecks')->name('versions.publish-checks');
         Route::post('{course}/versions/{version}/publish', 'publish')->name('versions.publish');
     });
+});
+
+/*
+| Content tree of one course version: divisions, units, outcomes, lessons, elements, vocabulary.
+| Items are addressed by their stable uid. Only the draft version accepts changes.
+*/
+$contentTypes = [
+    // segment => [controller, route parameter, model, reorderable]
+    'divisions' => [DivisionController::class, 'division', Division::class, true],
+    'units' => [UnitController::class, 'unit', Unit::class, true],
+    'unit-outcomes' => [UnitOutcomeController::class, 'unitOutcome', UnitOutcome::class, false],
+    'lessons' => [LessonController::class, 'lesson', Lesson::class, true],
+    'lesson-outcomes' => [LessonOutcomeController::class, 'lessonOutcome', LessonOutcome::class, false],
+    'elements' => [LessonElementController::class, 'element', LessonElement::class, true],
+    'vocabulary' => [VocabularyItemController::class, 'vocabularyItem', VocabularyItem::class, false],
+];
+
+foreach ($contentTypes as [, $parameter, $model]) {
+    Route::bind($parameter, function (string $value, Illuminate\Routing\Route $route) use ($model) {
+        $version = $route->parameter('version');
+        $versionId = $version instanceof CourseVersion ? $version->id : null;
+
+        if ($versionId === null) {
+            $course = $route->parameter('course');
+            $versionId = CourseVersionController::resolve($course instanceof Course ? $course : Course::query()->findOrFail((int) $course), (string) $version)->id;
+        }
+
+        return $model::query()->where('course_version_id', $versionId)->where('uid', $value)->firstOrFail();
+    });
+}
+
+Route::prefix('courses/{course}/versions/{version}')->name('content.')->group(function () use ($contentTypes): void {
+    foreach ($contentTypes as $segment => [$controller, $parameter, , $reorderable]) {
+        Route::controller($controller)->prefix($segment)->name($segment.'.')->group(function () use ($parameter, $reorderable): void {
+            Route::get('/', 'index')->name('index');
+            Route::post('/', 'store')->name('store');
+
+            if ($reorderable) {
+                Route::post('reorder', 'reorder')->name('reorder');
+            }
+
+            Route::get("{{$parameter}}", 'show')->name('show');
+            Route::patch("{{$parameter}}", 'update')->name('update');
+            Route::delete("{{$parameter}}", 'destroy')->name('destroy');
+            Route::post("{{$parameter}}/archive", 'archive')->name('archive');
+            Route::post("{{$parameter}}/restore", 'restore')->name('restore');
+        });
+    }
+
+    Route::get('lessons/{lesson}/publish-checks', [LessonController::class, 'publishChecks'])->name('lessons.publish-checks');
 });

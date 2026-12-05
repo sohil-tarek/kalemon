@@ -6,6 +6,7 @@ use App\Enums\ContentStatus;
 use App\Enums\FieldDataKind;
 use App\Models\CourseVersion;
 use App\Models\Division;
+use App\Models\Lesson;
 use App\Models\LessonElement;
 use App\Models\Question;
 use App\Models\UnitOutcome;
@@ -21,18 +22,26 @@ use App\Models\VocabularyItem;
 class VersionPublishChecker
 {
     /**
+     * Checks the whole version, or only one lesson (its elements, their vocabulary and the
+     * unit outcomes its lesson outcomes feed) when `$lesson` is given.
+     *
      * @return array{blocking: list<array<string, mixed>>, warnings: list<array<string, mixed>>}
      */
-    public function check(CourseVersion $version): array
+    public function check(CourseVersion $version, ?Lesson $lesson = null): array
     {
         $blocking = [];
         $warnings = [];
 
-        if (! Division::query()->inVersion($version)->exists()) {
+        if ($lesson === null && ! Division::query()->inVersion($version)->exists()) {
             $blocking[] = $this->issue('NO_DIVISIONS');
         }
 
+        if ($lesson !== null && ! $lesson->outcomes()->exists()) {
+            $warnings[] = $this->issue('LESSON_WITHOUT_OUTCOMES', $lesson->uid, $lesson->title);
+        }
+
         $elements = LessonElement::query()->inVersion($version)
+            ->when($lesson, fn ($query) => $query->where('lesson_id', $lesson->id))
             ->where('status', '!=', ContentStatus::Archived)
             ->with(['contentType.fields', 'lesson'])
             ->withCount('vocabularyItems')
@@ -54,13 +63,17 @@ class VersionPublishChecker
         }
 
         VocabularyItem::query()->inVersion($version)
+            ->when($lesson, fn ($query) => $query->whereHas('elements', fn ($elements) => $elements->where('lesson_id', $lesson->id)))
             ->where('status', '!=', ContentStatus::Archived)
             ->where('has_human_audio', false)
             ->each(function (VocabularyItem $item) use (&$blocking): void {
                 $blocking[] = $this->issue('VOCABULARY_WITHOUT_HUMAN_AUDIO', $item->uid, $item->word);
             });
 
-        $outcomes = UnitOutcome::query()->inVersion($version)->where('status', '!=', ContentStatus::Archived)->with('unit')->get();
+        $outcomes = UnitOutcome::query()->inVersion($version)
+            ->when($lesson, fn ($query) => $query->whereIn('id', $lesson->outcomes()->select('unit_outcome_id')))
+            ->where('status', '!=', ContentStatus::Archived)
+            ->get();
         $gapIds = UnitOutcome::query()->inVersion($version)->gaps()->pluck('id')->all();
         $bankCounts = Question::query()
             ->where('course_id', $version->course_id)

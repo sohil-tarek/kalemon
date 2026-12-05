@@ -1,0 +1,45 @@
+<?php
+
+namespace App\Http\Resources;
+
+use App\Http\Resources\Concerns\VersionedResource;
+use App\Models\Unit;
+use App\Models\UnitOutcome;
+use Illuminate\Http\Request;
+use Illuminate\Http\Resources\JsonApi\JsonApiResource;
+
+/**
+ * Includable: outcomes, lessons, lessons.elements.
+ *
+ * @mixin Unit
+ */
+class UnitResource extends JsonApiResource
+{
+    use VersionedResource;
+
+    /**
+     * @var array<string, class-string>
+     */
+    public $relationships = [
+        'outcomes' => UnitOutcomeResource::class,
+        'lessons' => LessonResource::class,
+    ];
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function toAttributes(Request $request): array
+    {
+        return [
+            ...$this->versionAttributes(),
+            'division_uid' => fn (): string => $this->resource->loadMissing('division')->division->uid,
+            'code' => $this->code,
+            'title' => $this->title,
+            'dominant_axis_id' => $this->dominant_axis_id,
+            'sort_order' => $this->sort_order,
+            'lessons_count' => fn (): int => $this->lessons_count ?? $this->lessons()->count(),
+            'outcomes_count' => fn (): int => $this->outcomes_count ?? $this->outcomes()->count(),
+            'gaps_count' => fn (): int => UnitOutcome::query()->where('unit_id', $this->id)->gaps()->count(),
+        ];
+    }
+}
