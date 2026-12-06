@@ -18,7 +18,10 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        //
+        // Scribe (require-dev) also registers GET /docs and renders scribe.index,
+        // which this app never generates. Swagger at /docs is the docs page.
+        // Set before Scribe boots so its config merge keeps add_routes off.
+        config(['scribe.laravel.add_routes' => false]);
     }
 
     /**

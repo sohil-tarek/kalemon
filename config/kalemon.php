@@ -23,9 +23,12 @@ return [
 
     /*
     | Swagger UI at /docs and the raw spec at /docs/openapi.yaml.
-    | On by default everywhere except production.
+    | A blank API_DOCS_ENABLED means on everywhere except production.
+    | (bool) "" is false, so an empty .env value must not count as "off".
     */
-    'api_docs_enabled' => (bool) env('API_DOCS_ENABLED', env('APP_ENV') !== 'production'),
+    'api_docs_enabled' => blank(env('API_DOCS_ENABLED'))
+        ? env('APP_ENV') !== 'production'
+        : filter_var(env('API_DOCS_ENABLED'), FILTER_VALIDATE_BOOLEAN),
 
     /*
     | The first platform owner, created by the seeders. In production set OWNER_PASSWORD;
