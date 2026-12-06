@@ -31,6 +31,12 @@ return [
         : filter_var(env('API_DOCS_ENABLED'), FILTER_VALIDATE_BOOLEAN),
 
     /*
+    | Requests allowed per minute on /api/v1 for one user (or one IP when logged out).
+    | Login stays on its own tighter limit.
+    */
+    'api_rate_limit_per_minute' => (int) env('API_RATE_LIMIT_PER_MINUTE', 1000),
+
+    /*
     | The first platform owner, created by the seeders. In production set OWNER_PASSWORD;
     | if it is missing, a random password is generated and printed once in the seed output.
     */

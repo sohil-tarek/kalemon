@@ -39,7 +39,7 @@ class AppServiceProvider extends ServiceProvider
         ResetPassword::createUrlUsing(fn (object $user, string $token): string => rtrim(config('kalemon.frontend_url'), '/')
             .'/reset-password?token='.$token.'&email='.urlencode($user->email));
 
-        RateLimiter::for('api', fn (Request $request): Limit => Limit::perMinute(120)
+        RateLimiter::for('api', fn (Request $request): Limit => Limit::perMinute((int) config('kalemon.api_rate_limit_per_minute'))
             ->by($request->user()?->getKey() ?: $request->ip()));
 
         RateLimiter::for('auth', fn (Request $request): Limit => Limit::perMinute(5)
