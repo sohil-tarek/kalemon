@@ -6,7 +6,7 @@ use Illuminate\Support\Facades\Route;
 Route::get('/', fn () => response()->json([
     'name' => config('app.name').' API',
     'version' => 'v1',
-    'base_url' => url('/api/v1'),
+    'base_url' => url('/public/api/v1'),
     'docs' => config('kalemon.api_docs_enabled') ? url('/docs') : null,
     'health' => url('/up'),
 ]));
