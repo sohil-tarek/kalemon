@@ -47,7 +47,7 @@ return [
         'CONTENT_TYPE_IN_USE' => 'This content type is used by lesson elements; you can only archive it.',
         'MEDIA_IN_USE' => 'This file is used by vocabulary, questions or an import; it cannot be deleted.',
         'UNSUPPORTED_VIDEO_URL' => 'The video URL must be a YouTube or Vimeo link.',
-        'QUESTION_IN_USE' => 'This question is used by an exam, by a training element in a lesson, or was answered by learners; remove it there first or archive it.',
+        'QUESTION_IN_USE' => 'This question is in use: by a manual exam, by a published auto exam that would not have enough questions without it, by a training element in a lesson, or answered by learners. Details in meta.reasons and meta.exams.',
         'QUESTION_STRUCTURE_INVALID' => 'The question\'s options do not fit its type.',
         'EXAM_IN_USE' => 'This exam is used by a "test yourself" element in a lesson or was attempted by learners; unlink it from the element first or archive it.',
         'EXAM_NOT_EDITABLE' => 'An exam\'s scope or questions cannot change after it is published.',

@@ -3820,7 +3820,7 @@ paths:
     delete:
       tags: [Platform · Question bank]
       summary: "Delete a question"
-      description: "Only when nothing uses it: `409 QUESTION_IN_USE` with `meta.reasons` = `exams` (picked by an exam), `lesson_elements` (picked in a training / story element's data) or `answers` (answered by learners) — remove it there first or archive it."
+      description: "Only when nothing uses it: `409 QUESTION_IN_USE` with `meta.reasons` = `exams` (picked by a manual exam), `auto_exams` (a published auto exam would no longer have quota × max_attempts questions for this outcome — listed in `meta.exams`), `lesson_elements` (picked in a training / story element's data) or `answers` (answered by learners). Remove it there first, or move the auto exam back to draft."
       operationId: deleteQuestion
       parameters:
         - $ref: '#/components/parameters/AcceptLanguage'

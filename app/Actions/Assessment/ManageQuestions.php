@@ -4,10 +4,12 @@ namespace App\Actions\Assessment;
 
 use App\Enums\AuditCategory;
 use App\Enums\ContentStatus;
+use App\Enums\ExamSelection;
 use App\Enums\QuestionType;
 use App\Exceptions\BusinessRuleException;
 use App\Models\AttemptAnswer;
 use App\Models\Course;
+use App\Models\Exam;
 use App\Models\LessonElement;
 use App\Models\LessonOutcome;
 use App\Models\Question;
@@ -15,6 +17,7 @@ use App\Services\Assessment\QuestionStructure;
 use App\Services\Content\ElementDataRules;
 use App\Support\Audit;
 use App\Support\CourseContent;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -90,6 +93,8 @@ class ManageQuestions
 
     public function archive(Question $question): Question
     {
+        $this->ensureBankStaysReady($question);
+
         return $this->setStatus($question, ContentStatus::Archived, 'question.archived');
     }
 
@@ -103,14 +108,16 @@ class ManageQuestions
      */
     public function delete(Question $question): void
     {
+        $shortExams = $this->examsThatWouldRunShort($question);
         $reasons = array_keys(array_filter([
             'exams' => $question->exams()->exists(),
+            'auto_exams' => $shortExams->isNotEmpty(),
             'lesson_elements' => $this->usedInElements($question),
             'answers' => AttemptAnswer::query()->where('question_id', $question->id)->exists(),
         ]));
 
         if ($reasons !== []) {
-            throw BusinessRuleException::make('QUESTION_IN_USE', meta: ['reasons' => $reasons]);
+            throw BusinessRuleException::make('QUESTION_IN_USE', meta: ['reasons' => $reasons, 'exams' => $this->examList($shortExams)]);
         }
 
         DB::transaction(function () use ($question): void {
@@ -118,6 +125,54 @@ class ManageQuestions
             $question->options()->delete();
             $question->delete();
         });
+    }
+
+    /**
+     * A published question feeds published auto exams through its unit outcome. Taking it out of the
+     * bank (delete / archive) is refused when an exam would no longer have quota × max_attempts questions.
+     */
+    private function ensureBankStaysReady(Question $question): void
+    {
+        $exams = $this->examsThatWouldRunShort($question);
+
+        if ($exams->isNotEmpty()) {
+            throw BusinessRuleException::make('QUESTION_IN_USE', meta: ['reasons' => ['auto_exams'], 'exams' => $this->examList($exams)]);
+        }
+    }
+
+    /**
+     * @return Collection<int, Exam>
+     */
+    private function examsThatWouldRunShort(Question $question): Collection
+    {
+        if ($question->status !== ContentStatus::Published) {
+            return new Collection;
+        }
+
+        $available = Question::query()
+            ->where('course_id', $question->course_id)
+            ->where('status', ContentStatus::Published)
+            ->where('unit_outcome_uid', $question->unit_outcome_uid)
+            ->count();
+
+        return Exam::query()
+            ->where('course_id', $question->course_id)
+            ->where('status', ContentStatus::Published)
+            ->where('selection_method', ExamSelection::AutoByOutcomes)
+            ->with(['quotas' => fn ($query) => $query->where('unit_outcome_uid', $question->unit_outcome_uid)])
+            ->whereHas('quotas', fn ($query) => $query->where('unit_outcome_uid', $question->unit_outcome_uid))
+            ->get()
+            ->filter(fn (Exam $exam): bool => $available - 1 < $exam->quotas->sum('question_count') * $exam->max_attempts)
+            ->values();
+    }
+
+    /**
+     * @param  Collection<int, Exam>  $exams
+     * @return list<array{id: int, title: string}>
+     */
+    private function examList(Collection $exams): array
+    {
+        return $exams->map(fn (Exam $exam): array => ['id' => $exam->id, 'title' => $exam->title])->all();
     }
 
     /**

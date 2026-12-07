@@ -271,6 +271,30 @@ class AssessmentTest extends TestCase
         $this->deleteJson("{$this->base}/questions/{$question->id}")->assertNoContent();
     }
 
+    #[Test]
+    public function a_published_auto_exam_keeps_the_questions_it_needs(): void
+    {
+        $exam = Exam::query()->where('scope', 'unit')->firstOrFail();
+        $this->patchJson("{$this->base}/exams/{$exam->id}", ['max_attempts' => 1])->assertOk();
+        $this->postJson("{$this->base}/exams/{$exam->id}/publish")->assertOk();
+
+        // The quota of 3 needs all 3 published questions of its outcome.
+        $tight = $exam->quotas()->get()->first(fn ($quota): bool => Question::query()->where('status', 'published')->where('unit_outcome_uid', $quota->unit_outcome_uid)->count() === $quota->question_count * 1);
+        $question = Question::query()->where('status', 'published')->where('unit_outcome_uid', $tight->unit_outcome_uid)->firstOrFail();
+        $question->exams()->detach();
+
+        $this->deleteJson("{$this->base}/questions/{$question->id}")
+            ->assertStatus(409)
+            ->assertJsonPath('errors.0.code', 'QUESTION_IN_USE')
+            ->assertJsonPath('meta.reasons.0', 'auto_exams')
+            ->assertJsonPath('meta.exams.0.id', $exam->id);
+        $this->postJson("{$this->base}/questions/{$question->id}/archive")->assertStatus(409)->assertJsonPath('meta.reasons', ['auto_exams']);
+
+        // Back to draft: the exam no longer holds its questions.
+        $this->postJson("{$this->base}/exams/{$exam->id}/unpublish")->assertOk();
+        $this->postJson("{$this->base}/questions/{$question->id}/archive")->assertOk();
+    }
+
     private function lessonOutcome(string $lessonCode, int $number): LessonOutcome
     {
         $lesson = Lesson::query()->where('course_version_id', $this->course->published_version_id)->where('code', $lessonCode)->firstOrFail();
