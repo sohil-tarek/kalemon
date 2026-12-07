@@ -685,11 +685,11 @@ paths:
               type: object
               properties:
                 name: { type: string }
-                code: { type: string, example: MST }
+                code: { type: string, example: MST, description: "2–5 English letters or digits (A–Z, 0–9), saved in capitals, unique. Otherwise 422 with the rule in the message." }
                 description: { type: [string, 'null'] }
                 category: { type: string, enum: [children_only, all_ages, adults] }
                 content_language: { type: string }
-                content_type_ids: { type: array, items: { type: integer } }
+                content_type_ids: { type: [array, 'null'], items: { type: integer }, description: "Content types allowed in the course. Not sent (or null) → every active type is switched on. An explicit list (even []) is used as given." }
       responses:
         '200':
           description: "OK."
@@ -842,7 +842,7 @@ paths:
               type: object
               required: [code, name]
               properties:
-                code: { type: string, example: L }
+                code: { type: string, example: L, description: "One English letter (A–Z), saved in capitals, unique in the course. Otherwise 422 with the rule in the message." }
                 name: { type: string, example: الاستماع }
                 color: { type: string, example: '#2563EB' }
       responses:
@@ -2144,7 +2144,7 @@ paths:
     get:
       tags: [Platform · Content, Platform · Courses]
       summary: "List lesson elements of a version"
-      description: "Filter: filter[lesson]=<uid>. Includes: contentType, lessonOutcome, vocabularyItems. On PATCH, `data` is merged into the existing values; `lesson_uid` and `content_type_id` cannot change."
+      description: "Filter: filter[lesson]=<uid>. Includes: lesson (the element's lesson: title, code…), contentType, lessonOutcome, vocabularyItems. On PATCH, `data` is merged into the existing values; `lesson_uid` and `content_type_id` cannot change."
       operationId: listLessonElements
       parameters:
         - $ref: '#/components/parameters/AcceptLanguage'
@@ -2188,9 +2188,70 @@ paths:
                 lesson_outcome_uid: { type: [string, 'null'] }
                 title: { type: string }
                 phase: { type: string, enum: [warm_up, presentation, practice, application, closure] }
-                data: { type: object, description: Values keyed by the content type's field keys. }
+                data: { $ref: '#/components/schemas/ElementData' }
                 vocabulary_item_uids: { type: array, items: { type: string }, description: From the lesson's level list. }
                 exam_id: { type: [integer, 'null'] }
+            examples:
+              video:
+                summary: "فيديو (ف): رابط + تفريغ مرفوع + مدة بالثواني + لغات الدعم"
+                value:
+                  lesson_uid: "01m93p874jhtmyp5jc6d89a9k4"
+                  content_type_id: 1
+                  lesson_outcome_uid: "01m93p874kq8v2d5yv0f3s7x1a"
+                  title: "فيديو: صوت الميم"
+                  phase: warm_up
+                  data: { video_url: "https://www.youtube.com/watch?v=abc123", transcript: 42, duration: 95, support_languages: [en, ms] }
+              vocabulary:
+                summary: "مفردات (م): الكلمات من قائمة المستوى في vocabulary_item_uids"
+                value:
+                  lesson_uid: "01m93p874jhtmyp5jc6d89a9k4"
+                  content_type_id: 2
+                  lesson_outcome_uid: "01m93p874kq8v2d5yv0f3s7x1a"
+                  title: "كلمات تبدأ بالميم"
+                  phase: presentation
+                  vocabulary_item_uids: ["01m93p876b2x0v1x3d0ezx4g0q", "01m93p876b2x0v1x3d0ezx4g0r"]
+                  data: { instructions: "اسمع الكلمة وكرّرها." }
+              pattern:
+                summary: "نمط لغوي (ن): شرح + أمثلة كبطاقات"
+                value:
+                  lesson_uid: "01m93p874jhtmyp5jc6d89a9k4"
+                  content_type_id: 3
+                  title: "المذكّر والمؤنث"
+                  phase: presentation
+                  data:
+                    explanation: "<p>نضيف التاء المربوطة للمؤنث.</p>"
+                    examples:
+                      - { text: "مُعَلِّم — مُعَلِّمة", image: 51 }
+                      - { text: "طالِب — طالِبة" }
+              training:
+                summary: "تدريب (ت): أرقام أسئلة من بنك الكورس"
+                value:
+                  lesson_uid: "01m93p874jhtmyp5jc6d89a9k4"
+                  content_type_id: 4
+                  title: "تدريب: ميّز صوت الميم"
+                  phase: practice
+                  data: { questions: [12, 15, 18], instructions: "اختر الإجابة الصحيحة." }
+              speaking:
+                summary: "تحدّث (ح): المهمة + تسجيل نموذجي مرفوع"
+                value:
+                  lesson_uid: "01m93p874jhtmyp5jc6d89a9k4"
+                  content_type_id: 5
+                  title: "قُلْ معي: مَ مُ مِ"
+                  phase: application
+                  data: { prompt: "سجّل صوتك وأنت تنطق الميم مع الحركات الثلاث.", model_audio: 77 }
+              story:
+                summary: "قصة مصوّرة (ق): صفحات (صورة + نص) + تسجيل + أسئلة فهم"
+                value:
+                  lesson_uid: "01m93p874jhtmyp5jc6d89a9k4"
+                  content_type_id: 7
+                  title: "قصة: ماما في السوق"
+                  phase: application
+                  data:
+                    pages:
+                      - { image: 61, text: "ذهبتْ ماما إلى السوق." }
+                      - { image: 62, text: "اشترتْ موزًا." }
+                    recording: 78
+                    comprehension_questions: [20, 21]
       responses:
         '201':
           description: "Created."
@@ -2274,7 +2335,7 @@ paths:
                 lesson_outcome_uid: { type: [string, 'null'] }
                 title: { type: string }
                 phase: { type: string, enum: [warm_up, presentation, practice, application, closure] }
-                data: { type: object, description: Values keyed by the content type's field keys. }
+                data: { $ref: '#/components/schemas/ElementData' }
                 vocabulary_item_uids: { type: array, items: { type: string }, description: From the lesson's level list. }
                 exam_id: { type: [integer, 'null'] }
       responses:
@@ -4610,7 +4671,7 @@ components:
       name: version
       in: path
       required: true
-      description: 'A version id, or the keyword `draft` or `published`.'
+      description: "A version id, or the alias `draft` (the course's open draft) or `published` (its live version). When the course has no such version right now the answer is `404` with code `NO_DRAFT_VERSION` / `NO_PUBLISHED_VERSION` (start a draft with `POST /platform/courses/{course}/versions`)."
       schema: { type: string, example: draft }
     LearnerId:
       name: learner
@@ -4801,7 +4862,7 @@ components:
             published_version_id: { type: [integer, 'null'] }
             draft_version_id: { type: [integer, 'null'] }
             institutions_count: { type: integer }
-            content_type_ids: { type: array, items: { type: integer } }
+            content_type_ids: { type: [array, 'null'], items: { type: integer }, description: "Content types allowed in the course. Not sent (or null) → every active type is switched on. An explicit list (even []) is used as given." }
             created_at: { type: string, format: date-time }
         relationships: { type: object }
         meta:
@@ -4830,7 +4891,7 @@ components:
       required: [name, code, category, content_language, division_type]
       properties:
         name: { type: string, example: المستويات }
-        code: { type: string, description: '2–5 letters/digits, stored upper case', example: MST }
+        code: { type: string, description: '2–5 English letters or digits (A–Z, 0–9), saved in capitals, unique', example: MST }
         description: { type: string }
         category: { type: string, enum: [children_only, all_ages, adults] }
         content_language: { type: string, example: arabic_with_learner_language_support }
@@ -4851,10 +4912,10 @@ components:
           items:
             type: object
             properties:
-              code: { type: string, example: L }
+              code: { type: string, example: L, description: "One English letter (A–Z), saved in capitals, unique in the course. Otherwise 422 with the rule in the message." }
               name: { type: string, example: الاستماع }
               color: { type: string, example: '#2563EB' }
-        content_type_ids: { type: array, items: { type: integer } }
+        content_type_ids: { type: [array, 'null'], items: { type: integer }, description: "Content types allowed in the course. Not sent (or null) → every active type is switched on. An explicit list (even []) is used as given." }
     CourseVersionResource:
       type: object
       properties:
@@ -4999,6 +5060,14 @@ components:
             text: { type: string }
             elements_count: { type: integer }
         relationships: { type: object }
+    ElementData:
+      type: object
+      description: "An **object** whose keys are the content type's `field_key`s (see `GET /platform/content-types/{id}` \u2192 `fields`). Any other key is refused with `422` on `source.pointer = /data/<key>` and a message that lists the allowed keys. A JSON list is refused on `/data`. Required fields are **not** enforced while drafting; the lesson/version publish checks report missing ones. On PATCH, `data` is merged into the existing values.\n\n**Keys of the core types**\n\n| Type (symbol) | key \u2192 kind |\n|---|---|\n| \u0641\u064a\u062f\u064a\u0648 (\u0641) | `video_url` \u2192 url (**required**), `transcript` \u2192 transcript_file (**required**), `duration` \u2192 duration, `support_languages` \u2192 language_list |\n| \u0645\u0641\u0631\u062f\u0627\u062a (\u0645) | `items` \u2192 bank_items (**required**), `instructions` \u2192 text |\n| \u0646\u0645\u0637 \u0644\u063a\u0648\u064a (\u0646) | `explanation` \u2192 rich_text (**required**), `examples` \u2192 image_text |\n| \u062a\u062f\u0631\u064a\u0628 (\u062a) | `questions` \u2192 bank_items (**required**), `instructions` \u2192 text |\n| \u062a\u062d\u062f\u0651\u062b (\u062d) | `prompt` \u2192 text (**required**), `model_audio` \u2192 audio_file |\n| \u0627\u062e\u062a\u0628\u0627\u0631 (\u062e) | `instructions` \u2192 text (the exam itself is `exam_id`) |\n| \u0642\u0635\u0629 \u0645\u0635\u0648\u0651\u0631\u0629 (\u0642) | `pages` \u2192 image_text (**required**), `recording` \u2192 audio_file (**required**), `comprehension_questions` \u2192 bank_items |\n\n**Value shape per kind**\n\n| kind | value |\n|---|---|\n| url | full URL `http(s)://\u2026`, \u2264 500 chars |\n| text | string \u2264 5000 |\n| rich_text | string (HTML/Markdown) \u2264 50000 |\n| number | number |\n| duration | integer **seconds**, 0\u201386400 (e.g. 200 = 3:20) |\n| language_list | **array** of language codes, e.g. `[\"en\",\"ms\"]` (each \u2264 10 chars) \u2014 a plain string is refused |\n| image | media id of an uploaded **image** (integer) or a URL string |\n| audio_file | media id of an uploaded **audio** file (integer) or a URL string |\n| transcript_file | media id of an uploaded **transcript** (.vtt/.srt/.txt) (integer) or a URL string |\n| bank_items | array of **question ids** (integers) from this course's question bank (`GET /platform/courses/{course}/questions`), in display order, no repeats, \u2264 200. Exception: the vocabulary type (\u0645) does **not** use `data.items` \u2014 send the words as `vocabulary_item_uids` (from the level list); those links satisfy the required `items` field. |\n| image_text | array (\u2264 100) of cards `{\"image\": <image id or URL>, \"text\": \"\u2026\", \"audio\": <audio id or URL>}`; each card needs `image` or `text`; `audio` is optional (e.g. a page narration) |\n\n**Files:** upload first with `POST /platform/media` (multipart: `kind` = `image` / `audio` / `transcript`, `file`) \u2192 `201`, then use `data.id` inside `data`. A media id must exist and be of the right kind. A file used by an element cannot be deleted (`409 MEDIA_IN_USE`).\n\n**Full request examples per type** are on `POST \u2026/elements` (Examples drop-down). `content_type_id` values there are those of a fresh install \u2014 read the real ids from `GET /platform/content-types`."
+      example:
+        video_url: "https://www.youtube.com/watch?v=abc123"
+        transcript: 42
+        duration: 200
+        support_languages: [en, ms]
     LessonElementResource:
       type: object
       properties:
@@ -5017,7 +5086,7 @@ components:
             phase: { type: string, enum: [warm_up, presentation, practice, application, closure] }
             phase_label: { type: string }
             sort_order: { type: integer }
-            data: { type: object }
+            data: { $ref: '#/components/schemas/ElementData' }
             exam_id: { type: [integer, 'null'] }
             vocabulary_item_uids: { type: array, items: { type: string } }
         relationships: { type: object }
@@ -5473,6 +5542,7 @@ components:
         detail: { type: string }
         target_uid: { type: [string, 'null'] }
         label: { type: [string, 'null'], example: B-L1-01.W }
+        field_key: { type: string, description: "Only on REQUIRED_FIELD_MISSING — the empty field's key in the element's data (e.g. transcript). Required fields are not enforced while drafting; they block publishing here.", example: transcript }
     InstitutionMemberResource:
       type: object
       properties:

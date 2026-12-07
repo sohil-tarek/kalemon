@@ -21,6 +21,7 @@ class LessonElementResource extends JsonApiResource
      * @var array<string, class-string>
      */
     public $relationships = [
+        'lesson' => LessonResource::class,
         'contentType' => ContentTypeResource::class,
         'lessonOutcome' => LessonOutcomeResource::class,
         'vocabularyItems' => VocabularyItemResource::class,

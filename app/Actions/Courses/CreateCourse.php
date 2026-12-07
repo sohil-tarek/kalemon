@@ -10,6 +10,7 @@ use App\Enums\DivisionType;
 use App\Enums\VersionSource;
 use App\Enums\VersionStatus;
 use App\Models\Brand;
+use App\Models\ContentType;
 use App\Models\Course;
 use App\Models\Division;
 use App\Support\Audit;
@@ -39,7 +40,7 @@ class CreateCourse
      * @param  array{brand_id?: int|null, name: string, code: string, description?: string|null, category: string,
      *     content_language: string, division_type: DivisionType, division_count?: int|null,
      *     divisions?: list<array{code: string, name: string}>|null, axes?: list<array{code: string, name: string, color?: string|null}>|null,
-     *     content_type_ids?: list<int>}  $data
+     *     content_type_ids?: list<int>|null}  $data
      */
     public function handle(array $data): Course
     {
@@ -90,7 +91,9 @@ class CreateCourse
                 ]);
             }
 
-            $course->contentTypes()->sync($data['content_type_ids'] ?? []);
+            // No list given: every active content type is allowed for the course.
+            $course->contentTypes()->sync($data['content_type_ids']
+                ?? ContentType::query()->where('status', ActiveStatus::Active)->pluck('id')->all());
 
             Audit::record('course.created', AuditCategory::Content, $course, $course->name, [
                 'code' => $course->code,

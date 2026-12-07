@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api\V1\Platform;
 
+use App\Exceptions\BusinessRuleException;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Platform\Courses\VersionActionRequest;
 use App\Http\Resources\CourseVersionResource;
@@ -113,6 +114,15 @@ class CourseVersionController extends Controller
             'published' => $course->published_version_id,
             default => ctype_digit($value) ? (int) $value : null,
         };
+
+        // "draft" / "published" are aliases: say clearly when the course has no such version right now.
+        if ($id === null && $value === 'draft') {
+            throw BusinessRuleException::make('NO_DRAFT_VERSION', 404);
+        }
+
+        if ($id === null && $value === 'published') {
+            throw BusinessRuleException::make('NO_PUBLISHED_VERSION', 404);
+        }
 
         return $course->versions()->whereKey($id)->firstOrFail()->setRelation('course', $course);
     }

@@ -25,4 +25,14 @@ class StoreAxisRequest extends FormRequest
             'color' => ['nullable', 'string', 'regex:/^#[0-9A-Fa-f]{6}$/'],
         ];
     }
+
+    /**
+     * @return array<string, string>
+     */
+    public function messages(): array
+    {
+        return [
+            'code.regex' => __('courses.axis_code_format'),
+        ];
+    }
 }

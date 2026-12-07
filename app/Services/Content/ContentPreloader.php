@@ -37,7 +37,7 @@ class ContentPreloader
         UnitOutcome::class => ['axis', 'lessonOutcomes'],
         Lesson::class => ['outcomes', 'elements'],
         LessonOutcome::class => ['unitOutcome'],
-        LessonElement::class => ['contentType', 'lessonOutcome', 'vocabularyItems'],
+        LessonElement::class => ['lesson', 'contentType', 'lessonOutcome', 'vocabularyItems'],
     ];
 
     /**

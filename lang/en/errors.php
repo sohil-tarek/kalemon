@@ -61,6 +61,8 @@ return [
         'COURSE_ARCHIVED' => 'The course is archived; restore it before changing it or switching it on for a school.',
         'COURSE_NOT_ARCHIVED' => 'The course is not archived.',
         'COURSE_IN_USE' => 'A course that was published or is in use (schools, students or exam attempts) cannot be deleted; archive it instead.',
+        'NO_DRAFT_VERSION' => 'This course has no draft version right now. Start one with POST /platform/courses/{course}/versions, or use published or a version id.',
+        'NO_PUBLISHED_VERSION' => 'This course is not published yet; use draft or a version id.',
         'VERSION_NOT_EDITABLE' => 'Only the draft version can be edited.',
         'DRAFT_ALREADY_EXISTS' => 'This course already has a draft version.',
         'CANNOT_DELETE_PUBLISHED' => 'Published content cannot be deleted; archive it instead.',

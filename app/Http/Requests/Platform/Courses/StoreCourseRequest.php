@@ -83,7 +83,19 @@ class StoreCourseRequest extends FormRequest
         return [
             ...$this->safe()->except(['division_type']),
             'division_type' => $this->enum('division_type', DivisionType::class),
-            'content_type_ids' => array_map('intval', $this->input('content_type_ids', [])),
+            // Not sent → null → every active content type is switched on (CreateCourse).
+            'content_type_ids' => $this->input('content_type_ids') === null ? null : array_map('intval', $this->input('content_type_ids')),
+        ];
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public function messages(): array
+    {
+        return [
+            'code.regex' => __('courses.course_code_format'),
+            'axes.*.code.regex' => __('courses.axis_code_format'),
         ];
     }
 }

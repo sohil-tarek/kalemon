@@ -50,4 +50,14 @@ class UpdateCourseRequest extends FormRequest
     {
         return $this->has('content_type_ids') ? array_map('intval', $this->input('content_type_ids', [])) : null;
     }
+
+    /**
+     * @return array<string, string>
+     */
+    public function messages(): array
+    {
+        return [
+            'code.regex' => __('courses.course_code_format'),
+        ];
+    }
 }

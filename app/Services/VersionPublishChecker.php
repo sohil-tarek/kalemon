@@ -57,7 +57,14 @@ class VersionPublishChecker
                 $linkedVocabulary = $field->data_kind === FieldDataKind::BankItems && $element->vocabulary_items_count > 0;
 
                 if (! $linkedVocabulary && blank($element->data[$field->field_key] ?? null)) {
-                    $blocking[] = $this->issue('REQUIRED_FIELD_MISSING', $element->uid, "{$element->lesson->code} › {$element->title} › {$field->name}");
+                    $blocking[] = [
+                        ...$this->issue('REQUIRED_FIELD_MISSING', $element->uid, "{$element->lesson->code} › {$element->title} › {$field->name}", [
+                            'field' => $field->name,
+                            'key' => $field->field_key,
+                            'element' => $element->title,
+                        ]),
+                        'field_key' => $field->field_key,
+                    ];
                 }
             }
         }
@@ -97,13 +104,14 @@ class VersionPublishChecker
     }
 
     /**
+     * @param  array<string, string>  $replace
      * @return array{code: string, detail: string, target_uid: string|null, label: string|null}
      */
-    private function issue(string $code, ?string $targetUid = null, ?string $label = null): array
+    private function issue(string $code, ?string $targetUid = null, ?string $label = null, array $replace = []): array
     {
         return [
             'code' => $code,
-            'detail' => __('checks.'.$code),
+            'detail' => __('checks.'.$code, $replace),
             'target_uid' => $targetUid,
             'label' => $label,
         ];

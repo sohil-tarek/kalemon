@@ -131,7 +131,7 @@ class ContentTreeTest extends TestCase
             'lesson_uid' => $lesson, 'content_type_id' => $video, 'title' => 'فيديو', 'phase' => 'warm_up',
             'data' => ['video_url' => 'not a url', 'colour' => 'red'],
         ])->assertStatus(422)
-            ->assertJsonFragment(['pointer' => '/data'])
+            ->assertJsonFragment(['pointer' => '/data/colour'])
             ->assertJsonFragment(['pointer' => '/data/video_url']);
 
         $kalemonOnlyType = ContentType::factory()->create();

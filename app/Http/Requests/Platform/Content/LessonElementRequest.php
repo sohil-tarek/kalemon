@@ -7,6 +7,7 @@ use App\Enums\ElementPhase;
 use App\Models\ContentType;
 use App\Services\Content\ElementDataRules;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\Validator;
 
 class LessonElementRequest extends ContentRequest
 {
@@ -36,14 +37,54 @@ class LessonElementRequest extends ContentRequest
     }
 
     /**
+     * @return array<string, string>
+     */
+    public function messages(): array
+    {
+        $type = $this->contentType();
+
+        return $type === null ? [] : ElementDataRules::messages($type);
+    }
+
+    /**
+     * Unknown keys in `data` (or `data` sent as a list) — reported per key, with the allowed keys.
+     *
+     * @return list<callable>
+     */
+    public function after(): array
+    {
+        return [function (Validator $validator): void {
+            $type = $this->contentType();
+
+            if ($type === null || ! $this->has('data')) {
+                return;
+            }
+
+            foreach (ElementDataRules::structureErrors($type, $this->input('data')) as $field => $message) {
+                $validator->errors()->add($field, $message);
+            }
+        }];
+    }
+
+    /**
      * @return array<string, array<int, mixed>>
      */
     private function dataRules(): array
     {
-        $type = $this->isCreate()
+        $type = $this->contentType();
+
+        return $type === null ? ['data' => ['nullable', 'array']] : ElementDataRules::for($type, $this->course()->id);
+    }
+
+    /**
+     * The element's content type (the one being created, or the element's own on update).
+     */
+    private function contentType(): ?ContentType
+    {
+        return $this->contentType ??= $this->isCreate()
             ? ContentType::query()->with('fields')->find($this->integer('content_type_id'))
             : $this->route('element')->contentType()->with('fields')->first();
-
-        return $type === null ? ['data' => ['nullable', 'array']] : ElementDataRules::for($type);
     }
+
+    private ?ContentType $contentType = null;
 }

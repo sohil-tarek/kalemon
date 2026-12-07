@@ -7,10 +7,12 @@ use App\Enums\ExternalProvider;
 use App\Enums\MediaKind;
 use App\Exceptions\BusinessRuleException;
 use App\Models\ExcelImport;
+use App\Models\LessonElement;
 use App\Models\MediaAsset;
 use App\Models\Question;
 use App\Models\QuestionOption;
 use App\Models\VocabularyItem;
+use App\Services\Content\ElementDataRules;
 use App\Support\Audit;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
@@ -90,7 +92,22 @@ class ManageMedia
         return VocabularyItem::query()->where('image_media_id', $media->id)->orWhere('audio_media_id', $media->id)->exists()
             || Question::query()->where('prompt_audio_media_id', $media->id)->exists()
             || QuestionOption::query()->where('media_id', $media->id)->exists()
-            || ExcelImport::query()->where('file_media_id', $media->id)->exists();
+            || ExcelImport::query()->where('file_media_id', $media->id)->exists()
+            || $this->usedInElementData($media);
+    }
+
+    /**
+     * Files referenced from lesson elements' `data` (videos' transcripts, story pages, model audio…).
+     */
+    private function usedInElementData(MediaAsset $media): bool
+    {
+        foreach (LessonElement::query()->whereNotNull('data')->with('contentType.fields')->lazy(200) as $element) {
+            if (in_array($media->id, ElementDataRules::mediaIds($element->contentType, $element->data), true)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**

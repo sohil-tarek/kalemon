@@ -48,7 +48,7 @@ class LessonElementController extends ContentController
 
     protected function includes(): array
     {
-        return ['contentType', 'lessonOutcome', 'vocabularyItems'];
+        return ['lesson', 'contentType', 'lessonOutcome', 'vocabularyItems'];
     }
 
     #[Authorize('update', 'course')]
