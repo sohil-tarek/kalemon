@@ -1,0 +1,35 @@
+# Deploy to the server after every push to main (or on demand from the Actions tab).
+#
+# Needs these repository secrets (GitHub → Settings → Secrets and variables → Actions):
+#   SSH_HOST      server address, e.g. kalemon.almotahidaeducation.com or its IP
+#   SSH_USER      the SSH user that owns the project folder
+#   SSH_KEY       the PRIVATE deploy key (its public half is in the server's ~/.ssh/authorized_keys)
+#   SSH_PORT      SSH port (optional, default 22)
+#   APP_PATH      the project folder on the server, e.g. /home/user/kalemon
+name: Deploy
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Run deploy.sh on the server
+        uses: appleboy/ssh-action@v1.2.0
+        with:
+          host: ${{ secrets.SSH_HOST }}
+          username: ${{ secrets.SSH_USER }}
+          key: ${{ secrets.SSH_KEY }}
+          port: ${{ secrets.SSH_PORT || 22 }}
+          command_timeout: 10m
+          script: |
+            cd "${{ secrets.APP_PATH }}"
+            APP_PATH="${{ secrets.APP_PATH }}" bash deploy.sh
