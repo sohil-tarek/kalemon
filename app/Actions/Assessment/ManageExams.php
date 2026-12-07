@@ -11,6 +11,7 @@ use App\Models\Course;
 use App\Models\Division;
 use App\Models\Exam;
 use App\Models\Lesson;
+use App\Models\LessonElement;
 use App\Models\Question;
 use App\Models\Unit;
 use App\Models\UnitOutcome;
@@ -126,16 +127,40 @@ class ManageExams
     }
 
     /**
-     * Deletes a draft exam nobody has attempted (otherwise archive it).
+     * Back from published to draft (إلغاء النشر), so its questions and scope can be edited again.
+     * Not possible once learners have attempted it.
+     */
+    public function unpublish(Exam $exam): Exam
+    {
+        if ($exam->status !== ContentStatus::Published) {
+            throw BusinessRuleException::make('EXAM_NOT_PUBLISHED');
+        }
+
+        if ($exam->attempts()->exists()) {
+            throw BusinessRuleException::make('EXAM_IN_USE', meta: ['reasons' => ['exam_attempts']]);
+        }
+
+        return $this->setStatus($exam, ContentStatus::Draft, 'exam.unpublished');
+    }
+
+    /**
+     * Deletes an exam in any status, unless learners attempted it or a lesson element
+     * ("اختبر نفسك") uses it — EXAM_IN_USE with the reasons; archive or unlink it instead.
      */
     public function delete(Exam $exam): void
     {
-        if ($exam->status !== ContentStatus::Draft || $exam->attempts()->exists()) {
-            throw BusinessRuleException::make('EXAM_IN_USE');
+        $reasons = array_keys(array_filter([
+            'exam_attempts' => $exam->attempts()->exists(),
+            'lesson_elements' => LessonElement::query()->where('exam_id', $exam->id)->exists(),
+        ]));
+
+        if ($reasons !== []) {
+            throw BusinessRuleException::make('EXAM_IN_USE', meta: ['reasons' => $reasons]);
         }
 
         DB::transaction(function () use ($exam): void {
             Audit::record('exam.deleted', AuditCategory::Content, $exam->course, $exam->title);
+            Exam::query()->where('duplicated_from_id', $exam->id)->update(['duplicated_from_id' => null]);
             $exam->questions()->detach();
             $exam->quotas()->delete();
             $exam->delete();

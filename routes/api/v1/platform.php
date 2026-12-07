@@ -238,6 +238,7 @@ Route::prefix('courses/{course}/exams')->name('exams.')->middleware('course.edit
     Route::post('{exam}/duplicate', 'duplicate')->name('duplicate');
     Route::get('{exam}/readiness', 'readiness')->name('readiness');
     Route::post('{exam}/publish', 'publish')->name('publish');
+    Route::post('{exam}/unpublish', 'unpublish')->name('unpublish');
     Route::post('{exam}/archive', 'archive')->name('archive');
 });
 

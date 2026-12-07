@@ -7,6 +7,7 @@ use App\Models\AuditLog;
 use App\Models\Course;
 use App\Models\Exam;
 use App\Models\Lesson;
+use App\Models\LessonElement;
 use App\Models\LessonOutcome;
 use App\Models\Question;
 use App\Models\Unit;
@@ -220,6 +221,54 @@ class AssessmentTest extends TestCase
         $this->getJson("{$this->base}/questions")->assertOk();
         $this->getJson("{$this->base}/exams?filter[scope]=unit")->assertOk()->assertJsonCount(1, 'data');
         $this->postJson("{$this->base}/questions", ['lesson_outcome_uid' => $this->lessonOutcome('L1-01-01', 1)->uid, 'type' => 'voice_recording', 'prompt' => 'سؤال'])->assertForbidden();
+    }
+
+    #[Test]
+    public function a_published_exam_goes_back_to_draft_and_can_then_be_edited_and_deleted(): void
+    {
+        $exam = Exam::query()->where('scope', 'unit')->firstOrFail();
+        $this->patchJson("{$this->base}/exams/{$exam->id}", ['max_attempts' => 1])->assertOk();
+        $this->postJson("{$this->base}/exams/{$exam->id}/publish")->assertOk();
+
+        $this->patchJson("{$this->base}/exams/{$exam->id}", ['quotas' => []])->assertStatus(409)->assertJsonPath('errors.0.code', 'EXAM_NOT_EDITABLE');
+
+        $this->postJson("{$this->base}/exams/{$exam->id}/unpublish")->assertOk()->assertJsonPath('data.attributes.status', 'draft');
+        $this->assertTrue(AuditLog::query()->where('action', 'exam.unpublished')->exists());
+        $this->postJson("{$this->base}/exams/{$exam->id}/unpublish")->assertStatus(409)->assertJsonPath('errors.0.code', 'EXAM_NOT_PUBLISHED');
+
+        $this->patchJson("{$this->base}/exams/{$exam->id}", ['max_attempts' => 2])->assertOk();
+        $this->postJson("{$this->base}/exams/{$exam->id}/publish")->assertStatus(409)->assertJsonPath('errors.0.code', 'BANK_NOT_READY');
+
+        $this->deleteJson("{$this->base}/exams/{$exam->id}")->assertNoContent();
+        $this->assertModelMissing($exam);
+    }
+
+    #[Test]
+    public function an_exam_linked_from_a_lesson_element_cannot_be_deleted(): void
+    {
+        $exam = Exam::query()->where('scope', 'lesson')->firstOrFail();
+
+        $this->deleteJson("{$this->base}/exams/{$exam->id}")
+            ->assertStatus(409)
+            ->assertJsonPath('errors.0.code', 'EXAM_IN_USE')
+            ->assertJsonPath('meta.reasons', ['lesson_elements']);
+    }
+
+    #[Test]
+    public function a_question_picked_in_a_training_element_cannot_be_deleted(): void
+    {
+        $question = Question::query()->where('course_id', $this->course->id)->doesntHave('exams')->firstOrFail();
+        $element = LessonElement::query()->where('course_version_id', $this->course->published_version_id)
+            ->whereHas('contentType', fn ($q) => $q->where('symbol', 'ت'))->firstOrFail();
+        $element->update(['data' => [...$element->data, 'questions' => [$question->id]]]);
+
+        $this->deleteJson("{$this->base}/questions/{$question->id}")
+            ->assertStatus(409)
+            ->assertJsonPath('errors.0.code', 'QUESTION_IN_USE')
+            ->assertJsonPath('meta.reasons', ['lesson_elements']);
+
+        $element->update(['data' => [...$element->data, 'questions' => []]]);
+        $this->deleteJson("{$this->base}/questions/{$question->id}")->assertNoContent();
     }
 
     private function lessonOutcome(string $lessonCode, int $number): LessonOutcome

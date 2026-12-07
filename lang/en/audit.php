@@ -121,4 +121,5 @@ return [
     'content.unit_outcome_reordered' => ':actor reordered unit outcomes in :target',
     'content.lesson_outcome_reordered' => ':actor reordered lesson outcomes in :target',
     'content.vocabulary_item_reordered' => ':actor reordered vocabulary items in :target',
+    'exam.unpublished' => ':actor moved the exam :target back to draft',
 ];

@@ -91,6 +91,15 @@ class ExamController extends Controller
         return new ExamResource($exams->publish($exam));
     }
 
+    /**
+     * Published → draft, so the exam can be edited fully again (EXAM_IN_USE once learners attempted it).
+     */
+    #[Authorize('update', 'course')]
+    public function unpublish(Course $course, Exam $exam, ManageExams $exams): ExamResource
+    {
+        return new ExamResource($exams->unpublish($exam));
+    }
+
     #[Authorize('update', 'course')]
     public function archive(Course $course, Exam $exam, ManageExams $exams): ExamResource
     {

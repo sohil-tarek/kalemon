@@ -121,4 +121,5 @@ return [
     'content.unit_outcome_reordered' => ':actor أعاد ترتيب نواتج الوحدات في :target',
     'content.lesson_outcome_reordered' => ':actor أعاد ترتيب نواتج الدروس في :target',
     'content.vocabulary_item_reordered' => ':actor أعاد ترتيب المفردات في :target',
+    'exam.unpublished' => ':actor أعاد الاختبار :target إلى مسودة',
 ];

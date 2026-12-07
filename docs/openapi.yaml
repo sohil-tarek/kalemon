@@ -3820,7 +3820,7 @@ paths:
     delete:
       tags: [Platform · Question bank]
       summary: "Delete a question"
-      description: "Only when no exam uses it and no learner answered it (QUESTION_IN_USE otherwise; archive it instead)."
+      description: "Only when nothing uses it: `409 QUESTION_IN_USE` with `meta.reasons` = `exams` (picked by an exam), `lesson_elements` (picked in a training / story element's data) or `answers` (answered by learners) — remove it there first or archive it."
       operationId: deleteQuestion
       parameters:
         - $ref: '#/components/parameters/AcceptLanguage'
@@ -4016,7 +4016,7 @@ paths:
     delete:
       tags: [Platform · Exams]
       summary: "Delete an exam"
-      description: "Only a draft with no attempts (EXAM_IN_USE otherwise; archive it instead)."
+      description: "Any status (published, draft, archived). `409 EXAM_IN_USE` with `meta.reasons` when learners attempted it (`exam_attempts`) or a lesson element links it (`lesson_elements`) — unlink it from the element or archive it instead."
       operationId: deleteExam
       parameters:
         - $ref: '#/components/parameters/AcceptLanguage'
@@ -4100,6 +4100,30 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
 
+  /platform/courses/{course}/exams/{exam}/unpublish:
+    parameters:
+      - $ref: '#/components/parameters/CourseId'
+      - { name: exam, in: path, required: true, schema: { type: integer } }
+    post:
+      tags: [Platform · Exams]
+      summary: "Move a published exam back to draft"
+      description: "Published \u2192 draft, so its scope, method and questions can be edited again (and it can be deleted). `409 EXAM_NOT_PUBLISHED` if it is not published; `409 EXAM_IN_USE` (meta.reasons = [exam_attempts]) once learners have attempted it."
+      operationId: unpublishExam
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+      responses:
+        '200':
+          description: "OK."
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/ExamResource' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
   /platform/courses/{course}/exams/{exam}/archive:
     parameters:
       - $ref: '#/components/parameters/CourseId'

@@ -8,9 +8,11 @@ use App\Enums\QuestionType;
 use App\Exceptions\BusinessRuleException;
 use App\Models\AttemptAnswer;
 use App\Models\Course;
+use App\Models\LessonElement;
 use App\Models\LessonOutcome;
 use App\Models\Question;
 use App\Services\Assessment\QuestionStructure;
+use App\Services\Content\ElementDataRules;
 use App\Support\Audit;
 use App\Support\CourseContent;
 use Illuminate\Support\Facades\DB;
@@ -101,10 +103,14 @@ class ManageQuestions
      */
     public function delete(Question $question): void
     {
-        $used = $question->exams()->exists() || AttemptAnswer::query()->where('question_id', $question->id)->exists();
+        $reasons = array_keys(array_filter([
+            'exams' => $question->exams()->exists(),
+            'lesson_elements' => $this->usedInElements($question),
+            'answers' => AttemptAnswer::query()->where('question_id', $question->id)->exists(),
+        ]));
 
-        if ($used) {
-            throw BusinessRuleException::make('QUESTION_IN_USE');
+        if ($reasons !== []) {
+            throw BusinessRuleException::make('QUESTION_IN_USE', meta: ['reasons' => $reasons]);
         }
 
         DB::transaction(function () use ($question): void {
@@ -112,6 +118,22 @@ class ManageQuestions
             $question->options()->delete();
             $question->delete();
         });
+    }
+
+    /**
+     * Picked in a lesson element's data (training questions, story comprehension questions).
+     */
+    private function usedInElements(Question $question): bool
+    {
+        $courseVersions = $question->course()->first()?->versions()->pluck('id') ?? collect();
+
+        foreach (LessonElement::query()->whereIn('course_version_id', $courseVersions)->whereNotNull('data')->with('contentType.fields')->lazy(200) as $element) {
+            if (in_array($question->id, ElementDataRules::questionIds($element->contentType, $element->data), true)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**

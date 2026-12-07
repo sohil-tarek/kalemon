@@ -156,6 +156,21 @@ class ElementDataRules
         return array_values(array_unique($ids));
     }
 
+    /**
+     * Question ids an element's data picks (bank_items fields).
+     *
+     * @param  array<string, mixed>|null  $data
+     * @return list<int>
+     */
+    public static function questionIds(ContentType $type, ?array $data): array
+    {
+        return $type->fields->where('data_kind', FieldDataKind::BankItems)
+            ->flatMap(fn ($field): array => is_array($data[$field->field_key] ?? null) ? $data[$field->field_key] : [])
+            ->filter(fn (mixed $id): bool => is_int($id) || (is_string($id) && ctype_digit($id)))
+            ->map(fn (mixed $id): int => (int) $id)
+            ->unique()->values()->all();
+    }
+
     private static function keyList(ContentType $type): string
     {
         $keys = $type->fields->pluck('field_key')->all();
