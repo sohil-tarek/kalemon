@@ -223,6 +223,7 @@ php artisan route:cache && php artisan test --compact; php artisan route:clear
 - Key env vars: `APP_KEY`, `DB_URL` (Aiven), `DB_CONNECTION=pgsql`, `OWNER_EMAIL`, `OWNER_PASSWORD`, `OWNER_RESET_PASSWORD` (true once to reset the owner's password, then set back to false), `SEED_DEMO_DATA=true`, `API_DOCS_ENABLED=true`, `CORS_ALLOWED_ORIGINS=*`, `FRONTEND_URL`, `APP_LOCALE=ar`, `MAIL_MAILER=log`, `QUEUE_CONNECTION=sync`, `MEDIA_DISK` (default `public`).
 - **Render free disk is wiped on every deploy:** uploaded media and Excel files are lost — real use needs `MEDIA_DISK=s3` (+ `league/flysystem-aws-s3-v3`). Free instances sleep: the first request after idle is slow.
 - CORS is open (`config/cors.php`), `trustProxies('*')`.
+- **The platform frontend is served by this app.** Its React build (`index.html`, `assets/`, images) is copied into `public/`. `routes/web.php` answers `/` and every frontend path (e.g. `/tests?course=3`) with `public/index.html` (no session/cookies); `/api` (API info JSON), `/api/v1/...`, `/docs`, `/up` and `/storage` are excluded. Without a build, `/` returns the API info. To update the frontend: delete the old `public/assets/*` files, copy the new build into `public/`, commit and push. The build calls the API at the absolute URL compiled into it (`https://kalemon.almotahidaeducation.com/api/v1`).
 - Deploy = `git push` to the main branch; Render builds automatically. Confirm a deploy landed by fetching `/docs/openapi.yaml`.
 
 ### Local setup (Windows / Laragon)
