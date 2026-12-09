@@ -14,9 +14,9 @@ use App\Models\Learner;
 use App\Models\User;
 
 /**
- * Who may use the school portal and as what. The login names the role (school_admin, teacher,
- * guardian, student) and the account must hold it (ROLE_MISMATCH otherwise). The token then
- * carries that role (`portal:<role>`), so later requests need only the token.
+ * Who may use the school portal and as what. The login finds the role from the account
+ * (defaultRole); an app may also send one, which the account must hold (ROLE_MISMATCH). The token
+ * then carries that role (`portal:<role>`), so later requests need only the token.
  *
  * A school account may hold its role in several schools, so `roles` can have several entries.
  * Platform accounts are refused (USE_PLATFORM_LOGIN): they log in to the admin dashboard.
@@ -29,6 +29,32 @@ class PortalAccess
     public function authorize(User $user, PortalRole $role): void
     {
         $this->roles($user, $role);
+    }
+
+    /**
+     * The role an account logs in as when the app does not send one: guardian and student
+     * accounts have one; a school account is school_admin if it is an admin in an open school,
+     * otherwise teacher. Platform accounts: USE_PLATFORM_LOGIN.
+     */
+    public function defaultRole(User $user): PortalRole
+    {
+        return match ($user->type) {
+            UserType::Platform => throw BusinessRuleException::make('USE_PLATFORM_LOGIN', 403),
+            UserType::Guardian => PortalRole::Guardian,
+            UserType::Learner => PortalRole::Student,
+            UserType::School => $this->usableSchoolAdmin($user) ? PortalRole::SchoolAdmin : (
+                $user->institutionMemberships()->where('role', InstitutionRole::Teacher)->exists() ? PortalRole::Teacher : PortalRole::SchoolAdmin
+            ),
+        };
+    }
+
+    private function usableSchoolAdmin(User $user): bool
+    {
+        return $user->institutionMemberships()
+            ->where('role', InstitutionRole::SchoolAdmin)
+            ->where('status', UserStatus::Active)
+            ->whereHas('institution', fn ($query) => $query->where('status', '!=', InstitutionStatus::Suspended))
+            ->exists();
     }
 
     /**

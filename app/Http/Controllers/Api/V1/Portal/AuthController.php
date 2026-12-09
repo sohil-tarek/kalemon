@@ -35,8 +35,8 @@ use Illuminate\Support\Facades\Password;
 
 /**
  * Login and account endpoints of the school portal (داشبورد المدارس): school admins, teachers,
- * guardians and students. One login for everyone: the app sends the role with email + password,
- * the token carries that role (`portal:<role>`) and later requests need only the token.
+ * guardians and students. One login for everyone with email + password: the role comes back in
+ * `meta.role`, the token carries it (`portal:<role>`) and later requests need only the token.
  * Platform-team accounts are refused (USE_PLATFORM_LOGIN).
  */
 class AuthController extends Controller
@@ -46,7 +46,8 @@ class AuthController extends Controller
     public function __construct(private PortalAccess $access) {}
 
     /**
-     * Email + password + role. The account must hold that role (ROLE_MISMATCH). No 2FA step.
+     * Email + password. The role comes back in `meta.role` and is kept in the token. An app may
+     * also send `role`; the account must hold it (ROLE_MISMATCH). No 2FA step.
      */
     public function login(PortalLoginRequest $request, AttemptLogin $attemptLogin): JsonResponse
     {
@@ -56,9 +57,13 @@ class AuthController extends Controller
             $request->string('email')->lower()->value(),
             $request->string('password')->value(),
             $request->deviceName(),
-            fn (User $user) => $this->access->authorize($user, $role),
+            function (User $user) use (&$role): array {
+                $role ??= $this->access->defaultRole($user);
+                $this->access->authorize($user, $role);
+
+                return [$role->ability()];
+            },
             twoFactor: false,
-            extraAbilities: [$role->ability()],
         );
 
         return $this->portalResponse($result['user'], $role, $result['token']);

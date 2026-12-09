@@ -17,8 +17,9 @@ class AttemptLogin
     public function __construct(private IssueAccessToken $issueAccessToken) {}
 
     /**
-     * @param  (Closure(User): void)|null  $authorize  extra check before any token or challenge is given
-     *                                                 (the school portal refuses platform accounts)
+     * @param  (Closure(User): (list<string>|null))|null  $authorize  extra check before any token or challenge is
+     *                                                                given; may return more token abilities
+     *                                                                (the school portal refuses platform accounts)
      * @param  bool  $twoFactor  false for the school portal, which has no 2FA step
      * @param  list<string>  $extraAbilities  added to the token (the portal role)
      * @return array{user: User, token: string|null, challenge_token: string|null}
@@ -38,7 +39,7 @@ class AttemptLogin
         };
 
         if ($authorize !== null) {
-            $authorize($user);
+            $extraAbilities = [...$extraAbilities, ...($authorize($user) ?? [])];
         }
 
         if ($twoFactor && $user->hasTwoFactorEnabled()) {

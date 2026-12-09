@@ -8,10 +8,10 @@ info:
 
     **Conventions** (same as the admin API):
     - Responses are **JSON:API** (`application/vnd.api+json`). Request bodies are plain JSON.
-    - Log in with **POST /portal/auth/login** (one login for everyone) sending `email`, `password` and `role`
-      (`school_admin`, `teacher`, `guardian` or `student`). The token carries that role, so every later request
-      needs **only the token**: `Authorization: Bearer <token>`. In this page, click **Authorize** and paste it.
-      To switch role, log in again with the other role.
+    - Log in with **POST /portal/auth/login** (one login for everyone) sending only `email` and `password`.
+      The answer says who logged in: `meta.role` = `school_admin`, `teacher`, `guardian` or `student`.
+      The token carries that role, so every later request needs **only the token**: `Authorization: Bearer <token>`.
+      In this page, click **Authorize** and paste it.
     - `meta.roles` lists the entries of that role: one per school for school admins and teachers
       (a teacher in two schools gets two), the children for a guardian, the school for a student.
     - Kalemon team accounts are refused here (`403 USE_PLATFORM_LOGIN`).
@@ -44,11 +44,13 @@ paths:
       - Portal · Auth
       summary: Log in (school admin, teacher, guardian or student)
       description: |
-        Email + password + the role the user picked. Returns a Bearer token that carries the role,
-        with `meta.role` and `meta.roles`. There is no two-factor step in the portal.
+        Email + password. The role is found from the account and returned in `meta.role`
+        (with `meta.roles`); the token carries it. There is no two-factor step in the portal.
 
-        Refusals: `422 INVALID_CREDENTIALS`, `403 ROLE_MISMATCH` (the account does not hold this role;
-        `meta.role` = the role sent), `403 ACCOUNT_NOT_ACTIVATED` (invitation not accepted yet),
+        A school account that is both an admin and a teacher logs in as `school_admin`. Sending `role`
+        is optional: it picks the other role (e.g. `teacher`); the account must hold it (`403 ROLE_MISMATCH`).
+
+        Refusals: `422 INVALID_CREDENTIALS`, `403 ACCOUNT_NOT_ACTIVATED` (invitation not accepted yet),
         `403 ACCOUNT_SUSPENDED`, `403 SCHOOL_SUSPENDED`, `403 PORTAL_NO_ACCESS` (no active school or learner),
         `403 USE_PLATFORM_LOGIN` (Kalemon team account). Rate limit: 5 per minute per email + IP.
       operationId: portalLogin
@@ -64,7 +66,6 @@ paths:
               required:
               - email
               - password
-              - role
               properties:
                 email:
                   type: string
@@ -80,7 +81,7 @@ paths:
                   - teacher
                   - guardian
                   - student
-                  example: teacher
+                  description: 'Optional. Leave it out: the role comes back in `meta.role`.'
                 device_name:
                   type: string
                   maxLength: 100
@@ -534,7 +535,7 @@ components:
               - teacher
               - guardian
               - student
-              description: The role of this token (the one sent at login).
+              description: Who logged in; the token keeps this role.
             role_label:
               type: string
               example: معلّم

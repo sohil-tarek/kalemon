@@ -7,7 +7,7 @@ use App\Http\Requests\Auth\LoginRequest;
 use Illuminate\Validation\Rule;
 
 /**
- * School portal login: email, password and the role the user logs in as.
+ * School portal login: email and password; `role` is optional (taken from the account).
  */
 class PortalLoginRequest extends LoginRequest
 {
@@ -16,11 +16,14 @@ class PortalLoginRequest extends LoginRequest
      */
     public function rules(): array
     {
-        return [...parent::rules(), 'role' => ['required', Rule::enum(PortalRole::class)]];
+        return [...parent::rules(), 'role' => ['sometimes', 'nullable', Rule::enum(PortalRole::class)]];
     }
 
-    public function role(): PortalRole
+    /**
+     * The role sent, or null to take it from the account.
+     */
+    public function role(): ?PortalRole
     {
-        return PortalRole::from($this->validated('role'));
+        return PortalRole::tryFrom((string) $this->validated('role'));
     }
 }

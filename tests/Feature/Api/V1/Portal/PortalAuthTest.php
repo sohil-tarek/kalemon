@@ -23,9 +23,9 @@ class PortalAuthTest extends TestCase
 {
     use RefreshDatabase;
 
-    private function login(string $email, string $role = 'teacher', string $password = 'password'): TestResponse
+    private function login(string $email, ?string $role = null, string $password = 'password'): TestResponse
     {
-        return $this->postJson('/api/v1/portal/auth/login', ['email' => $email, 'password' => $password, 'role' => $role, 'device_name' => 'school-web']);
+        return $this->postJson('/api/v1/portal/auth/login', array_filter(['email' => $email, 'password' => $password, 'role' => $role, 'device_name' => 'school-web']));
     }
 
     #[Test]
@@ -94,9 +94,41 @@ class PortalAuthTest extends TestCase
         $teacherOnly = InstitutionMember::factory()->create();
         $this->login($teacherOnly->user->email, 'school_admin')->assertForbidden()->assertJsonPath('errors.0.code', 'ROLE_MISMATCH');
 
-        $this->postJson('/api/v1/portal/auth/login', ['email' => $teacherOnly->user->email, 'password' => 'password'])
+        $this->login($teacherOnly->user->email, 'boss')
             ->assertStatus(422)
             ->assertJsonPath('errors.0.source.pointer', '/role');
+
+        // Without a role, an admin-and-teacher account logs in as school_admin.
+        $this->login($member->user->email)->assertOk()->assertJsonPath('meta.role', 'school_admin');
+    }
+
+    #[Test]
+    public function without_a_role_the_login_finds_it_and_the_token_keeps_it(): void
+    {
+        $teacher = InstitutionMember::factory()->create();
+        $admin = InstitutionMember::factory()->admin()->create();
+        $student = Learner::factory()->student()->create(['user_id' => User::factory()->learner()->create()->id]);
+        $guardian = Learner::factory()->create()->guardian;
+
+        foreach ([
+            [$teacher->user->email, 'teacher'],
+            [$admin->user->email, 'school_admin'],
+            [$student->user->email, 'student'],
+            [$guardian->email, 'guardian'],
+        ] as [$email, $role]) {
+            $token = $this->login($email)->assertOk()->assertJsonPath('meta.role', $role)->json('meta.token');
+
+            $this->app['auth']->forgetGuards();
+            $this->withToken($token)->getJson('/api/v1/portal/auth/me')->assertOk()->assertJsonPath('meta.role', $role);
+            $this->app['auth']->forgetGuards();
+        }
+
+        // An admin whose school is suspended but who teaches elsewhere logs in as teacher.
+        $both = InstitutionMember::factory()->admin()->create(['institution_id' => Institution::factory()->suspended()]);
+        InstitutionMember::factory()->create(['user_id' => $both->user_id]);
+        $this->login($both->user->email)->assertOk()->assertJsonPath('meta.role', 'teacher');
+
+        $this->login(User::factory()->owner()->create()->email)->assertForbidden()->assertJsonPath('errors.0.code', 'USE_PLATFORM_LOGIN');
     }
 
     #[Test]
