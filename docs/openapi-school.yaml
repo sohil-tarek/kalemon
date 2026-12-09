@@ -35,6 +35,12 @@ servers:
 tags:
 - name: Portal · Auth
   description: Login, invitations, password reset and the account of the logged-in user.
+- name: School · Students
+  description: الطلاب (/school/students), for a school admin token. Every add / change / disable / delete / import / export
+    is in the school's audit log. Permissions go through one hook (SchoolPermissions) that the roles page will drive; today
+    a school admin may do all of it.
+- name: School · Groups
+  description: The school's class groups (المجموعات).
 security:
 - bearerAuth: []
 paths:
@@ -398,6 +404,748 @@ paths:
           description: Logged out.
         '401':
           $ref: '#/components/responses/Unauthenticated'
+  /portal/school/students/stats:
+    get:
+      tags:
+      - School · Students
+      summary: Students page counters (KPIs)
+      description: 'Percentages are worked out here so they match the counters. `by_mode`: students in at least one group
+        of that learning mode. `seats`: the school''s student seats and how many are used.'
+      operationId: schoolStudentStats
+      parameters:
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/InstitutionId'
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      type:
+                        type: string
+                        example: student-stats
+                      id:
+                        type: string
+                      attributes:
+                        type: object
+                        properties:
+                          total:
+                            type: integer
+                            example: 424
+                          added_last_7_days:
+                            type: integer
+                            example: 3
+                          by_mode:
+                            type: object
+                            properties:
+                              class:
+                                type: integer
+                              hybrid:
+                                type: integer
+                              self:
+                                type: integer
+                            example:
+                              class: 251
+                              hybrid: 112
+                              self: 61
+                          by_mode_pct:
+                            type: object
+                            properties:
+                              class:
+                                type: integer
+                              hybrid:
+                                type: integer
+                              self:
+                                type: integer
+                            example:
+                              class: 59
+                              hybrid: 26
+                              self: 15
+                          no_group:
+                            type: integer
+                            example: 12
+                          no_parent:
+                            type: integer
+                            example: 113
+                          no_parent_pct:
+                            type: integer
+                            example: 27
+                          never_logged_in:
+                            type: integer
+                            example: 9
+                          seats:
+                            type: object
+                            properties:
+                              total:
+                                type: integer
+                              used:
+                                type: integer
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /portal/school/students:
+    get:
+      tags:
+      - School · Students
+      summary: List students (table and cards)
+      description: |
+        Every row carries what the table shows (groups, courses, learning mode, parent, last login) — no extra calls.
+        Dates are ISO 8601; the app formats them.
+
+        | query | values |
+        |---|---|
+        | `filter[search]` | name, email or group name |
+        | `filter[segment]` | `all`, `class`, `hybrid`, `self`, `no_group`, `no_parent`, `never` (never logged in) |
+        | `filter[added]` | `any`, `week` (last 7 days) |
+        | `sort` | `name`, `-name`, `created_at`, `-created_at` (default: newest first) |
+        | `page[number]`, `page[size]` | e.g. `page[size]=6`; totals in `meta`, next/prev in `links` |
+      operationId: schoolListStudents
+      parameters:
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/InstitutionId'
+      - name: filter[search]
+        in: query
+        schema:
+          type: string
+      - name: filter[segment]
+        in: query
+        schema:
+          type: string
+          enum:
+          - all
+          - class
+          - hybrid
+          - self
+          - no_group
+          - no_parent
+          - never
+      - name: filter[added]
+        in: query
+        schema:
+          type: string
+          enum:
+          - any
+          - week
+      - name: sort
+        in: query
+        schema:
+          type: string
+          enum:
+          - name
+          - -name
+          - created_at
+          - -created_at
+      - $ref: '#/components/parameters/PageNumber'
+      - $ref: '#/components/parameters/PageSize'
+      responses:
+        '200':
+          description: A page of students.
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/StudentResource'
+                  links:
+                    $ref: '#/components/schemas/PaginationLinks'
+                  meta:
+                    $ref: '#/components/schemas/PaginationMeta'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      tags:
+      - School · Students
+      summary: Add a student
+      description: |
+        Creates the student's login (email + password) right away. "Save and add another" is the same call.
+
+        Checks: email not used by any account, password ≥ 8, age 6–20, groups of this school with **one group per course**,
+        parent contact = email or phone. `parent_contact` sends a link invitation by email (a phone number is kept as
+        `invited`; no SMS yet). `send_credentials_to_parent: true` (needs a parent email) emails the login to the parent.
+        Full school: `409 SEATS_EXCEEDED`.
+      operationId: schoolCreateStudent
+      parameters:
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/InstitutionId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - $ref: '#/components/schemas/StudentInput'
+              - type: object
+                required:
+                - full_name
+                - email
+                - password
+                - age
+            example:
+              full_name: عمر طارق
+              email: omar.t@alrowad.edu
+              password: Kalemon-8975
+              age: 10
+              group_ids:
+              - 3
+              - 7
+              parent_contact: tarek@mail.com
+              send_credentials_to_parent: false
+      responses:
+        '201':
+          description: Created.
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/StudentResource'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+  /portal/school/students/generate-password:
+    get:
+      tags:
+      - School · Students
+      summary: Suggest a password (Kalemon-8975)
+      operationId: schoolGenerateStudentPassword
+      parameters:
+      - $ref: '#/components/parameters/InstitutionId'
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  meta:
+                    type: object
+                    properties:
+                      password:
+                        type: string
+                        example: Kalemon-8975
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /portal/school/students/{student}:
+    parameters:
+    - name: student
+      in: path
+      required: true
+      schema:
+        type: integer
+    get:
+      tags:
+      - School · Students
+      summary: Open a student
+      operationId: schoolShowStudent
+      parameters:
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/InstitutionId'
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/StudentResource'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    patch:
+      tags:
+      - School · Students
+      summary: Change a student (partial)
+      description: Send only what changes. `group_ids` replaces the student's groups (one per course). `password` sets a new
+        one. `parent_contact` adds a parent link.
+      operationId: schoolUpdateStudent
+      parameters:
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/InstitutionId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StudentInput'
+            example:
+              full_name: عمر طارق محمود
+              group_ids:
+              - 3
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/StudentResource'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+    delete:
+      tags:
+      - School · Students
+      summary: Delete a student added by mistake
+      description: 'Only before the student''s first login. After it: `409 STUDENT_HAS_LOGGED_IN` with `meta.suggested_action
+        = disable`. `data.meta.can.delete` tells the app in advance.'
+      operationId: schoolDeleteStudent
+      parameters:
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/InstitutionId'
+      responses:
+        '204':
+          description: Deleted.
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /portal/school/students/{student}/disable:
+    parameters:
+    - name: student
+      in: path
+      required: true
+      schema:
+        type: integer
+    post:
+      tags:
+      - School · Students
+      summary: Disable a student
+      description: The student stays in their groups, lists and counters but cannot log in (logged out now). Undo with enable.
+      operationId: schoolDisableStudent
+      parameters:
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/InstitutionId'
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/StudentResource'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /portal/school/students/{student}/enable:
+    parameters:
+    - name: student
+      in: path
+      required: true
+      schema:
+        type: integer
+    post:
+      tags:
+      - School · Students
+      summary: Enable a disabled student
+      description: Needs a free seat (`409 SEATS_EXCEEDED`).
+      operationId: schoolEnableStudent
+      parameters:
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/InstitutionId'
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/StudentResource'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /portal/school/students/bulk/move-group:
+    post:
+      tags:
+      - School · Students
+      summary: Move selected students to a group
+      description: Each student joins the group and leaves any other group of the same course (one group per course).
+      operationId: schoolBulkMoveStudents
+      parameters:
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/InstitutionId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - student_ids
+              - group_id
+              properties:
+                student_ids:
+                  type: array
+                  items:
+                    type: integer
+                  maxItems: 500
+                group_id:
+                  type: integer
+      responses:
+        '200':
+          $ref: '#/components/responses/BulkResult'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+  /portal/school/students/bulk/disable:
+    post:
+      tags:
+      - School · Students
+      summary: Disable selected students
+      operationId: schoolBulkDisableStudents
+      parameters:
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/InstitutionId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StudentIds'
+      responses:
+        '200':
+          $ref: '#/components/responses/BulkResult'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+  /portal/school/students/bulk/delete:
+    post:
+      tags:
+      - School · Students
+      summary: Delete selected students (partial success)
+      description: Students who already logged in are kept and listed in `failed` with reason `has_logged_in`.
+      operationId: schoolBulkDeleteStudents
+      parameters:
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/InstitutionId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StudentIds'
+      responses:
+        '200':
+          $ref: '#/components/responses/BulkResult'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+  /portal/school/students/bulk/export:
+    post:
+      tags:
+      - School · Students
+      summary: Export selected students (XLSX or CSV)
+      description: 'The table''s columns only: name, email, group, courses + learning mode, parent (status + name), last login,
+        date added. `format`: `xlsx` (default) or `csv` (UTF-8 with BOM).'
+      operationId: schoolBulkExportStudents
+      parameters:
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/InstitutionId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - $ref: '#/components/schemas/StudentIds'
+              - type: object
+                properties:
+                  format:
+                    type: string
+                    enum:
+                    - xlsx
+                    - csv
+                    default: xlsx
+      responses:
+        '200':
+          description: The file.
+          content:
+            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
+              schema:
+                type: string
+                format: binary
+            text/csv:
+              schema:
+                type: string
+                format: binary
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+  /portal/school/students/import/upload:
+    post:
+      tags:
+      - School · Students
+      summary: Import · 1. Upload a file
+      description: |
+        `.csv` or `.xlsx` up to 5 MB, header row first, up to 2000 students. Returns the file's columns (`headers`),
+        a **suggested mapping** (field → column index, recognises Arabic and English names such as «الاسم»,
+        «البريد الإلكتروني», «العمر», «المجموعة», «ولي الأمر», «كلمة المرور») and the first rows (`preview`).
+        Fields: `full_name`, `email`, `age` (required), `password`, `group` (group names, several separated by `|` or `،`), `parent_contact`.
+      operationId: schoolImportStudentsUpload
+      parameters:
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/InstitutionId'
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required:
+              - file
+              properties:
+                file:
+                  type: string
+                  format: binary
+      responses:
+        '201':
+          description: Uploaded.
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/StudentImportResource'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+  /portal/school/students/import/{import}/validate:
+    parameters:
+    - name: import
+      in: path
+      required: true
+      schema:
+        type: integer
+    post:
+      tags:
+      - School · Students
+      summary: Import · 2. Check row by row
+      description: 'Optional `mapping` changes the suggested one. Errors in `report.errors`: `{row, field, message}` (row
+        = line in the file; `row: null` for a missing column). Checks: repeated or used email, age outside 6–20, unknown group,
+        two groups of the same course, short password, bad parent contact. Status: `validated` (no errors) or `failed_validation`.'
+      operationId: schoolImportStudentsValidate
+      parameters:
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/InstitutionId'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                mapping:
+                  type: object
+                  description: field → column index (0-based) or null
+                  example:
+                    full_name: 0
+                    email: 1
+                    age: 2
+                    group: 3
+                    parent_contact: 4
+                    password: null
+      responses:
+        '200':
+          description: Checked.
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/StudentImportResource'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+  /portal/school/students/import/{import}/commit:
+    parameters:
+    - name: import
+      in: path
+      required: true
+      schema:
+        type: integer
+    post:
+      tags:
+      - School · Students
+      summary: Import · 3. Create the students
+      description: |
+        Creates every valid row (source `import`) and skips rows with errors (listed in `result.skipped`).
+        Rows without a password get one like Kalemon-8975: **`meta.credentials` lists them once, only in this answer** —
+        let the admin download or print them. Must be checked first (`409 STUDENT_IMPORT_NOT_VALIDATED`); once only
+        (`409 IMPORT_ALREADY_APPLIED`); no valid row: `422 IMPORT_NOTHING_VALID`; not enough seats: `409 SEATS_EXCEEDED`.
+      operationId: schoolImportStudentsCommit
+      parameters:
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/InstitutionId'
+      responses:
+        '200':
+          description: Imported.
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/StudentImportResource'
+                  meta:
+                    type: object
+                    properties:
+                      credentials:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            row:
+                              type: integer
+                            full_name:
+                              type: string
+                            email:
+                              type: string
+                            password:
+                              type: string
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+  /portal/school/groups:
+    get:
+      tags:
+      - School · Groups
+      summary: The school's class groups
+      description: 'For the add-student form (`?for=student-assign` is accepted and gives the same list): name, course, learning
+        mode, teacher (null = «بدون معلم»), students count.'
+      operationId: schoolListGroups
+      parameters:
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/InstitutionId'
+      - name: for
+        in: query
+        schema:
+          type: string
+          example: student-assign
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        type:
+                          type: string
+                          example: groups
+                        id:
+                          type: string
+                        attributes:
+                          type: object
+                          properties:
+                            name:
+                              type: string
+                              example: نور · الصف الخامس
+                            course_id:
+                              type: integer
+                            course_name:
+                              type: string
+                              example: نور
+                            learning_mode:
+                              type: string
+                              enum:
+                              - class
+                              - hybrid
+                              - self
+                            teacher_name:
+                              type:
+                              - string
+                              - 'null'
+                            students_count:
+                              type: integer
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
 components:
   securitySchemes:
     bearerAuth:
@@ -405,6 +1153,14 @@ components:
       scheme: bearer
       description: Token from POST /portal/auth/login (the part after "Bearer ").
   parameters:
+    InstitutionId:
+      name: X-Institution-Id
+      in: header
+      required: false
+      description: 'Only for an admin of several schools: the school to work on (default: the first). The school ids are in
+        `meta.roles` of the login.'
+      schema:
+        type: integer
     AcceptLanguage:
       name: Accept-Language
       in: header
@@ -415,6 +1171,21 @@ components:
         - ar
         - en
         default: ar
+    PageSize:
+      name: page[size]
+      in: query
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+        default: 25
+    PageNumber:
+      name: page[number]
+      in: query
+      schema:
+        type: integer
+        minimum: 1
+        default: 1
   schemas:
     Error:
       type: object
@@ -447,6 +1218,48 @@ components:
         meta:
           type: object
           description: Extra details for some errors (e.g. failed publish checks).
+    PaginationLinks:
+      type: object
+      properties:
+        first:
+          type:
+          - string
+          - 'null'
+        last:
+          type:
+          - string
+          - 'null'
+        prev:
+          type:
+          - string
+          - 'null'
+        next:
+          type:
+          - string
+          - 'null'
+    PaginationMeta:
+      type: object
+      properties:
+        current_page:
+          type: integer
+          example: 1
+        per_page:
+          type: integer
+          example: 25
+        total:
+          type: integer
+          example: 4
+        last_page:
+          type: integer
+          example: 1
+        from:
+          type:
+          - integer
+          - 'null'
+        to:
+          type:
+          - integer
+          - 'null'
     PlatformRole:
       type: string
       enum:
@@ -559,6 +1372,254 @@ components:
               institution:
                 id: 3
                 name: مدرسة النور
+    StudentIds:
+      type: object
+      required:
+      - student_ids
+      properties:
+        student_ids:
+          type: array
+          items:
+            type: integer
+          minItems: 1
+          maxItems: 500
+    StudentImportResource:
+      type: object
+      properties:
+        type:
+          type: string
+          example: student-imports
+        id:
+          type: string
+        attributes:
+          type: object
+          properties:
+            original_name:
+              type: string
+            status:
+              type: string
+              enum:
+              - uploaded
+              - validated
+              - failed_validation
+              - imported
+            status_label:
+              type: string
+            headers:
+              type: array
+              items:
+                type: string
+              description: The file's header row.
+            mapping:
+              type: object
+              additionalProperties:
+                type:
+                - integer
+                - 'null'
+              example:
+                full_name: 0
+                email: 1
+                age: 2
+                password: null
+                group: 3
+                parent_contact: 4
+            fields:
+              type: object
+              additionalProperties:
+                type: string
+              description: field → label, for the mapping screen.
+            required_fields:
+              type: array
+              items:
+                type: string
+            preview:
+              type: array
+              items:
+                type: array
+                items:
+                  type: string
+              description: First 5 rows.
+            report:
+              type:
+              - object
+              - 'null'
+              properties:
+                rows_count:
+                  type: integer
+                valid_count:
+                  type: integer
+                error_count:
+                  type: integer
+                errors:
+                  type: array
+                  items:
+                    type: object
+                    properties:
+                      row:
+                        type:
+                        - integer
+                        - 'null'
+                      field:
+                        type:
+                        - string
+                        - 'null'
+                      message:
+                        type: string
+            result:
+              type:
+              - object
+              - 'null'
+              properties:
+                created_count:
+                  type: integer
+                student_ids:
+                  type: array
+                  items:
+                    type: integer
+                skipped_count:
+                  type: integer
+                skipped:
+                  type: array
+                  items:
+                    type: object
+            created_at:
+              type: string
+              format: date-time
+    StudentInput:
+      type: object
+      properties:
+        full_name:
+          type: string
+          maxLength: 150
+        email:
+          type: string
+          format: email
+          maxLength: 190
+          description: The student's login. Not used by any other account.
+        password:
+          type: string
+          minLength: 8
+          description: Required when adding; optional when changing (sets a new one).
+        age:
+          type: integer
+          minimum: 6
+          maximum: 20
+        group_ids:
+          type: array
+          items:
+            type: integer
+          description: Groups of this school, one per course. On PATCH it replaces the list.
+        parent_contact:
+          type:
+          - string
+          - 'null'
+          description: Parent email or phone → link invitation.
+        send_credentials_to_parent:
+          type: boolean
+          description: Email the student's login to the parent (needs a parent email).
+    StudentResource:
+      type: object
+      properties:
+        type:
+          type: string
+          example: students
+        id:
+          type: string
+        attributes:
+          type: object
+          properties:
+            full_name:
+              type: string
+              example: عمر طارق
+            email:
+              type: string
+              example: omar.t@alrowad.edu
+            avatar_initial:
+              type: string
+              example: ع
+            age:
+              type: integer
+              example: 10
+            is_minor:
+              type: boolean
+            enrollments:
+              type: array
+              description: One per group. Course and learning mode come from the group.
+              items:
+                type: object
+                properties:
+                  group_id:
+                    type: integer
+                  group_name:
+                    type: string
+                    example: نور · الصف الخامس
+                  course_id:
+                    type: integer
+                  course_name:
+                    type: string
+                    example: نور
+                  learning_mode:
+                    type: string
+                    enum:
+                    - class
+                    - hybrid
+                    - self
+            parent:
+              type: object
+              properties:
+                status:
+                  type: string
+                  enum:
+                  - linked
+                  - invited
+                  - none
+                name:
+                  type:
+                  - string
+                  - 'null'
+                  example: طارق محمود
+                contact:
+                  type:
+                  - string
+                  - 'null'
+                  description: Email or phone the link was sent to.
+            last_login_at:
+              type:
+              - string
+              - 'null'
+              format: date-time
+              description: null = «لم يدخل بعد»
+            created_at:
+              type: string
+              format: date-time
+            source:
+              type: string
+              enum:
+              - manual
+              - import
+            is_new:
+              type: boolean
+              description: Added in the last 7 days.
+            status:
+              type: string
+              enum:
+              - active
+              - disabled
+        meta:
+          type: object
+          properties:
+            can:
+              type: object
+              properties:
+                update:
+                  type: boolean
+                disable:
+                  type: boolean
+                enable:
+                  type: boolean
+                delete:
+                  type: boolean
+                  description: false once the student has logged in
     UserResource:
       type: object
       properties:
@@ -638,6 +1699,47 @@ components:
       - active
       - suspended
   responses:
+    BadRequest:
+      description: '`BAD_REQUEST` — e.g. a filter, sort or include that is not allowed.'
+      content:
+        application/vnd.api+json:
+          schema:
+            $ref: '#/components/schemas/ErrorDocument'
+    BulkResult:
+      description: 'Partial success: what was done and what was not, with the reason (`not_found` = not a student of this
+        school, `has_logged_in` = cannot be deleted).'
+      content:
+        application/vnd.api+json:
+          schema:
+            type: object
+            properties:
+              meta:
+                type: object
+                properties:
+                  succeeded:
+                    type: array
+                    items:
+                      type: integer
+                  failed:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id:
+                          type: integer
+                        reason:
+                          type: string
+                          enum:
+                          - not_found
+                          - has_logged_in
+                        message:
+                          type: string
+    Conflict:
+      description: A business rule blocked the action. `code` says which (see docs/api-conventions.md §7).
+      content:
+        application/vnd.api+json:
+          schema:
+            $ref: '#/components/schemas/ErrorDocument'
     Forbidden:
       description: '`FORBIDDEN`, `ACCOUNT_SUSPENDED` or `ACCOUNT_NOT_ACTIVATED`.'
       content:

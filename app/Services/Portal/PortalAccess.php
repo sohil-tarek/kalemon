@@ -62,10 +62,12 @@ class PortalAccess
      */
     public function roleOfToken(User $user): ?PortalRole
     {
-        $abilities = $user->currentAccessToken()?->abilities ?? [];
+        if ($user->currentAccessToken() === null) {
+            return null;
+        }
 
         foreach (PortalRole::cases() as $role) {
-            if (in_array($role->ability(), $abilities, true)) {
+            if ($user->tokenCan($role->ability())) {
                 return $role;
             }
         }
@@ -136,7 +138,11 @@ class PortalAccess
      */
     private function guardianRole(User $user): array
     {
-        $children = $user->guardedLearners()->with('institution:id,name')->orderBy('name')->get();
+        $children = $user->guardedLearners()->with('institution:id,name')->get()
+            ->merge($user->linkedLearners()->with('institution:id,name')->get())
+            ->unique('id')
+            ->sortBy('name')
+            ->values();
 
         return [
             'role' => PortalRole::Guardian->value,

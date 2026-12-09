@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\GuardianLinkStatus;
 use App\Enums\PlatformRole;
 use App\Enums\UserStatus;
 use App\Enums\UserType;
@@ -9,6 +10,7 @@ use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Foundation\Auth\User as Authenticatable;
@@ -61,6 +63,17 @@ class User extends Authenticatable
     public function learner(): HasOne
     {
         return $this->hasOne(Learner::class);
+    }
+
+    /**
+     * Students linked to this guardian by a school (accepted links only).
+     *
+     * @return BelongsToMany<Learner, $this>
+     */
+    public function linkedLearners(): BelongsToMany
+    {
+        return $this->belongsToMany(Learner::class, 'learner_guardians', 'guardian_id', 'learner_id')
+            ->wherePivot('status', GuardianLinkStatus::Linked->value);
     }
 
     /**

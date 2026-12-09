@@ -204,4 +204,7 @@ return [
         'guardian' => 'ولي أمر',
         'student' => 'طالب',
     ],
+    'student_source' => ['manual' => 'يدوي', 'import' => 'استيراد'],
+    'guardian_link_status' => ['invited' => 'تمت الدعوة', 'linked' => 'مربوط'],
+    'student_import_status' => ['uploaded' => 'مرفوع', 'validated' => 'جاهز للاستيراد', 'failed_validation' => 'فيه أخطاء', 'imported' => 'تم الاستيراد'],
 ];

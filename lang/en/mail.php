@@ -8,4 +8,13 @@ return [
         'action' => 'Accept invitation',
         'expires' => 'This link expires on :date.',
     ],
+    'student_credentials' => [
+        'subject' => ':student\'s Kalemon login',
+        'greeting' => 'Hello,',
+        'intro' => ':school added :student to Kalemon. Here is the login:',
+        'email' => 'Email: :email',
+        'password' => 'Password: :password',
+        'action' => 'Log in to Kalemon',
+        'keep_safe' => 'Keep these details somewhere safe.',
+    ],
 ];

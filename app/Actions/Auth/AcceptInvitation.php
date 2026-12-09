@@ -3,6 +3,7 @@
 namespace App\Actions\Auth;
 
 use App\Enums\AuditCategory;
+use App\Enums\GuardianLinkStatus;
 use App\Enums\InvitationStatus;
 use App\Enums\InviteeType;
 use App\Enums\LearnerStatus;
@@ -10,6 +11,7 @@ use App\Enums\UserStatus;
 use App\Models\InstitutionMember;
 use App\Models\Invitation;
 use App\Models\Learner;
+use App\Models\LearnerGuardian;
 use App\Models\User;
 use App\Services\InvitationService;
 use App\Support\Audit;
@@ -55,6 +57,10 @@ class AcceptInvitation
                 $invitable->update(['status' => LearnerStatus::Active]);
             }
 
+            if ($invitable instanceof LearnerGuardian) {
+                $invitable->update(['status' => GuardianLinkStatus::Linked, 'guardian_id' => $user->id, 'linked_at' => now()]);
+            }
+
             $invitation->forceFill(['status' => InvitationStatus::Accepted, 'accepted_at' => now()])->save();
 
             Audit::record('invitation.accepted', $this->categoryFor($invitation), $invitation, $invitation->email, [
@@ -75,6 +81,7 @@ class AcceptInvitation
             $invitable instanceof User => $invitable,
             $invitable instanceof InstitutionMember => $invitable->user,
             $invitable instanceof Learner => $invitable->user ?? $invitable->guardian,
+            $invitable instanceof LearnerGuardian => $invitable->guardian,
             default => User::query()->where('email', $invitation->email)->first(),
         };
 

@@ -8,4 +8,13 @@ return [
         'action' => 'قبول الدعوة',
         'expires' => 'تنتهي صلاحية هذا الرابط في :date.',
     ],
+    'student_credentials' => [
+        'subject' => 'بيانات دخول :student على كلمن',
+        'greeting' => 'مرحبًا،',
+        'intro' => 'أضافت :school الطالب :student على كلمن. هذه بيانات دخوله:',
+        'email' => 'البريد الإلكتروني: :email',
+        'password' => 'كلمة المرور: :password',
+        'action' => 'الدخول إلى كلمن',
+        'keep_safe' => 'احتفظ بهذه البيانات في مكان آمن.',
+    ],
 ];

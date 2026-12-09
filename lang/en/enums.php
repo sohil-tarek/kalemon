@@ -204,4 +204,7 @@ return [
         'guardian' => 'Guardian',
         'student' => 'Student',
     ],
+    'student_source' => ['manual' => 'Manual', 'import' => 'Import'],
+    'guardian_link_status' => ['invited' => 'Invited', 'linked' => 'Linked'],
+    'student_import_status' => ['uploaded' => 'Uploaded', 'validated' => 'Ready to import', 'failed_validation' => 'Has errors', 'imported' => 'Imported'],
 ];

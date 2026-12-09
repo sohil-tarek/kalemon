@@ -1,0 +1,42 @@
+<?php
+
+namespace App\Http\Middleware;
+
+use App\Enums\InstitutionRole;
+use App\Enums\InstitutionStatus;
+use App\Enums\UserStatus;
+use App\Exceptions\BusinessRuleException;
+use App\Services\Portal\SchoolContext;
+use Closure;
+use Illuminate\Http\Request;
+use Symfony\Component\HttpFoundation\Response;
+
+/**
+ * School portal (`/portal/school/*`): picks the school the admin works on. One school: that one.
+ * Several: the `X-Institution-Id` header chooses, otherwise the first. Suspended schools and
+ * inactive memberships are refused.
+ */
+class ResolveSchool
+{
+    public function handle(Request $request, Closure $next): Response
+    {
+        $memberships = $request->user()->institutionMemberships()
+            ->where('role', InstitutionRole::SchoolAdmin)
+            ->where('status', UserStatus::Active)
+            ->whereHas('institution', fn ($query) => $query->where('status', '!=', InstitutionStatus::Suspended))
+            ->with('institution')
+            ->orderBy('id')
+            ->get();
+
+        $wanted = $request->header('X-Institution-Id');
+        $member = $wanted === null ? $memberships->first() : $memberships->firstWhere('institution_id', (int) $wanted);
+
+        if ($member === null) {
+            throw BusinessRuleException::make($memberships->isEmpty() ? 'PORTAL_NO_ACCESS' : 'FORBIDDEN', 403);
+        }
+
+        app()->instance(SchoolContext::class, new SchoolContext($member));
+
+        return $next($request);
+    }
+}

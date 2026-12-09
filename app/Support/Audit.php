@@ -16,6 +16,7 @@ class Audit
     /**
      * @param  string  $action  machine key in `entity.verb` past tense, e.g. `institution.created`
      * @param  array<string, mixed>  $metadata  before/after values, ticket numbers …
+     * @param  int|null  $institutionId  the school the change belongs to (shown in that school's audit log)
      */
     public static function record(
         string $action,
@@ -23,12 +24,14 @@ class Audit
         ?Model $target = null,
         ?string $label = null,
         array $metadata = [],
+        ?int $institutionId = null,
     ): AuditLog {
         $request = request();
 
         return AuditLog::query()->create([
             'occurred_at' => now(),
             'actor_id' => $request->user()?->getKey(),
+            'institution_id' => $institutionId,
             'action' => $action,
             'category' => $category,
             'target_type' => $target?->getMorphClass(),

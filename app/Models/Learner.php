@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\LearnerStatus;
+use App\Enums\StudentSource;
 use Database\Factories\LearnerFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -14,7 +15,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 /**
  * A school student (institution_id set) or an independent learner (institution_id null).
  */
-#[Fillable(['user_id', 'institution_id', 'guardian_id', 'name', 'birth_year', 'is_adult', 'country_code', 'status', 'last_active_at'])]
+#[Fillable(['user_id', 'institution_id', 'guardian_id', 'name', 'birth_year', 'is_adult', 'country_code', 'status', 'source', 'last_active_at'])]
 class Learner extends Model
 {
     /** @use HasFactory<LearnerFactory> */
@@ -27,6 +28,7 @@ class Learner extends Model
     {
         return [
             'status' => LearnerStatus::class,
+            'source' => StudentSource::class,
             'is_adult' => 'boolean',
             'birth_year' => 'integer',
             'last_active_at' => 'datetime',
@@ -95,6 +97,16 @@ class Learner extends Model
     public function mastery(): HasMany
     {
         return $this->hasMany(OutcomeMastery::class);
+    }
+
+    /**
+     * Guardian links made by the school (invited or linked).
+     *
+     * @return HasMany<LearnerGuardian, $this>
+     */
+    public function guardianLinks(): HasMany
+    {
+        return $this->hasMany(LearnerGuardian::class);
     }
 
     /**
