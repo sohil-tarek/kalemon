@@ -7,7 +7,7 @@ use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
 /**
- * Bulk actions on selected students: { student_ids: [...] } (+ group_id / format).
+ * Bulk actions on the selected rows: { student_ids | teacher_ids: [...] } (+ group_id / format).
  */
 class BulkStudentsRequest extends FormRequest
 {
@@ -18,10 +18,12 @@ class BulkStudentsRequest extends FormRequest
     {
         $schoolId = app(SchoolContext::class)->schoolId();
 
+        $key = $this->idsKey();
+
         return [
-            'student_ids' => ['required', 'array', 'min:1', 'max:500'],
-            'student_ids.*' => ['integer', 'distinct'],
-            'group_id' => [$this->routeIs('*.move-group') ? 'required' : 'prohibited', 'integer', Rule::exists('learner_groups', 'id')->where('institution_id', $schoolId)],
+            $key => ['required', 'array', 'min:1', 'max:500'],
+            $key.'.*' => ['integer', 'distinct'],
+            'group_id' => [$this->routeIs('*.move-group', '*.assign-group') ? 'required' : 'prohibited', 'integer', Rule::exists('learner_groups', 'id')->where('institution_id', $schoolId)],
             'format' => ['sometimes', Rule::in(['csv', 'xlsx'])],
         ];
     }
@@ -39,6 +41,14 @@ class BulkStudentsRequest extends FormRequest
      */
     public function ids(): array
     {
-        return array_values(array_map('intval', $this->validated('student_ids')));
+        return array_values(array_map('intval', $this->validated($this->idsKey())));
+    }
+
+    /**
+     * student_ids on the students page, teacher_ids on the teachers page.
+     */
+    private function idsKey(): string
+    {
+        return $this->routeIs('*.teachers.*') ? 'teacher_ids' : 'student_ids';
     }
 }

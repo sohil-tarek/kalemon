@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\InstitutionRole;
+use App\Enums\MemberSource;
 use App\Enums\UserStatus;
 use Database\Factories\InstitutionMemberFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -14,7 +15,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 /**
  * A school admin or teacher inside one institution.
  */
-#[Fillable(['institution_id', 'user_id', 'role', 'status'])]
+#[Fillable(['institution_id', 'user_id', 'role', 'status', 'is_supervisor', 'source', 'pending_grading_count'])]
 class InstitutionMember extends Model
 {
     /** @use HasFactory<InstitutionMemberFactory> */
@@ -28,6 +29,9 @@ class InstitutionMember extends Model
         return [
             'role' => InstitutionRole::class,
             'status' => UserStatus::class,
+            'is_supervisor' => 'boolean',
+            'source' => MemberSource::class,
+            'pending_grading_count' => 'integer',
         ];
     }
 
@@ -53,5 +57,15 @@ class InstitutionMember extends Model
     public function groups(): BelongsToMany
     {
         return $this->belongsToMany(LearnerGroup::class, 'learner_group_teacher');
+    }
+
+    /**
+     * The courses this teacher teaches (chosen on the teachers page; groups add theirs).
+     *
+     * @return BelongsToMany<Course, $this>
+     */
+    public function courses(): BelongsToMany
+    {
+        return $this->belongsToMany(Course::class, 'institution_member_course');
     }
 }

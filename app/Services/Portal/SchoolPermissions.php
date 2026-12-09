@@ -27,11 +27,39 @@ class SchoolPermissions
 
     public const STUDENTS_EXPORT = 'students.export';
 
+    public const TEACHERS_VIEW = 'teachers.view';
+
+    public const TEACHERS_CREATE = 'teachers.create';
+
+    public const TEACHERS_UPDATE = 'teachers.update';
+
+    public const TEACHERS_DISABLE = 'teachers.disable';
+
+    public const TEACHERS_DELETE = 'teachers.delete';
+
+    public const TEACHERS_IMPORT = 'teachers.import';
+
+    public const TEACHERS_EXPORT = 'teachers.export';
+
     public const GROUPS_VIEW = 'groups.view';
+
+    public const GROUPS_ASSIGN = 'groups.assign';
+
+    public const SCHOOL_VIEW = 'school.view';
 
     public function allows(InstitutionMember $member, string $permission): bool
     {
         return $member->role === InstitutionRole::SchoolAdmin;
+    }
+
+    /**
+     * «معلم مسؤول» (follows self-paced learners). A deliberate exception to the roles model: it is
+     * read from the teacher's own `is_supervisor` field, which the teachers page sets — not from
+     * the roles page.
+     */
+    public function isSupervisor(InstitutionMember $member): bool
+    {
+        return $member->role === InstitutionRole::Teacher && $member->is_supervisor;
     }
 
     /**

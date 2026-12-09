@@ -39,8 +39,14 @@ tags:
   description: الطلاب (/school/students), for a school admin token. Every add / change / disable / delete / import / export
     is in the school's audit log. Permissions go through one hook (SchoolPermissions) that the roles page will drive; today
     a school admin may do all of it.
+- name: School · Teachers
+  description: المعلمون (/school/teachers). Teachers with groups cannot be disabled or deleted (move their groups first).
+    «معلم مسؤول» (`is_supervisor`) is a permission managed from this page, not the roles page. Teacher seats are read-only
+    here.
 - name: School · Groups
   description: The school's class groups (المجموعات).
+- name: School · Info
+  description: 'Read-only school facts: seats, enabled courses.'
 security:
 - bearerAuth: []
 paths:
@@ -967,7 +973,7 @@ paths:
                 type: object
                 properties:
                   data:
-                    $ref: '#/components/schemas/StudentImportResource'
+                    $ref: '#/components/schemas/SchoolImportResource'
         '401':
           $ref: '#/components/responses/Unauthenticated'
         '403':
@@ -1018,7 +1024,7 @@ paths:
                 type: object
                 properties:
                   data:
-                    $ref: '#/components/schemas/StudentImportResource'
+                    $ref: '#/components/schemas/SchoolImportResource'
         '401':
           $ref: '#/components/responses/Unauthenticated'
         '403':
@@ -1058,7 +1064,7 @@ paths:
                 type: object
                 properties:
                   data:
-                    $ref: '#/components/schemas/StudentImportResource'
+                    $ref: '#/components/schemas/SchoolImportResource'
                   meta:
                     type: object
                     properties:
@@ -1142,6 +1148,713 @@ paths:
                               - 'null'
                             students_count:
                               type: integer
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /portal/school/teachers/stats:
+    get:
+      tags:
+      - School · Teachers
+      summary: Teachers page counters (KPIs)
+      description: '`seats` is read-only here: the Kalemon team sets teacher seats. `no_groups.sample_names`: up to 3 names.'
+      operationId: schoolTeacherStats
+      parameters:
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/InstitutionId'
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      type:
+                        type: string
+                        example: teacher-stats
+                      id:
+                        type: string
+                      attributes:
+                        type: object
+                        properties:
+                          total:
+                            type: integer
+                            example: 19
+                          seats:
+                            $ref: '#/components/schemas/Seats'
+                          no_groups:
+                            type: object
+                            properties:
+                              count:
+                                type: integer
+                                example: 1
+                              sample_names:
+                                type: array
+                                items:
+                                  type: string
+                                example:
+                                - أ. نادر فهمي
+                          pending_grading_total:
+                            type: integer
+                            example: 37
+                          supervisors:
+                            type: integer
+                            example: 4
+                          added_last_7_days:
+                            type: integer
+                            example: 1
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /portal/school/teachers:
+    get:
+      tags:
+      - School · Teachers
+      summary: List teachers
+      description: |
+        | query | values |
+        |---|---|
+        | `filter[search]` | name or email |
+        | `filter[segment]` | `all`, `no_groups`, `supervisors`, `pending_grading` |
+        | `filter[added]` | `any`, `week` |
+        | `sort` | `name`, `-created_at` (newest, default), `-pending_grading_count` |
+        | `page[number]`, `page[size]` | e.g. `page[size]=6` |
+      operationId: schoolListTeachers
+      parameters:
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/InstitutionId'
+      - name: filter[search]
+        in: query
+        schema:
+          type: string
+      - name: filter[segment]
+        in: query
+        schema:
+          type: string
+          enum:
+          - all
+          - no_groups
+          - supervisors
+          - pending_grading
+      - name: filter[added]
+        in: query
+        schema:
+          type: string
+          enum:
+          - any
+          - week
+      - name: sort
+        in: query
+        schema:
+          type: string
+          enum:
+          - name
+          - -name
+          - created_at
+          - -created_at
+          - pending_grading_count
+          - -pending_grading_count
+      - $ref: '#/components/parameters/PageNumber'
+      - $ref: '#/components/parameters/PageSize'
+      responses:
+        '200':
+          description: A page of teachers.
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/TeacherResource'
+                  links:
+                    $ref: '#/components/schemas/PaginationLinks'
+                  meta:
+                    $ref: '#/components/schemas/PaginationMeta'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      tags:
+      - School · Teachers
+      summary: Add a teacher
+      description: 'Creates the login (email + password) at once. Groups are not set here (groups page / bulk assign). Uses
+        a seat: `409 SEATS_EXCEEDED` (`meta.type = teacher`) tells the admin to contact Kalemon.'
+      operationId: schoolCreateTeacher
+      parameters:
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/InstitutionId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - $ref: '#/components/schemas/TeacherInput'
+              - type: object
+                required:
+                - full_name
+                - email
+                - password
+            example:
+              full_name: أ. خالد منصور
+              email: khaled.m@alrowad.edu
+              password: Kalemon-3101
+              course_ids:
+              - 2
+              - 3
+              is_supervisor: false
+      responses:
+        '201':
+          description: Created.
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/TeacherResource'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+  /portal/school/teachers/generate-password:
+    get:
+      tags:
+      - School · Teachers
+      summary: Suggest a password (Kalemon-3101)
+      operationId: schoolGenerateTeacherPassword
+      parameters:
+      - $ref: '#/components/parameters/InstitutionId'
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  meta:
+                    type: object
+                    properties:
+                      password:
+                        type: string
+                        example: Kalemon-3101
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /portal/school/teachers/{teacher}:
+    parameters:
+    - name: teacher
+      in: path
+      required: true
+      schema:
+        type: integer
+    get:
+      tags:
+      - School · Teachers
+      summary: Open a teacher
+      operationId: schoolShowTeacher
+      parameters:
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/InstitutionId'
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/TeacherResource'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    patch:
+      tags:
+      - School · Teachers
+      summary: Change a teacher (partial), incl. «معلم مسؤول»
+      description: Send only what changes. `is_supervisor` is a permission managed from this page; each change is audited
+        (before / after).
+      operationId: schoolUpdateTeacher
+      parameters:
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/InstitutionId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TeacherInput'
+            example:
+              is_supervisor: true
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/TeacherResource'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+    delete:
+      tags:
+      - School · Teachers
+      summary: Delete a teacher added by mistake
+      description: Only with no groups (`409 TEACHER_HAS_GROUPS`, `meta.groups`) and before the first login (`409 TEACHER_HAS_LOGGED_IN`,
+        `meta.suggested_action = disable`).
+      operationId: schoolDeleteTeacher
+      parameters:
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/InstitutionId'
+      responses:
+        '204':
+          description: Deleted.
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /portal/school/teachers/{teacher}/disable:
+    parameters:
+    - name: teacher
+      in: path
+      required: true
+      schema:
+        type: integer
+    post:
+      tags:
+      - School · Teachers
+      summary: Disable a teacher
+      description: |
+        **Refused while the teacher has any group**: `409 TEACHER_HAS_GROUPS` with `meta.groups` [{id, name}] — move or
+        reassign the groups first (groups page), then disable. Use `data.meta.can.disable` to grey out the button.
+        A disabled teacher cannot log in and frees a seat.
+      operationId: schoolDisableTeacher
+      parameters:
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/InstitutionId'
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/TeacherResource'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /portal/school/teachers/{teacher}/enable:
+    parameters:
+    - name: teacher
+      in: path
+      required: true
+      schema:
+        type: integer
+    post:
+      tags:
+      - School · Teachers
+      summary: Enable a disabled teacher
+      description: Needs a free seat (`409 SEATS_EXCEEDED`).
+      operationId: schoolEnableTeacher
+      parameters:
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/InstitutionId'
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/TeacherResource'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /portal/school/teachers/bulk/assign-group:
+    post:
+      tags:
+      - School · Teachers
+      summary: Assign selected teachers to a group
+      description: Same service as the groups page. The group's course joins each teacher's courses. Disabled teachers fail
+        with reason `disabled`.
+      operationId: schoolBulkAssignTeachers
+      parameters:
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/InstitutionId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - $ref: '#/components/schemas/TeacherIds'
+              - type: object
+                required:
+                - group_id
+                properties:
+                  group_id:
+                    type: integer
+      responses:
+        '200':
+          $ref: '#/components/responses/BulkResult'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+  /portal/school/teachers/bulk/disable:
+    post:
+      tags:
+      - School · Teachers
+      summary: Disable selected teachers (partial success)
+      description: Teachers with groups fail with reason `has_groups` and their `groups`.
+      operationId: schoolBulkDisableTeachers
+      parameters:
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/InstitutionId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TeacherIds'
+      responses:
+        '200':
+          $ref: '#/components/responses/BulkResult'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+  /portal/school/teachers/bulk/delete:
+    post:
+      tags:
+      - School · Teachers
+      summary: Delete selected teachers (partial success)
+      description: Fails per teacher with `has_groups` or `has_logged_in`.
+      operationId: schoolBulkDeleteTeachers
+      parameters:
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/InstitutionId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TeacherIds'
+      responses:
+        '200':
+          $ref: '#/components/responses/BulkResult'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+  /portal/school/teachers/bulk/export:
+    post:
+      tags:
+      - School · Teachers
+      summary: Export selected teachers (XLSX or CSV)
+      description: 'Visible columns only: name, email, courses, supervising teacher, groups, waiting for grading, last login,
+        date added, source.'
+      operationId: schoolBulkExportTeachers
+      parameters:
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/InstitutionId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - $ref: '#/components/schemas/TeacherIds'
+              - type: object
+                properties:
+                  format:
+                    type: string
+                    enum:
+                    - xlsx
+                    - csv
+                    default: xlsx
+      responses:
+        '200':
+          description: The file.
+          content:
+            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
+              schema:
+                type: string
+                format: binary
+            text/csv:
+              schema:
+                type: string
+                format: binary
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+  /portal/school/teachers/import/upload:
+    post:
+      tags:
+      - School · Teachers
+      summary: Import · 1. Upload a file
+      description: 'Same flow as students. Fields: `full_name`, `email` (required), `password`, `courses` (course names, several
+        separated by `|` or `،`), `is_supervisor` (نعم / لا, yes / no, 1 / 0). Source `csv_import`. Seats are checked before
+        commit.'
+      operationId: schoolImportTeachersUpload
+      parameters:
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/InstitutionId'
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required:
+              - file
+              properties:
+                file:
+                  type: string
+                  format: binary
+      responses:
+        '201':
+          description: Uploaded.
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/SchoolImportResource'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+  /portal/school/teachers/import/{import}/validate:
+    parameters:
+    - name: import
+      in: path
+      required: true
+      schema:
+        type: integer
+    post:
+      tags:
+      - School · Teachers
+      summary: Import · 2. Check row by row
+      operationId: schoolImportTeachersValidate
+      parameters:
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/InstitutionId'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                mapping:
+                  type: object
+                  example:
+                    full_name: 0
+                    email: 1
+                    password: null
+                    courses: 2
+                    is_supervisor: 3
+      responses:
+        '200':
+          description: Checked.
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/SchoolImportResource'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+  /portal/school/teachers/import/{import}/commit:
+    parameters:
+    - name: import
+      in: path
+      required: true
+      schema:
+        type: integer
+    post:
+      tags:
+      - School · Teachers
+      summary: Import · 3. Create the teachers
+      description: 'Like students: valid rows are created, invalid ones skipped; generated passwords come back once in `meta.credentials`.'
+      operationId: schoolImportTeachersCommit
+      parameters:
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/InstitutionId'
+      responses:
+        '200':
+          description: Imported.
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/SchoolImportResource'
+                  meta:
+                    type: object
+                    properties:
+                      credentials:
+                        type: array
+                        items:
+                          type: object
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+  /portal/school/seats:
+    get:
+      tags:
+      - School · Info
+      summary: Seats (read-only)
+      description: 'Used / limit / available for teachers and students. Only the Kalemon team changes seats (admin API: `PATCH
+        /platform/institutions/{id}`). `?type=teacher` or `student` gives one.'
+      operationId: schoolSeats
+      parameters:
+      - $ref: '#/components/parameters/InstitutionId'
+      - name: type
+        in: query
+        schema:
+          type: string
+          enum:
+          - teacher
+          - student
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      type:
+                        type: string
+                        example: seats
+                      id:
+                        type: string
+                      attributes:
+                        oneOf:
+                        - $ref: '#/components/schemas/Seats'
+                        - type: object
+                          properties:
+                            teacher:
+                              $ref: '#/components/schemas/Seats'
+                            student:
+                              $ref: '#/components/schemas/Seats'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /portal/school/courses:
+    get:
+      tags:
+      - School · Info
+      summary: Courses switched on for the school
+      description: For the teacher form's course picker (`course_ids`).
+      operationId: schoolCourses
+      parameters:
+      - $ref: '#/components/parameters/InstitutionId'
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        type:
+                          type: string
+                          example: courses
+                        id:
+                          type: string
+                        attributes:
+                          type: object
+                          properties:
+                            name:
+                              type: string
+                              example: نور
         '401':
           $ref: '#/components/responses/Unauthenticated'
         '403':
@@ -1372,28 +2085,22 @@ components:
               institution:
                 id: 3
                 name: مدرسة النور
-    StudentIds:
-      type: object
-      required:
-      - student_ids
-      properties:
-        student_ids:
-          type: array
-          items:
-            type: integer
-          minItems: 1
-          maxItems: 500
-    StudentImportResource:
+    SchoolImportResource:
       type: object
       properties:
         type:
           type: string
-          example: student-imports
+          example: school-imports
         id:
           type: string
         attributes:
           type: object
           properties:
+            kind:
+              type: string
+              enum:
+              - students
+              - teachers
             original_name:
               type: string
             status:
@@ -1472,7 +2179,7 @@ components:
               properties:
                 created_count:
                   type: integer
-                student_ids:
+                created_ids:
                   type: array
                   items:
                     type: integer
@@ -1485,6 +2192,29 @@ components:
             created_at:
               type: string
               format: date-time
+    Seats:
+      type: object
+      properties:
+        used:
+          type: integer
+          example: 19
+        limit:
+          type: integer
+          example: 20
+        available:
+          type: integer
+          example: 1
+    StudentIds:
+      type: object
+      required:
+      - student_ids
+      properties:
+        student_ids:
+          type: array
+          items:
+            type: integer
+          minItems: 1
+          maxItems: 500
     StudentInput:
       type: object
       properties:
@@ -1620,6 +2350,126 @@ components:
                 delete:
                   type: boolean
                   description: false once the student has logged in
+    TeacherIds:
+      type: object
+      required:
+      - teacher_ids
+      properties:
+        teacher_ids:
+          type: array
+          items:
+            type: integer
+          minItems: 1
+          maxItems: 500
+    TeacherInput:
+      type: object
+      properties:
+        full_name:
+          type: string
+          maxLength: 150
+        email:
+          type: string
+          format: email
+          maxLength: 190
+          description: The teacher's login. Not used by any other account.
+        password:
+          type: string
+          minLength: 8
+          description: 'Required when adding (suggestion: GET /portal/school/teachers/generate-password); optional when changing.'
+        course_ids:
+          type: array
+          items:
+            type: integer
+          description: Courses switched on for the school (GET /portal/school/courses). On PATCH it replaces the list.
+        is_supervisor:
+          type: boolean
+          description: «معلم مسؤول» — a real permission (follows self-paced learners), managed here and audited.
+    TeacherResource:
+      type: object
+      properties:
+        type:
+          type: string
+          example: teachers
+        id:
+          type: string
+        attributes:
+          type: object
+          properties:
+            full_name:
+              type: string
+              example: أ. خالد منصور
+            email:
+              type: string
+              example: khaled.m@alrowad.edu
+            avatar_initial:
+              type: string
+              example: خ
+            courses:
+              type: array
+              items:
+                type: object
+                properties:
+                  id:
+                    type: integer
+                  name:
+                    type: string
+                    example: نور
+            is_supervisor:
+              type: boolean
+            groups:
+              type: array
+              items:
+                type: object
+                properties:
+                  id:
+                    type: integer
+                  name:
+                    type: string
+                    example: نور الصف الخامس
+            groups_count:
+              type: integer
+              description: '> 0 blocks disable and delete.'
+            pending_grading_count:
+              type: integer
+              description: Kept counter («بانتظار التصحيح»); 0 until grading is built.
+            last_login_at:
+              type:
+              - string
+              - 'null'
+              format: date-time
+              description: null = «لم يدخل بعد»
+            created_at:
+              type: string
+              format: date-time
+            source:
+              type: string
+              enum:
+              - manual
+              - invite
+              - csv_import
+            is_new:
+              type: boolean
+            status:
+              type: string
+              enum:
+              - active
+              - disabled
+        meta:
+          type: object
+          properties:
+            can:
+              type: object
+              properties:
+                update:
+                  type: boolean
+                disable:
+                  type: boolean
+                  description: false while the teacher has groups
+                enable:
+                  type: boolean
+                delete:
+                  type: boolean
+                  description: false with groups or after the first login
     UserResource:
       type: object
       properties:

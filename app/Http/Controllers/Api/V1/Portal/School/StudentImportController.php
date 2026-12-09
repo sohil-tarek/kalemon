@@ -3,18 +3,24 @@
 namespace App\Http\Controllers\Api\V1\Portal\School;
 
 use App\Http\Controllers\Controller;
-use App\Models\StudentImport;
+use App\Models\SchoolImport;
+use App\Services\Portal\Imports\SchoolFileImporter;
+use App\Services\Portal\Imports\StudentImporter;
 use App\Services\Portal\SchoolContext;
-use App\Services\Portal\StudentImporter;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
 /**
- * Students from a file: upload → validate → commit.
+ * Students from a file: upload → validate → commit. TeacherImportController reuses it.
  */
 class StudentImportController extends Controller
 {
-    public function __construct(private StudentImporter $importer) {}
+    protected SchoolFileImporter $importer;
+
+    public function __construct(StudentImporter $importer)
+    {
+        $this->importer = $importer;
+    }
 
     /**
      * multipart `file`: .csv or .xlsx, up to 5 MB, header row first.
@@ -34,7 +40,7 @@ class StudentImportController extends Controller
     public function validateFile(Request $request, string $import): JsonResponse
     {
         $request->validate([
-            'mapping' => ['sometimes', 'array:'.implode(',', StudentImporter::FIELDS)],
+            'mapping' => ['sometimes', 'array:'.implode(',', $this->importer->fields())],
             'mapping.*' => ['nullable', 'integer', 'min:0'],
         ]);
 
@@ -48,18 +54,21 @@ class StudentImportController extends Controller
         return $this->respond($result['import'], ['credentials' => $result['credentials']]);
     }
 
-    private function find(string $id): StudentImport
+    private function find(string $id): SchoolImport
     {
-        return StudentImport::query()->where('institution_id', app(SchoolContext::class)->schoolId())->findOrFail((int) $id);
+        return SchoolImport::query()
+            ->where('institution_id', app(SchoolContext::class)->schoolId())
+            ->where('kind', $this->importer->kind())
+            ->findOrFail((int) $id);
     }
 
     /**
      * @param  array<string, mixed>  $meta
      */
-    private function respond(StudentImport $import, array $meta = [], int $status = 200): JsonResponse
+    private function respond(SchoolImport $import, array $meta = [], int $status = 200): JsonResponse
     {
         $document = ['data' => [
-            'type' => 'student-imports',
+            'type' => 'school-imports',
             'id' => (string) $import->id,
             'attributes' => [
                 'original_name' => $import->original_name,
@@ -67,8 +76,9 @@ class StudentImportController extends Controller
                 'status_label' => $import->status->label(),
                 'headers' => $import->headers,
                 'mapping' => $import->mapping,
-                'fields' => StudentImporter::fields(),
-                'required_fields' => StudentImporter::REQUIRED,
+                'kind' => $import->kind,
+                'fields' => $this->importer->fieldLabels(),
+                'required_fields' => $this->importer->requiredFields(),
                 'preview' => $this->importer->preview($import),
                 'report' => $import->report,
                 'result' => $import->result,

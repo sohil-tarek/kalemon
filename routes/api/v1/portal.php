@@ -2,9 +2,13 @@
 
 use App\Http\Controllers\Api\V1\Portal\AuthController;
 use App\Http\Controllers\Api\V1\Portal\School\GroupController;
+use App\Http\Controllers\Api\V1\Portal\School\SchoolInfoController;
 use App\Http\Controllers\Api\V1\Portal\School\StudentBulkController;
 use App\Http\Controllers\Api\V1\Portal\School\StudentController;
 use App\Http\Controllers\Api\V1\Portal\School\StudentImportController;
+use App\Http\Controllers\Api\V1\Portal\School\TeacherBulkController;
+use App\Http\Controllers\Api\V1\Portal\School\TeacherController;
+use App\Http\Controllers\Api\V1\Portal\School\TeacherImportController;
 use App\Services\Portal\SchoolPermissions as P;
 use Illuminate\Support\Facades\Route;
 
@@ -65,5 +69,34 @@ Route::prefix('school')->name('school.')
             });
         });
 
+        Route::prefix('teachers')->name('teachers.')->group(function (): void {
+            Route::controller(TeacherController::class)->group(function (): void {
+                Route::get('/', 'index')->name('index')->middleware('school.can:'.P::TEACHERS_VIEW);
+                Route::get('stats', 'stats')->name('stats')->middleware('school.can:'.P::TEACHERS_VIEW);
+                Route::get('generate-password', 'generatePassword')->name('generate-password')->middleware('school.can:'.P::TEACHERS_CREATE);
+                Route::post('/', 'store')->name('store')->middleware('school.can:'.P::TEACHERS_CREATE);
+                Route::get('{teacher}', 'show')->name('show')->whereNumber('teacher')->middleware('school.can:'.P::TEACHERS_VIEW);
+                Route::patch('{teacher}', 'update')->name('update')->whereNumber('teacher')->middleware('school.can:'.P::TEACHERS_UPDATE);
+                Route::post('{teacher}/disable', 'disable')->name('disable')->whereNumber('teacher')->middleware('school.can:'.P::TEACHERS_DISABLE);
+                Route::post('{teacher}/enable', 'enable')->name('enable')->whereNumber('teacher')->middleware('school.can:'.P::TEACHERS_DISABLE);
+                Route::delete('{teacher}', 'destroy')->name('destroy')->whereNumber('teacher')->middleware('school.can:'.P::TEACHERS_DELETE);
+            });
+
+            Route::prefix('bulk')->name('bulk.')->controller(TeacherBulkController::class)->group(function (): void {
+                Route::post('assign-group', 'assignGroup')->name('assign-group')->middleware('school.can:'.P::GROUPS_ASSIGN);
+                Route::post('disable', 'disable')->name('disable')->middleware('school.can:'.P::TEACHERS_DISABLE);
+                Route::post('delete', 'delete')->name('delete')->middleware('school.can:'.P::TEACHERS_DELETE);
+                Route::post('export', 'export')->name('export')->middleware('school.can:'.P::TEACHERS_EXPORT);
+            });
+
+            Route::prefix('import')->name('import.')->controller(TeacherImportController::class)->middleware('school.can:'.P::TEACHERS_IMPORT)->group(function (): void {
+                Route::post('upload', 'upload')->name('upload');
+                Route::post('{import}/validate', 'validateFile')->name('validate')->whereNumber('import');
+                Route::post('{import}/commit', 'commit')->name('commit')->whereNumber('import');
+            });
+        });
+
         Route::get('groups', [GroupController::class, 'index'])->name('groups.index')->middleware('school.can:'.P::GROUPS_VIEW);
+        Route::get('seats', [SchoolInfoController::class, 'seats'])->name('seats')->middleware('school.can:'.P::SCHOOL_VIEW);
+        Route::get('courses', [SchoolInfoController::class, 'courses'])->name('courses')->middleware('school.can:'.P::SCHOOL_VIEW);
     });
