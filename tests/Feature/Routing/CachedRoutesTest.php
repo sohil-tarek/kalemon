@@ -58,6 +58,7 @@ class CachedRoutesTest extends TestCase
             $this->get('/docs/openapi.yaml')->assertOk();
             $this->get('/docs/school/openapi.yaml')->assertOk();
             $this->getJson('/api')->assertOk();
+            $this->get('/school/login')->assertNotFound(); // no school build here: 404, not 500
         });
 
         @unlink($cache);

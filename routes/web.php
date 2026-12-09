@@ -46,10 +46,28 @@ if (config('kalemon.api_docs_enabled')) {
 }
 
 /*
+| The school portal frontend (React build copied into public/school/, built with base "/school/").
+| /school and every path under it answer with public/school/index.html. 404 until it is uploaded.
+*/
+Route::get('/school/{path?}', function () {
+    $index = config('kalemon.school_frontend_index') ?? public_path('school/index.html');
+
+    abort_unless(File::exists($index), 404);
+
+    return response(File::get($index), 200, [
+        'Content-Type' => 'text/html; charset=utf-8',
+        'Cache-Control' => 'no-cache',
+    ]);
+})
+    ->where('path', '.*')
+    ->withoutMiddleware([EncryptCookies::class, AddQueuedCookiesToResponse::class, StartSession::class, ShareErrorsFromSession::class, PreventRequestForgery::class])
+    ->name('school-frontend');
+
+/*
 | The platform frontend (React build copied into public/: index.html + assets/ + images).
 | "/" and every frontend path (e.g. /tests?course=3, opened directly or refreshed) answer with
 | public/index.html; the app's own router takes it from there. Real files in public/ (assets,
-| images) are served by the web server before Laravel. /api, /docs, /up and /storage are not
+| images) are served by the web server before Laravel. /api, /docs, /school, /up and /storage are not
 | frontend paths. Without a build, "/" falls back to the API info.
 */
 Route::get('/{path?}', function () use ($apiInfo) {
@@ -64,6 +82,6 @@ Route::get('/{path?}', function () use ($apiInfo) {
         'Cache-Control' => 'no-cache',
     ]);
 })
-    ->where('path', '^(?!api(/|$)|docs(/|$)|up$|storage(/|$)).*$')
+    ->where('path', '^(?!api(/|$)|docs(/|$)|school(/|$)|up$|storage(/|$)).*$')
     ->withoutMiddleware([EncryptCookies::class, AddQueuedCookiesToResponse::class, StartSession::class, ShareErrorsFromSession::class, PreventRequestForgery::class])
     ->name('frontend');

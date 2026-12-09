@@ -273,6 +273,7 @@ Assessment/import: `QUESTION_IN_USE QUESTION_STRUCTURE_INVALID EXAM_IN_USE EXAM_
 22. Course archive / restore / delete.
 23. Badge library (مكتبة الشارات): `badges` + `badge_awards` tables, CRUD + status + image upload.
 24. School portal started: `/api/v1/portal/auth/*` with its own Swagger (`/docs/school`). Next: the per-role APIs (`/portal/school`, `/portal/teacher`, `/portal/guardian`, `/portal/student`) from the UI file.
+26. Two frontends on one domain: platform build in `public/` (served at `/`), school-portal build in `public/school/` (served at `/school/*`, built with Vite `base: '/school/'` and router `basename="/school"`). Route-cache-safe closures in routes/web.php (a closure-returning-closure gave 500 on /docs/*.yaml).
 25. `PortalDemoSchoolSeeder`: «مدرسة كلمن التجريبية» with admin@ / teacher@ / student@ / parent@demo-school.kalemon.app. Runs from DatabaseSeeder and deploy.sh; on a server only when `PORTAL_DEMO_PASSWORD` is set (the password of all four).
 
 ---
