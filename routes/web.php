@@ -28,18 +28,21 @@ Route::get('/api', $apiInfo)->name('api.info');
 | Disabled in production unless API_DOCS_ENABLED=true.
 */
 if (config('kalemon.api_docs_enabled')) {
-    $spec = fn (string $file) => fn () => response(File::get(base_path('docs/'.$file)), 200, [
-        'Content-Type' => 'application/yaml; charset=utf-8',
-        'Cache-Control' => 'no-cache',
-    ]);
-
     // Admin dashboard (Kalemon team).
     Route::view('/docs', 'api-docs', ['specRoute' => 'api-docs.spec', 'title' => 'Admin'])->name('api-docs');
-    Route::get('/docs/openapi.yaml', $spec('openapi.yaml'))->name('api-docs.spec');
+    Route::get('/docs/openapi.yaml', fn () => response(File::get(base_path('docs/openapi.yaml')), 200, [
+        'Content-Type' => 'application/yaml; charset=utf-8',
+        'Cache-Control' => 'no-cache',
+    ]))->name('api-docs.spec');
 
     // School portal (schools, teachers, guardians, students): docs/openapi-school.yaml.
     Route::view('/docs/school', 'api-docs', ['specRoute' => 'api-docs.school.spec', 'title' => 'School portal'])->name('api-docs.school');
-    Route::get('/docs/school/openapi.yaml', $spec('openapi-school.yaml'))->name('api-docs.school.spec');
+    // One closure per route: `php artisan optimize` caches routes, and a closure built by another
+    // closure loses its argument in the cache (500 on the live server).
+    Route::get('/docs/school/openapi.yaml', fn () => response(File::get(base_path('docs/openapi-school.yaml')), 200, [
+        'Content-Type' => 'application/yaml; charset=utf-8',
+        'Cache-Control' => 'no-cache',
+    ]))->name('api-docs.school.spec');
 }
 
 /*

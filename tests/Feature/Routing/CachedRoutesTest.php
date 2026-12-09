@@ -53,6 +53,11 @@ class CachedRoutesTest extends TestCase
             foreach (self::BOUND_PARAMETERS as $parameter) {
                 $this->assertNotNull($this->app['router']->getBindingCallback($parameter), "{{$parameter}} is not bound when routes are cached.");
             }
+
+            // Closure routes must still work from the cache (the docs specs gave 500 once).
+            $this->get('/docs/openapi.yaml')->assertOk();
+            $this->get('/docs/school/openapi.yaml')->assertOk();
+            $this->getJson('/api')->assertOk();
         });
 
         @unlink($cache);
