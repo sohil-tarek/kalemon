@@ -24,6 +24,8 @@ git pull --ff-only origin "$BRANCH"
 
 # 3. Database + caches. Requests keep being served; migrations run with --force (production).
 "$PHP_BIN" artisan migrate --force
+# School-portal demo school; does nothing unless PORTAL_DEMO_PASSWORD is set in .env.
+"$PHP_BIN" artisan db:seed --class=PortalDemoSchoolSeeder --force
 "$PHP_BIN" artisan storage:link 2>/dev/null || true
 "$PHP_BIN" artisan optimize:clear
 "$PHP_BIN" artisan optimize

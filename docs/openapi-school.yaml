@@ -20,6 +20,15 @@ info:
     - Send `Accept-Language: ar` (default) or `en` for translated messages and labels.
     - Errors use the JSON:API `errors` array; each has a machine-readable `code`
       (validation errors point to the field in `source.pointer`, e.g. `/password`).
+
+    **Demo school accounts** («مدرسة كلمن التجريبية»), password `password`:
+
+    | role | email |
+    |---|---|
+    | `school_admin` | `admin@demo-school.kalemon.app` |
+    | `teacher` | `teacher@demo-school.kalemon.app` |
+    | `student` | `student@demo-school.kalemon.app` |
+    | `guardian` | `parent@demo-school.kalemon.app` (two children) |
 servers:
 - url: /api/v1
   description: This server

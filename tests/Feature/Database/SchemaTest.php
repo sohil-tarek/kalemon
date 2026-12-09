@@ -112,7 +112,7 @@ class SchemaTest extends TestCase
         $this->assertSame(12, Question::query()->where('status', ContentStatus::Published)->count());
         $this->assertSame(6, Exam::query()->where('title', 'like', 'اختبر نفسك%')->firstOrFail()->questions()->count());
         $this->assertSame(0, LessonElement::query()->whereNull('lesson_outcome_id')->count());
-        $this->assertSame(3, Institution::query()->count());
+        $this->assertSame(4, Institution::query()->count()); // 3 from the prototype + the portal demo school
         $this->assertTrue(User::query()->where('email', 'sara@kalemon.app')->firstOrFail()->isPlatformUser());
     }
 }

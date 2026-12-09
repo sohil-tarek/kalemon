@@ -61,6 +61,15 @@ return [
     'seed_demo_data' => (bool) env('SEED_DEMO_DATA', false),
 
     /*
+    | One demo school for the school portal (PortalDemoSchoolSeeder): an admin, a teacher, a
+    | student and a guardian. Seeded by deploy.sh (and db:seed) when PORTAL_DEMO_PASSWORD is set (all four
+    | accounts get that password); without it nothing is seeded on a server.
+    */
+    'portal_demo' => [
+        'password' => env('PORTAL_DEMO_PASSWORD'),
+    ],
+
+    /*
     | Uploaded media (images, audio, transcripts, Excel files).
     | `disk` is a filesystem disk from config/filesystems.php. Locally `public` is fine; on hosts
     | whose disk is wiped on redeploy (Render free), point it at S3-compatible storage (`s3`).

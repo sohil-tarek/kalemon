@@ -25,9 +25,17 @@ class DatabaseSeeder extends Seeder
             ContentTypeSeeder::class,
         ]);
 
-        if (! self::shouldSeedDemoData()) {
-            return;
+        if (self::shouldSeedDemoData()) {
+            $this->seedDemoData();
         }
+
+        // The school-portal demo school (after the demo courses, so it gets them): on a server
+        // only with PORTAL_DEMO_PASSWORD.
+        $this->call(PortalDemoSchoolSeeder::class);
+    }
+
+    private function seedDemoData(): void
+    {
 
         // Each demo seeder runs in its own transaction: a failure leaves no half-written rows.
         // The course seeder runs once; the other two only fill in what is missing.
