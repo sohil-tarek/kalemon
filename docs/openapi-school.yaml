@@ -1,0 +1,667 @@
+openapi: 3.1.0
+info:
+  title: Kalemon School Portal API
+  version: 1.0.0
+  description: |
+    API of the **school portal** (داشبورد المدارس): school admins, teachers, guardians (أولياء الأمور) and students.
+    The Kalemon team's admin dashboard has its own docs at [/docs](/docs).
+
+    **Conventions** (same as the admin API):
+    - Responses are **JSON:API** (`application/vnd.api+json`). Request bodies are plain JSON.
+    - Log in with **POST /portal/auth/login** (one login for everyone), then send `Authorization: Bearer <token>`.
+      In this page, click **Authorize** and paste the token.
+    - `meta.role` in the login answer says which dashboard to open: `school_admin`, `teacher`, `guardian` or `student`.
+      `meta.roles` lists every role of the account (a school account may be admin in one school and teacher in another).
+    - Kalemon team accounts are refused here (`403 USE_PLATFORM_LOGIN`).
+    - Accounts are created by invitation only: the Kalemon team invites school admins; school admins invite
+      teachers, students and guardians. The email link opens `PORTAL_FRONTEND_URL/invitations/{token}`.
+    - Send `Accept-Language: ar` (default) or `en` for translated messages and labels.
+    - Errors use the JSON:API `errors` array; each has a machine-readable `code`
+      (validation errors point to the field in `source.pointer`, e.g. `/password`).
+servers:
+- url: /api/v1
+  description: This server
+tags:
+- name: Portal · Auth
+  description: Login, invitations, password reset and the account of the logged-in user.
+security:
+- bearerAuth: []
+paths:
+  /portal/auth/login:
+    post:
+      tags:
+      - Portal · Auth
+      summary: Log in (school admin, teacher, guardian or student)
+      description: |
+        Email + password. Returns a Bearer token with `meta.role` (the dashboard to open) and `meta.roles`.
+        There is no two-factor step in the portal.
+
+        Refusals: `422 INVALID_CREDENTIALS`, `403 ACCOUNT_NOT_ACTIVATED` (invitation not accepted yet),
+        `403 ACCOUNT_SUSPENDED`, `403 SCHOOL_SUSPENDED`, `403 PORTAL_NO_ACCESS` (no active school or learner),
+        `403 USE_PLATFORM_LOGIN` (Kalemon team account). Rate limit: 5 per minute per email + IP.
+      operationId: portalLogin
+      security: []
+      parameters:
+      - $ref: '#/components/parameters/AcceptLanguage'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - email
+              - password
+              properties:
+                email:
+                  type: string
+                  format: email
+                  example: teacher@school.edu
+                password:
+                  type: string
+                  example: secret123
+                device_name:
+                  type: string
+                  maxLength: 100
+                  example: school-web
+      responses:
+        '200':
+          description: Logged in.
+          content:
+            application/vnd.api+json:
+              schema:
+                $ref: '#/components/schemas/PortalSessionDocument'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /portal/auth/invitations/{token}:
+    parameters:
+    - name: token
+      in: path
+      required: true
+      schema:
+        type: string
+      description: From the invitation email link.
+    get:
+      tags:
+      - Portal · Auth
+      summary: Read an invitation (for the "set your password" screen)
+      description: Who is invited, as what, and for which school. `410 INVITATION_EXPIRED` / `410 INVITATION_USED`; `404`
+        for unknown links and Kalemon team invitations.
+      operationId: portalShowInvitation
+      security: []
+      parameters:
+      - $ref: '#/components/parameters/AcceptLanguage'
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      type:
+                        type: string
+                        example: invitations
+                      id:
+                        type: string
+                      attributes:
+                        type: object
+                        properties:
+                          email:
+                            type: string
+                            format: email
+                          invitee_type:
+                            type: string
+                            enum:
+                            - school_admin
+                            - teacher
+                            - learner
+                            - guardian
+                          invitee_type_label:
+                            type: string
+                          name:
+                            type:
+                            - string
+                            - 'null'
+                            description: Name already on the account, if any.
+                          learner_name:
+                            type:
+                            - string
+                            - 'null'
+                            description: 'For guardian and learner invitations: the student''s name.'
+                          institution:
+                            type:
+                            - object
+                            - 'null'
+                            properties:
+                              id:
+                                type: integer
+                              name:
+                                type: string
+                          expires_at:
+                            type: string
+                            format: date-time
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '410':
+          $ref: '#/components/responses/Gone'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /portal/auth/invitations/{token}/accept:
+    parameters:
+    - name: token
+      in: path
+      required: true
+      schema:
+        type: string
+    post:
+      tags:
+      - Portal · Auth
+      summary: Accept an invitation (set a password and log in)
+      description: 'Links are valid for 7 days. Password: at least 8 characters with letters and numbers.'
+      operationId: portalAcceptInvitation
+      security: []
+      parameters:
+      - $ref: '#/components/parameters/AcceptLanguage'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - password
+              - password_confirmation
+              properties:
+                name:
+                  type: string
+                  maxLength: 150
+                password:
+                  type: string
+                  example: secret123
+                password_confirmation:
+                  type: string
+                  example: secret123
+                device_name:
+                  type: string
+                  maxLength: 100
+      responses:
+        '200':
+          description: Logged in.
+          content:
+            application/vnd.api+json:
+              schema:
+                $ref: '#/components/schemas/PortalSessionDocument'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '410':
+          $ref: '#/components/responses/Gone'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /portal/auth/forgot-password:
+    post:
+      tags:
+      - Portal · Auth
+      summary: Email a password reset link
+      description: Always `202`, whether the email exists or not. The link opens `PORTAL_FRONTEND_URL/reset-password?token=…&email=…`.
+      operationId: portalForgotPassword
+      security: []
+      parameters:
+      - $ref: '#/components/parameters/AcceptLanguage'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - email
+              properties:
+                email:
+                  type: string
+                  format: email
+      responses:
+        '202':
+          $ref: '#/components/responses/MessageOnly'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /portal/auth/reset-password:
+    post:
+      tags:
+      - Portal · Auth
+      summary: Set a new password with the emailed token
+      description: 'Logs the account out everywhere. Bad or expired token: `422 INVALID_RESET_TOKEN`.'
+      operationId: portalResetPassword
+      security: []
+      parameters:
+      - $ref: '#/components/parameters/AcceptLanguage'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - token
+              - email
+              - password
+              - password_confirmation
+              properties:
+                token:
+                  type: string
+                email:
+                  type: string
+                  format: email
+                password:
+                  type: string
+                password_confirmation:
+                  type: string
+      responses:
+        '200':
+          $ref: '#/components/responses/MessageOnly'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /portal/auth/me:
+    get:
+      tags:
+      - Portal · Auth
+      summary: The logged-in account and its roles
+      description: Same shape as login, without the token. Roles are checked again on every call (e.g. `403 SCHOOL_SUSPENDED`
+        if the school was suspended meanwhile).
+      operationId: portalMe
+      parameters:
+      - $ref: '#/components/parameters/AcceptLanguage'
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/vnd.api+json:
+              schema:
+                $ref: '#/components/schemas/PortalSessionDocument'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    patch:
+      tags:
+      - Portal · Auth
+      summary: Change my name or language
+      operationId: portalUpdateMe
+      parameters:
+      - $ref: '#/components/parameters/AcceptLanguage'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name:
+                  type: string
+                  maxLength: 150
+                locale:
+                  type: string
+                  enum:
+                  - ar
+                  - en
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/vnd.api+json:
+              schema:
+                $ref: '#/components/schemas/PortalSessionDocument'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+  /portal/auth/password:
+    put:
+      tags:
+      - Portal · Auth
+      summary: Change my password
+      description: Needs the current password (`422` on `/current_password` if wrong). Other devices are logged out; this
+        one stays logged in.
+      operationId: portalChangePassword
+      parameters:
+      - $ref: '#/components/parameters/AcceptLanguage'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - current_password
+              - password
+              - password_confirmation
+              properties:
+                current_password:
+                  type: string
+                password:
+                  type: string
+                password_confirmation:
+                  type: string
+      responses:
+        '200':
+          $ref: '#/components/responses/MessageOnly'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+  /portal/auth/logout:
+    post:
+      tags:
+      - Portal · Auth
+      summary: Log out (this device)
+      operationId: portalLogout
+      parameters:
+      - $ref: '#/components/parameters/AcceptLanguage'
+      responses:
+        '204':
+          description: Logged out.
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      description: Token from POST /portal/auth/login (the part after "Bearer ").
+  parameters:
+    AcceptLanguage:
+      name: Accept-Language
+      in: header
+      required: false
+      schema:
+        type: string
+        enum:
+        - ar
+        - en
+        default: ar
+  schemas:
+    Error:
+      type: object
+      properties:
+        status:
+          type: string
+          example: '409'
+        code:
+          type: string
+          example: LAST_OWNER
+        title:
+          type: string
+          example: تعارض مع قواعد العمل
+        detail:
+          type: string
+          example: يجب أن يبقى مالك نشط واحد على الأقل للمنصة.
+        source:
+          type: object
+          properties:
+            pointer:
+              type: string
+              example: /email
+    ErrorDocument:
+      type: object
+      properties:
+        errors:
+          type: array
+          items:
+            $ref: '#/components/schemas/Error'
+        meta:
+          type: object
+          description: Extra details for some errors (e.g. failed publish checks).
+    PlatformRole:
+      type: string
+      enum:
+      - owner
+      - central_content_editor
+      - technical_support
+      - platform_analytics
+    PortalRoleEntry:
+      type: object
+      description: 'One role of the account. Extra keys per role: school_admin / teacher → `membership_id`, `institution`;
+        guardian → `children`; student → `learner_id`, `institution` (null for independent learners).'
+      properties:
+        role:
+          type: string
+          enum:
+          - school_admin
+          - teacher
+          - guardian
+          - student
+        role_label:
+          type: string
+          example: معلّم
+        membership_id:
+          type: integer
+        learner_id:
+          type: integer
+        institution:
+          type:
+          - object
+          - 'null'
+          properties:
+            id:
+              type: integer
+            name:
+              type: string
+        children:
+          type: array
+          items:
+            type: object
+            properties:
+              learner_id:
+                type: integer
+              name:
+                type: string
+              status:
+                type: string
+                enum:
+                - active
+                - pending_invite
+                - inactive
+                - suspended
+              institution:
+                type:
+                - object
+                - 'null'
+                properties:
+                  id:
+                    type: integer
+                  name:
+                    type: string
+    PortalSessionDocument:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/UserResource'
+        meta:
+          type: object
+          properties:
+            token:
+              type: string
+              example: 12|aBcDeFgHiJkLmNoPqRsTuVwXyZ
+              description: Only from login and invitation accept.
+            token_type:
+              type: string
+              example: Bearer
+            role:
+              type: string
+              enum:
+              - school_admin
+              - teacher
+              - guardian
+              - student
+              description: The dashboard to open (the first of `roles`).
+            roles:
+              type: array
+              items:
+                $ref: '#/components/schemas/PortalRoleEntry'
+        example:
+          data:
+            type: users
+            id: '42'
+            attributes:
+              name: منى علي
+              email: teacher@school.edu
+              account_type: school
+              status: active
+              locale: ar
+          meta:
+            token: 12|aBcDeFgHiJkLmNoPqRsTuVwXyZ
+            token_type: Bearer
+            role: teacher
+            roles:
+            - role: teacher
+              role_label: معلّم
+              membership_id: 7
+              institution:
+                id: 3
+                name: مدرسة النور
+    UserResource:
+      type: object
+      properties:
+        type:
+          type: string
+          example: users
+        id:
+          type: string
+          example: '1'
+        attributes:
+          type: object
+          properties:
+            name:
+              type:
+              - string
+              - 'null'
+              example: سارة
+            email:
+              type: string
+              example: sara@kalemon.app
+            account_type:
+              type: string
+              enum:
+              - platform
+              - school
+              - learner
+              - guardian
+            account_type_label:
+              type: string
+              example: منصة
+            platform_role:
+              oneOf:
+              - $ref: '#/components/schemas/PlatformRole'
+              - type: 'null'
+            platform_role_label:
+              type:
+              - string
+              - 'null'
+              example: مالكة المنصة
+            status:
+              $ref: '#/components/schemas/UserStatus'
+            status_label:
+              type: string
+              example: نشط
+            locale:
+              type: string
+              example: ar
+            two_factor_enabled:
+              type: boolean
+            last_active_at:
+              type:
+              - string
+              - 'null'
+              format: date-time
+            created_at:
+              type: string
+              format: date-time
+        meta:
+          type: object
+          description: Present for platform-team members when the viewer is on the platform team.
+          properties:
+            can:
+              type: object
+              properties:
+                update:
+                  type: boolean
+                suspend:
+                  type: boolean
+                activate:
+                  type: boolean
+                resend_invitation:
+                  type: boolean
+    UserStatus:
+      type: string
+      enum:
+      - invited
+      - active
+      - suspended
+  responses:
+    Forbidden:
+      description: '`FORBIDDEN`, `ACCOUNT_SUSPENDED` or `ACCOUNT_NOT_ACTIVATED`.'
+      content:
+        application/vnd.api+json:
+          schema:
+            $ref: '#/components/schemas/ErrorDocument'
+    Gone:
+      description: '`INVITATION_EXPIRED` or `INVITATION_USED`.'
+      content:
+        application/vnd.api+json:
+          schema:
+            $ref: '#/components/schemas/ErrorDocument'
+    MessageOnly:
+      description: OK.
+      content:
+        application/vnd.api+json:
+          schema:
+            type: object
+            properties:
+              meta:
+                type: object
+                properties:
+                  message:
+                    type: string
+    NotFound:
+      description: '`NOT_FOUND`.'
+      content:
+        application/vnd.api+json:
+          schema:
+            $ref: '#/components/schemas/ErrorDocument'
+    TooManyRequests:
+      description: '`TOO_MANY_REQUESTS`.'
+      content:
+        application/vnd.api+json:
+          schema:
+            $ref: '#/components/schemas/ErrorDocument'
+    Unauthenticated:
+      description: '`UNAUTHENTICATED` — missing or invalid token.'
+      content:
+        application/vnd.api+json:
+          schema:
+            $ref: '#/components/schemas/ErrorDocument'
+    UnprocessableEntity:
+      description: '`VALIDATION_FAILED` (one error per field, with `source.pointer`) or a 422 business code such as `INVALID_CREDENTIALS`.'
+      content:
+        application/vnd.api+json:
+          schema:
+            $ref: '#/components/schemas/ErrorDocument'

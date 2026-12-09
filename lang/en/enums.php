@@ -198,4 +198,10 @@ return [
         'manabet' => 'Manabet',
         'noor' => 'Noor',
     ],
+    'portal_role' => [
+        'school_admin' => 'School admin',
+        'teacher' => 'Teacher',
+        'guardian' => 'Guardian',
+        'student' => 'Student',
+    ],
 ];

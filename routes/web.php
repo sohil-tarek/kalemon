@@ -16,22 +16,30 @@ $apiInfo = fn () => response()->json([
     'version' => 'v1',
     'base_url' => url('/api/v1'),
     'docs' => config('kalemon.api_docs_enabled') ? url('/docs') : null,
+    'school_docs' => config('kalemon.api_docs_enabled') ? url('/docs/school') : null,
     'health' => url('/up'),
 ]);
 
 Route::get('/api', $apiInfo)->name('api.info');
 
 /*
-| API documentation (Swagger UI). Source of truth: docs/openapi.yaml.
+| API documentation (Swagger UI). Sources of truth: docs/openapi.yaml (admin) and
+| docs/openapi-school.yaml (school portal).
 | Disabled in production unless API_DOCS_ENABLED=true.
 */
 if (config('kalemon.api_docs_enabled')) {
-    Route::view('/docs', 'api-docs')->name('api-docs');
-
-    Route::get('/docs/openapi.yaml', fn () => response(File::get(base_path('docs/openapi.yaml')), 200, [
+    $spec = fn (string $file) => fn () => response(File::get(base_path('docs/'.$file)), 200, [
         'Content-Type' => 'application/yaml; charset=utf-8',
         'Cache-Control' => 'no-cache',
-    ]))->name('api-docs.spec');
+    ]);
+
+    // Admin dashboard (Kalemon team).
+    Route::view('/docs', 'api-docs', ['specRoute' => 'api-docs.spec', 'title' => 'Admin'])->name('api-docs');
+    Route::get('/docs/openapi.yaml', $spec('openapi.yaml'))->name('api-docs.spec');
+
+    // School portal (schools, teachers, guardians, students): docs/openapi-school.yaml.
+    Route::view('/docs/school', 'api-docs', ['specRoute' => 'api-docs.school.spec', 'title' => 'School portal'])->name('api-docs.school');
+    Route::get('/docs/school/openapi.yaml', $spec('openapi-school.yaml'))->name('api-docs.school.spec');
 }
 
 /*

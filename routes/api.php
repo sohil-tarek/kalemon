@@ -17,4 +17,8 @@ Route::prefix('v1')
             ->name('platform.')
             ->middleware(['auth:sanctum', 'abilities:platform', 'active'])
             ->group(__DIR__.'/api/v1/platform.php');
+
+        Route::prefix('portal')
+            ->name('portal.')
+            ->group(__DIR__.'/api/v1/portal.php');
     });

@@ -163,6 +163,7 @@ All under `/api/v1`. Swagger tags in brackets. Content endpoints for divisions/u
 | School requests (4) | list (open first), show, complete (seats requests change seats), reject with note | Editors see content reports only; seats = owner |
 | Support tickets (6) | list/open/show/update/close, `GET /tickets/{id}/learner` | Rule 18: assignee only, while open, audited as `access` |
 | Badges [Platform · Badges] (7) `/badges` | list (filters status/type/visibility/search, sort by awarded_count), create, show, partial update, `PATCH /badges/{id}/status`, delete (soft), `POST /badges/upload-image` (square PNG/SVG ≥512px, ≤2MB, unsafe SVG refused) | Activate needs image+name+message+visibility (`BADGE_NOT_READY`, `meta.missing`); delete refused once earned (`BADGE_HAS_AWARDS`, disable instead); disabled = no new awards, earned kept (`badge_awards`). Owner + central editors write, owner deletes; audit metadata `{before, after}` |
+| School portal auth [Portal · Auth] (9) `/portal/auth` — **separate spec `docs/openapi-school.yaml`, Swagger at `/docs/school`** | one login for school admins/teachers/guardians/students (**no 2FA in the portal**), read + accept invitation, forgot/reset password, me (GET/PATCH), change password, logout | `meta.role` = dashboard to open, `meta.roles` = all roles (school account may have several schools). Team accounts refused (`USE_PLATFORM_LOGIN`); `SCHOOL_SUSPENDED`, `PORTAL_NO_ACCESS`. Tokens keep the `school` / `learner` ability. Emails link to `PORTAL_FRONTEND_URL`. `OpenApiSpecTest` checks `/portal/*` against the school spec and the rest against the admin spec |
 | Dashboard (1) | stats, course health, decision queue, recent activity | `DashboardQuery` |
 | Audit log (2) | list with filters + CSV export (UTF-8 BOM) | Owner only, immutable |
 
@@ -271,6 +272,7 @@ Assessment/import: `QUESTION_IN_USE QUESTION_STRUCTURE_INVALID EXAM_IN_USE EXAM_
 21. Swagger: content endpoints also shown under `Platform · Courses`.
 22. Course archive / restore / delete.
 23. Badge library (مكتبة الشارات): `badges` + `badge_awards` tables, CRUD + status + image upload.
+24. School portal started: `/api/v1/portal/auth/*` with its own Swagger (`/docs/school`). Next: the per-role APIs (`/portal/school`, `/portal/teacher`, `/portal/guardian`, `/portal/student`) from the UI file.
 
 ---
 

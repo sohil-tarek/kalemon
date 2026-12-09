@@ -2,6 +2,7 @@
 
 namespace App\Providers;
 
+use App\Models\User;
 use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Database\Eloquent\Model;
@@ -36,7 +37,7 @@ class AppServiceProvider extends ServiceProvider
 
         Password::defaults(fn (): Password => Password::min(8)->letters()->numbers());
 
-        ResetPassword::createUrlUsing(fn (object $user, string $token): string => rtrim(config('kalemon.frontend_url'), '/')
+        ResetPassword::createUrlUsing(fn (object $user, string $token): string => rtrim(config($user instanceof User && ! $user->isPlatformUser() ? 'kalemon.portal_frontend_url' : 'kalemon.frontend_url'), '/')
             .'/reset-password?token='.$token.'&email='.urlencode($user->email));
 
         RateLimiter::for('api', fn (Request $request): Limit => Limit::perMinute((int) config('kalemon.api_rate_limit_per_minute'))

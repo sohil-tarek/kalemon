@@ -126,4 +126,5 @@ return [
     'badge.updated' => ':actor عدّل الشارة :target',
     'badge.status_changed' => ':actor غيّر حالة الشارة :target',
     'badge.deleted' => ':actor حذف الشارة :target',
+    'portal.password_changed' => ':actor غيّر كلمة المرور',
 ];

@@ -198,4 +198,10 @@ return [
         'manabet' => 'منابت',
         'noor' => 'نور',
     ],
+    'portal_role' => [
+        'school_admin' => 'مدير المدرسة',
+        'teacher' => 'معلّم',
+        'guardian' => 'ولي أمر',
+        'student' => 'طالب',
+    ],
 ];

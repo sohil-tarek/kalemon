@@ -7,6 +7,12 @@ return [
     'frontend_url' => env('FRONTEND_URL', 'http://localhost:3000'),
 
     /*
+    | URL of the school portal app (schools, teachers, guardians, students). Their invitation and
+    | password-reset emails link here. Defaults to FRONTEND_URL.
+    */
+    'portal_frontend_url' => env('PORTAL_FRONTEND_URL', env('FRONTEND_URL', 'http://localhost:3000')),
+
+    /*
     | Invitation links expire after this many days (business rule 13).
     */
     'invitation_ttl_days' => (int) env('INVITATION_TTL_DAYS', 7),

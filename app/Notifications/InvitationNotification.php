@@ -32,7 +32,8 @@ class InvitationNotification extends Notification implements ShouldQueue
 
     public function toMail(object $notifiable): MailMessage
     {
-        $url = rtrim(config('kalemon.frontend_url'), '/').'/invitations/'.$this->token;
+        $base = $this->inviteeType === InviteeType::PlatformUser ? config('kalemon.frontend_url') : config('kalemon.portal_frontend_url');
+        $url = rtrim($base, '/').'/invitations/'.$this->token;
 
         return (new MailMessage)
             ->subject(__('mail.invitation.subject', ['app' => config('app.name')]))

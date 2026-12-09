@@ -126,4 +126,5 @@ return [
     'badge.updated' => ':actor changed the badge :target',
     'badge.status_changed' => ':actor changed the status of the badge :target',
     'badge.deleted' => ':actor deleted the badge :target',
+    'portal.password_changed' => ':actor changed their password',
 ];

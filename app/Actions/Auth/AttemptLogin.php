@@ -5,6 +5,7 @@ namespace App\Actions\Auth;
 use App\Enums\UserStatus;
 use App\Exceptions\BusinessRuleException;
 use App\Models\User;
+use Closure;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\Hash;
 
@@ -16,9 +17,12 @@ class AttemptLogin
     public function __construct(private IssueAccessToken $issueAccessToken) {}
 
     /**
+     * @param  (Closure(User): void)|null  $authorize  extra check before any token or challenge is given
+     *                                                 (the school portal refuses platform accounts)
+     * @param  bool  $twoFactor  false for the school portal, which has no 2FA step
      * @return array{user: User, token: string|null, challenge_token: string|null}
      */
-    public function handle(string $email, string $password, string $deviceName): array
+    public function handle(string $email, string $password, string $deviceName, ?Closure $authorize = null, bool $twoFactor = true): array
     {
         $user = User::query()->where('email', $email)->first();
 
@@ -32,7 +36,11 @@ class AttemptLogin
             UserStatus::Active => null,
         };
 
-        if ($user->hasTwoFactorEnabled()) {
+        if ($authorize !== null) {
+            $authorize($user);
+        }
+
+        if ($twoFactor && $user->hasTwoFactorEnabled()) {
             return ['user' => $user, 'token' => null, 'challenge_token' => $this->challengeFor($user)];
         }
 

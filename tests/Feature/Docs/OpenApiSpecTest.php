@@ -9,8 +9,9 @@ use Symfony\Component\Yaml\Yaml;
 use Tests\TestCase;
 
 /**
- * Keeps docs/openapi.yaml in step with routes/api: every API endpoint must be documented,
- * and the spec must not document endpoints that do not exist.
+ * Keeps the two specs in step with routes/api: every API endpoint must be documented, and a spec
+ * must not document endpoints that do not exist. /portal/* (school portal) lives in
+ * docs/openapi-school.yaml; everything else (admin dashboard) in docs/openapi.yaml.
  */
 class OpenApiSpecTest extends TestCase
 {
@@ -19,24 +20,36 @@ class OpenApiSpecTest extends TestCase
     {
         $this->get('/docs')->assertOk()->assertSee('swagger-ui', false);
         $this->get('/docs/openapi.yaml')->assertOk()->assertSee('openapi: 3.1.0', false);
+        $this->get('/docs/school')->assertOk()->assertSee('school\\/openapi.yaml', false);
+        $this->get('/docs/school/openapi.yaml')->assertOk()->assertSee('Kalemon School Portal API', false);
     }
 
     #[Test]
     public function every_api_route_is_documented_and_nothing_else_is(): void
     {
-        $documented = $this->documentedOperations();
         $routes = $this->apiOperations();
+        $portal = array_values(array_filter($routes, fn (string $operation): bool => $this->isPortal($operation)));
+        $admin = array_values(array_diff($routes, $portal));
 
-        $this->assertSame([], array_values(array_diff($routes, $documented)), 'These API routes are missing from docs/openapi.yaml.');
-        $this->assertSame([], array_values(array_diff($documented, $routes)), 'docs/openapi.yaml documents routes that do not exist.');
+        foreach (['openapi.yaml' => $admin, 'openapi-school.yaml' => $portal] as $file => $expected) {
+            $documented = $this->documentedOperations($file);
+
+            $this->assertSame([], array_values(array_diff($expected, $documented)), "These API routes are missing from docs/{$file}.");
+            $this->assertSame([], array_values(array_diff($documented, $expected)), "docs/{$file} documents routes that do not exist or belong to the other spec.");
+        }
+    }
+
+    private function isPortal(string $operation): bool
+    {
+        return Str::startsWith(Str::after($operation, ' '), '/portal/');
     }
 
     /**
      * @return list<string> e.g. "POST /platform/team/{}/suspend"
      */
-    private function documentedOperations(): array
+    private function documentedOperations(string $file): array
     {
-        $spec = Yaml::parseFile(base_path('docs/openapi.yaml'));
+        $spec = Yaml::parseFile(base_path('docs/'.$file));
         $operations = [];
 
         foreach ($spec['paths'] as $path => $item) {
