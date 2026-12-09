@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Api\V1\Platform\AuditLogController;
 use App\Http\Controllers\Api\V1\Platform\AxisController;
+use App\Http\Controllers\Api\V1\Platform\BadgeController;
 use App\Http\Controllers\Api\V1\Platform\Content\DivisionController;
 use App\Http\Controllers\Api\V1\Platform\Content\LessonController;
 use App\Http\Controllers\Api\V1\Platform\Content\LessonElementController;
@@ -201,6 +202,20 @@ Route::prefix('content-type-proposals')->name('content-type-proposals.')->contro
     Route::get('{proposal}', 'show')->name('show');
     Route::post('{proposal}/approve', 'approve')->name('approve');
     Route::post('{proposal}/reject', 'reject')->name('reject');
+});
+
+/*
+| Badge library (مكتبة الشارات).
+*/
+
+Route::prefix('badges')->name('badges.')->controller(BadgeController::class)->group(function (): void {
+    Route::get('/', 'index')->name('index');
+    Route::post('/', 'store')->name('store');
+    Route::post('upload-image', 'uploadImage')->name('upload-image');
+    Route::get('{badge}', 'show')->name('show')->whereNumber('badge');
+    Route::patch('{badge}', 'update')->name('update')->whereNumber('badge');
+    Route::patch('{badge}/status', 'status')->name('status')->whereNumber('badge');
+    Route::delete('{badge}', 'destroy')->name('destroy')->whereNumber('badge');
 });
 
 /*

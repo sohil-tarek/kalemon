@@ -122,4 +122,8 @@ return [
     'content.lesson_outcome_reordered' => ':actor أعاد ترتيب نواتج الدروس في :target',
     'content.vocabulary_item_reordered' => ':actor أعاد ترتيب المفردات في :target',
     'exam.unpublished' => ':actor أعاد الاختبار :target إلى مسودة',
+    'badge.created' => ':actor أضاف الشارة :target',
+    'badge.updated' => ':actor عدّل الشارة :target',
+    'badge.status_changed' => ':actor غيّر حالة الشارة :target',
+    'badge.deleted' => ':actor حذف الشارة :target',
 ];

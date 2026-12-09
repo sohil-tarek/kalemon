@@ -122,4 +122,8 @@ return [
     'content.lesson_outcome_reordered' => ':actor reordered lesson outcomes in :target',
     'content.vocabulary_item_reordered' => ':actor reordered vocabulary items in :target',
     'exam.unpublished' => ':actor moved the exam :target back to draft',
+    'badge.created' => ':actor added the badge :target',
+    'badge.updated' => ':actor changed the badge :target',
+    'badge.status_changed' => ':actor changed the status of the badge :target',
+    'badge.deleted' => ':actor deleted the badge :target',
 ];

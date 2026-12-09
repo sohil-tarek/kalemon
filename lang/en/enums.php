@@ -181,4 +181,21 @@ return [
         'access' => 'Access',
         'team' => 'Team',
     ],
+    'badge_type' => [
+        'effort' => 'Effort',
+        'learning_behavior' => 'Learning behavior',
+        'completion' => 'Completion',
+    ],
+    'badge_status' => [
+        'draft' => 'Draft',
+        'active' => 'Active',
+        'disabled' => 'Disabled',
+    ],
+    'badge_visibility' => [
+        'bareq' => 'Bareq',
+        'levels' => 'Levels',
+        'k12' => 'K-12',
+        'manabet' => 'Manabet',
+        'noor' => 'Noor',
+    ],
 ];

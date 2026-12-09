@@ -181,4 +181,21 @@ return [
         'access' => 'وصول',
         'team' => 'الفريق',
     ],
+    'badge_type' => [
+        'effort' => 'جهد',
+        'learning_behavior' => 'سلوك تعلّمي',
+        'completion' => 'إتمام',
+    ],
+    'badge_status' => [
+        'draft' => 'مسودة',
+        'active' => 'متاحة',
+        'disabled' => 'موقوفة',
+    ],
+    'badge_visibility' => [
+        'bareq' => 'بارق',
+        'levels' => 'المستويات',
+        'k12' => 'K-12',
+        'manabet' => 'منابت',
+        'noor' => 'نور',
+    ],
 ];

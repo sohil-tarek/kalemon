@@ -44,6 +44,8 @@ return [
         'OUTCOME_IN_USE' => 'This outcome is used by lesson outcomes, elements or questions; you can only archive it.',
         'REORDER_UNKNOWN_ITEMS' => 'Some of the items to reorder do not exist in this version.',
         'REORDER_MIXED_PARENTS' => 'All reordered items must share the same parent.',
+        'BADGE_HAS_AWARDS' => 'This badge was awarded to :count learner(s), so it cannot be deleted. Disable it instead.',
+        'BADGE_NOT_READY' => 'A badge needs an image, a name, a message and a visibility before it can be active. What is missing is in meta.missing.',
         'CONTENT_TYPE_IN_USE' => 'This content type is used by lesson elements; you can only archive it.',
         'MEDIA_IN_USE' => 'This file is used by vocabulary, questions or an import; it cannot be deleted.',
         'UNSUPPORTED_VIDEO_URL' => 'The video URL must be a YouTube or Vimeo link.',

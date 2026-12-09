@@ -162,6 +162,7 @@ All under `/api/v1`. Swagger tags in brackets. Content endpoints for divisions/u
 | Excel import (7) `/imports` | template download, upload + check report (by sheet/row/column), re-check, apply into a **new draft**, delete | Own xlsx reader; plan stored in `validation_report.plan` (hidden) |
 | School requests (4) | list (open first), show, complete (seats requests change seats), reject with note | Editors see content reports only; seats = owner |
 | Support tickets (6) | list/open/show/update/close, `GET /tickets/{id}/learner` | Rule 18: assignee only, while open, audited as `access` |
+| Badges [Platform · Badges] (7) `/badges` | list (filters status/type/visibility/search, sort by awarded_count), create, show, partial update, `PATCH /badges/{id}/status`, delete (soft), `POST /badges/upload-image` (square PNG/SVG ≥512px, ≤2MB, unsafe SVG refused) | Activate needs image+name+message+visibility (`BADGE_NOT_READY`, `meta.missing`); delete refused once earned (`BADGE_HAS_AWARDS`, disable instead); disabled = no new awards, earned kept (`badge_awards`). Owner + central editors write, owner deletes; audit metadata `{before, after}` |
 | Dashboard (1) | stats, course health, decision queue, recent activity | `DashboardQuery` |
 | Audit log (2) | list with filters + CSV export (UTF-8 BOM) | Owner only, immutable |
 
@@ -269,6 +270,7 @@ Assessment/import: `QUESTION_IN_USE QUESTION_STRUCTURE_INVALID EXAM_IN_USE EXAM_
 20. **Production 500 fix**: route bindings moved out of route files (route cache). Content-tree N+1 removal (`ContentPreloader`): a unit with lessons/elements/outcomes went from 79 to 22 queries; responses byte-identical.
 21. Swagger: content endpoints also shown under `Platform · Courses`.
 22. Course archive / restore / delete.
+23. Badge library (مكتبة الشارات): `badges` + `badge_awards` tables, CRUD + status + image upload.
 
 ---
 

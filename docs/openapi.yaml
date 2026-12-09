@@ -36,6 +36,8 @@ tags:
     description: "Content types (أنواع المحتوى) and their fields, and proposals for new ones. The whole team reads; the owner adds and changes; editors propose. The 6 core types are locked except for the courses they are available in (CORE_CONTENT_TYPE_LOCKED)."
   - name: Platform · Media
     description: "Media library (مكتبة الوسائط): images, audio, transcripts and Excel files, plus YouTube / Vimeo links. Used by vocabulary (image_media_id, audio_media_id), elements and questions. The team reads; the owner and central editors upload and delete."
+  - name: Platform · Badges
+    description: "مكتبة الشارات: badges learners earn. The team reads; the owner and central editors add, change and switch status; only the owner deletes. Every write is in the audit log with before/after values."
   - name: Platform · Question bank
     description: "The question bank (\u0628\u0646\u0643 \u0627\u0644\u0623\u0633\u0626\u0644\u0629) of a course: six question types, each linked to a lesson outcome. The team reads; the owner and central editors write."
   - name: Platform · Exams
@@ -2899,6 +2901,195 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '422': { $ref: '#/components/responses/UnprocessableEntity' }
 
+  # ───────────────────────────── Platform · Badges ─────────────────────────────
+  /platform/badges:
+    get:
+      tags: [Platform · Badges]
+      summary: "List badges"
+      description: "Newest first. Filters: filter[status], filter[type], filter[visibility] (any of, comma separated: `k12,noor`), filter[search] (Arabic/English name or Arabic message). Sorts: name_ar, created_at, updated_at, awarded_count (prefix `-` for descending). `awarded_count` = how many times the badge was earned."
+      operationId: listBadges
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+        - { name: 'filter[status]', in: query, schema: { type: string, enum: [draft, active, disabled] } }
+        - { name: 'filter[type]', in: query, schema: { type: string, enum: [effort, learning_behavior, completion] } }
+        - { name: 'filter[visibility]', in: query, schema: { type: string, example: 'bareq,levels' } }
+        - { name: 'filter[search]', in: query, schema: { type: string } }
+        - { name: sort, in: query, schema: { type: string, example: '-awarded_count' } }
+        - $ref: '#/components/parameters/PageNumber'
+        - $ref: '#/components/parameters/PageSize'
+      responses:
+        '200':
+          description: "A page of badges."
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  data: { type: array, items: { $ref: '#/components/schemas/BadgeResource' } }
+                  links: { $ref: '#/components/schemas/PaginationLinks' }
+                  meta: { $ref: '#/components/schemas/PaginationMeta' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    post:
+      tags: [Platform · Badges]
+      summary: "Add a badge (owner, central editors)"
+      description: "Starts as `draft`. Send `status: active` to activate at once; that needs `image_url` too (`422 BADGE_NOT_READY`, missing fields in `meta.missing`). Upload the image first with `POST /platform/badges/upload-image`."
+      operationId: createBadge
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: '#/components/schemas/BadgeInput'
+                - type: object
+                  required: [name_ar, message_ar, type, visibility]
+                  properties:
+                    status: { type: string, enum: [draft, active], default: draft }
+            example: { name_ar: "نجم المثابرة", name_en: "Persistence star", message_ar: "أحسنت! أكملت 7 أيام متتالية.", image_url: "https://kalemon.almotahidaeducation.com/storage/badges/2026/12/star.png", type: effort, visibility: [bareq, levels] }
+      responses:
+        '201':
+          description: "Created."
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/BadgeResource' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/UnprocessableEntity' }
+
+  /platform/badges/upload-image:
+    post:
+      tags: [Platform · Badges]
+      summary: "Upload a badge image"
+      description: "PNG or SVG only, square, at least 512×512, up to 2 MB. SVGs with scripts, event handlers or javascript: links are refused. Returns the public URL to send as `image_url`. Errors are `422` on `source.pointer = /file`."
+      operationId: uploadBadgeImage
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file: { type: string, format: binary }
+      responses:
+        '201':
+          description: "Stored."
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      image_url: { type: string, format: uri }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/UnprocessableEntity' }
+
+  /platform/badges/{badge}:
+    parameters:
+      - { name: badge, in: path, required: true, schema: { type: integer } }
+    get:
+      tags: [Platform · Badges]
+      summary: "View a badge"
+      operationId: showBadge
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+      responses:
+        '200':
+          description: "OK."
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/BadgeResource' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    patch:
+      tags: [Platform · Badges]
+      summary: "Change a badge (partial)"
+      description: "Send only what changes. `status` is refused here: use `PATCH /platform/badges/{badge}/status`. An active badge must stay complete (`422 BADGE_NOT_READY`)."
+      operationId: updateBadge
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/BadgeInput' }
+            example: { name_en: "Persistence star", image_url: null }
+      responses:
+        '200':
+          description: "OK."
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/BadgeResource' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/UnprocessableEntity' }
+    delete:
+      tags: [Platform · Badges]
+      summary: "Delete a badge nobody earned (owner only)"
+      description: "Soft delete. A badge earned at least once is refused with `409 BADGE_HAS_AWARDS` (`meta.awarded_count`, `meta.suggested_action = disable`): disable it instead. `data.meta.can.delete` is false in that case."
+      operationId: deleteBadge
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+      responses:
+        '204': { description: Deleted. }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+  /platform/badges/{badge}/status:
+    parameters:
+      - { name: badge, in: path, required: true, schema: { type: integer } }
+    patch:
+      tags: [Platform · Badges]
+      summary: "Activate, disable or return a badge to draft"
+      description: "`active` needs name_ar, message_ar, image_url and visibility (`422 BADGE_NOT_READY`, missing fields in `meta.missing`). `disabled` only stops new awards: badges already earned stay with the learners."
+      operationId: changeBadgeStatus
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [status]
+              properties:
+                status: { type: string, enum: [draft, active, disabled] }
+      responses:
+        '200':
+          description: "OK."
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/BadgeResource' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/UnprocessableEntity' }
+
   # ───────────────────────────── Platform · Media ─────────────────────────────
   /platform/media:
     get:
@@ -5215,6 +5406,50 @@ components:
               type: object
               properties:
                 review: { type: boolean }
+    BadgeInput:
+      type: object
+      properties:
+        name_ar: { type: string, minLength: 1, maxLength: 60, description: "Unique in the library." }
+        name_en: { type: [string, 'null'], maxLength: 60 }
+        message_ar: { type: string, minLength: 1, maxLength: 160 }
+        message_en: { type: [string, 'null'], maxLength: 160 }
+        image_url: { type: [string, 'null'], format: uri, maxLength: 500, description: "From POST /platform/badges/upload-image." }
+        type: { type: string, enum: [effort, learning_behavior, completion] }
+        visibility: { type: array, minItems: 1, items: { type: string, enum: [bareq, levels, k12, manabet, noor] } }
+    BadgeResource:
+      type: object
+      properties:
+        type: { type: string, example: badges }
+        id: { type: string }
+        attributes:
+          type: object
+          properties:
+            name_ar: { type: string }
+            name_en: { type: [string, 'null'] }
+            message_ar: { type: string }
+            message_en: { type: [string, 'null'] }
+            image_url: { type: [string, 'null'] }
+            type: { type: string, enum: [effort, learning_behavior, completion] }
+            type_label: { type: string, example: "جهد" }
+            visibility: { type: array, items: { type: string, enum: [bareq, levels, k12, manabet, noor] } }
+            visibility_labels: { type: array, items: { type: string } }
+            status: { type: string, enum: [draft, active, disabled] }
+            status_label: { type: string, example: "موقوفة" }
+            awarded_count: { type: integer, description: "How many times it was earned." }
+            missing_for_activation: { type: array, items: { type: string }, description: "Fields still empty that activation needs." }
+            created_by: { type: [integer, 'null'] }
+            created_at: { type: string, format: date-time }
+            updated_at: { type: string, format: date-time }
+        meta:
+          type: object
+          properties:
+            can:
+              type: object
+              properties:
+                update: { type: boolean }
+                activate: { type: boolean }
+                disable: { type: boolean }
+                delete: { type: boolean, description: "false for non-owners and for badges already earned" }
     MediaAssetResource:
       type: object
       properties:
