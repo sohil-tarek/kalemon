@@ -20,9 +20,10 @@ class AttemptLogin
      * @param  (Closure(User): void)|null  $authorize  extra check before any token or challenge is given
      *                                                 (the school portal refuses platform accounts)
      * @param  bool  $twoFactor  false for the school portal, which has no 2FA step
+     * @param  list<string>  $extraAbilities  added to the token (the portal role)
      * @return array{user: User, token: string|null, challenge_token: string|null}
      */
-    public function handle(string $email, string $password, string $deviceName, ?Closure $authorize = null, bool $twoFactor = true): array
+    public function handle(string $email, string $password, string $deviceName, ?Closure $authorize = null, bool $twoFactor = true, array $extraAbilities = []): array
     {
         $user = User::query()->where('email', $email)->first();
 
@@ -44,7 +45,7 @@ class AttemptLogin
             return ['user' => $user, 'token' => null, 'challenge_token' => $this->challengeFor($user)];
         }
 
-        return ['user' => $user, 'token' => $this->issueAccessToken->handle($user, $deviceName), 'challenge_token' => null];
+        return ['user' => $user, 'token' => $this->issueAccessToken->handle($user, $deviceName, $extraAbilities), 'challenge_token' => null];
     }
 
     private function challengeFor(User $user): string

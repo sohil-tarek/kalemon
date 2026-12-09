@@ -14,42 +14,77 @@ use App\Models\Learner;
 use App\Models\User;
 
 /**
- * Who may use the school portal and as what. A school account may hold several roles (admin in
- * one school, teacher in another); guardians and students have one.
+ * Who may use the school portal and as what. The login names the role (school_admin, teacher,
+ * guardian, student) and the account must hold it (ROLE_MISMATCH otherwise). The token then
+ * carries that role (`portal:<role>`), so later requests need only the token.
  *
+ * A school account may hold its role in several schools, so `roles` can have several entries.
  * Platform accounts are refused (USE_PLATFORM_LOGIN): they log in to the admin dashboard.
  */
 class PortalAccess
 {
     /**
-     * Throws when the account may not use the portal now.
+     * Throws when the account may not use the portal as this role now.
      */
-    public function authorize(User $user): void
+    public function authorize(User $user, PortalRole $role): void
     {
-        $this->roles($user);
+        $this->roles($user, $role);
     }
 
     /**
-     * The roles the account may act as, with their context.
+     * The role the current token was issued for, or null for a token without one.
+     */
+    public function roleOfToken(User $user): ?PortalRole
+    {
+        $abilities = $user->currentAccessToken()?->abilities ?? [];
+
+        foreach (PortalRole::cases() as $role) {
+            if (in_array($role->ability(), $abilities, true)) {
+                return $role;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * The entries of this role (one per school for school roles), with their context.
      *
      * @return list<array<string, mixed>>
      */
-    public function roles(User $user): array
+    public function roles(User $user, PortalRole $role): array
     {
-        return match ($user->type) {
-            UserType::Platform => throw BusinessRuleException::make('USE_PLATFORM_LOGIN', 403),
-            UserType::School => $this->schoolRoles($user),
-            UserType::Guardian => [$this->guardianRole($user)],
-            UserType::Learner => [$this->studentRole($user)],
+        if ($user->type === UserType::Platform) {
+            throw BusinessRuleException::make('USE_PLATFORM_LOGIN', 403);
+        }
+
+        if ($user->type !== $role->userType()) {
+            throw $this->mismatch($role);
+        }
+
+        return match ($role) {
+            PortalRole::SchoolAdmin => $this->schoolRoles($user, InstitutionRole::SchoolAdmin, $role),
+            PortalRole::Teacher => $this->schoolRoles($user, InstitutionRole::Teacher, $role),
+            PortalRole::Guardian => [$this->guardianRole($user)],
+            PortalRole::Student => [$this->studentRole($user)],
         };
     }
 
     /**
      * @return list<array<string, mixed>>
      */
-    private function schoolRoles(User $user): array
+    private function schoolRoles(User $user, InstitutionRole $institutionRole, PortalRole $role): array
     {
-        $memberships = $user->institutionMemberships()->with('institution:id,name,status')->orderBy('id')->get();
+        $memberships = $user->institutionMemberships()
+            ->where('role', $institutionRole)
+            ->with('institution:id,name,status')
+            ->orderBy('id')
+            ->get();
+
+        if ($memberships->isEmpty()) {
+            throw $this->mismatch($role);
+        }
+
         $active = $memberships->filter(fn (InstitutionMember $member): bool => $member->status === UserStatus::Active);
 
         if ($active->isEmpty()) {
@@ -63,8 +98,8 @@ class PortalAccess
         }
 
         return $open->map(fn (InstitutionMember $member): array => [
-            'role' => ($member->role === InstitutionRole::SchoolAdmin ? PortalRole::SchoolAdmin : PortalRole::Teacher)->value,
-            'role_label' => ($member->role === InstitutionRole::SchoolAdmin ? PortalRole::SchoolAdmin : PortalRole::Teacher)->label(),
+            'role' => $role->value,
+            'role_label' => $role->label(),
             'membership_id' => $member->id,
             'institution' => ['id' => $member->institution->id, 'name' => $member->institution->name],
         ])->values()->all();
@@ -111,5 +146,10 @@ class PortalAccess
             'learner_id' => $learner->id,
             'institution' => $learner->institution === null ? null : ['id' => $learner->institution->id, 'name' => $learner->institution->name],
         ];
+    }
+
+    private function mismatch(PortalRole $role): BusinessRuleException
+    {
+        return BusinessRuleException::make('ROLE_MISMATCH', 403, ['role' => $role->value], ['role' => $role->label()]);
     }
 }

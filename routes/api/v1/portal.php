@@ -17,7 +17,7 @@ Route::prefix('auth')->name('auth.')->controller(AuthController::class)->group(f
         Route::post('reset-password', 'resetPassword')->name('password.reset');
     });
 
-    Route::middleware(['auth:sanctum', 'ability:school,learner', 'active'])->group(function (): void {
+    Route::middleware(['auth:sanctum', 'ability:school,learner', 'active', 'portal.role'])->group(function (): void {
         Route::get('me', 'me')->name('me');
         Route::patch('me', 'updateProfile')->name('me.update');
         Route::put('password', 'changePassword')->name('password.change');

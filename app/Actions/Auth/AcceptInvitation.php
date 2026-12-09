@@ -28,9 +28,10 @@ class AcceptInvitation
     ) {}
 
     /**
+     * @param  list<string>  $extraAbilities  added to the token (the portal role)
      * @return array{user: User, token: string}
      */
-    public function handle(string $token, string $password, ?string $name, string $deviceName): array
+    public function handle(string $token, string $password, ?string $name, string $deviceName, array $extraAbilities = []): array
     {
         $invitation = $this->invitations->findUsable($token);
 
@@ -63,7 +64,7 @@ class AcceptInvitation
             return $user;
         });
 
-        return ['user' => $user, 'token' => $this->issueAccessToken->handle($user, $deviceName)];
+        return ['user' => $user, 'token' => $this->issueAccessToken->handle($user, $deviceName, $extraAbilities)];
     }
 
     private function userFor(Invitation $invitation): User

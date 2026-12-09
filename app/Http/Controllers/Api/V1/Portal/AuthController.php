@@ -6,6 +6,7 @@ use App\Actions\Auth\AcceptInvitation;
 use App\Actions\Auth\AttemptLogin;
 use App\Enums\AuditCategory;
 use App\Enums\InviteeType;
+use App\Enums\PortalRole;
 use App\Enums\UserStatus;
 use App\Enums\UserType;
 use App\Exceptions\BusinessRuleException;
@@ -13,9 +14,9 @@ use App\Http\Controllers\Api\V1\Auth\Concerns\RespondsWithToken;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Auth\AcceptInvitationRequest;
 use App\Http\Requests\Auth\ForgotPasswordRequest;
-use App\Http\Requests\Auth\LoginRequest;
 use App\Http\Requests\Auth\ResetPasswordRequest;
 use App\Http\Requests\Portal\ChangePasswordRequest;
+use App\Http\Requests\Portal\PortalLoginRequest;
 use App\Http\Requests\Portal\UpdateProfileRequest;
 use App\Http\Resources\UserResource;
 use App\Models\InstitutionMember;
@@ -34,7 +35,8 @@ use Illuminate\Support\Facades\Password;
 
 /**
  * Login and account endpoints of the school portal (داشبورد المدارس): school admins, teachers,
- * guardians and students. One login for everyone; `meta.role` tells the app which dashboard to open.
+ * guardians and students. One login for everyone: the app sends the role with email + password,
+ * the token carries that role (`portal:<role>`) and later requests need only the token.
  * Platform-team accounts are refused (USE_PLATFORM_LOGIN).
  */
 class AuthController extends Controller
@@ -44,19 +46,22 @@ class AuthController extends Controller
     public function __construct(private PortalAccess $access) {}
 
     /**
-     * Email + password. Returns a token and the roles. The portal has no 2FA step.
+     * Email + password + role. The account must hold that role (ROLE_MISMATCH). No 2FA step.
      */
-    public function login(LoginRequest $request, AttemptLogin $attemptLogin): JsonResponse
+    public function login(PortalLoginRequest $request, AttemptLogin $attemptLogin): JsonResponse
     {
+        $role = $request->role();
+
         $result = $attemptLogin->handle(
             $request->string('email')->lower()->value(),
             $request->string('password')->value(),
             $request->deviceName(),
-            fn (User $user) => $this->access->authorize($user),
+            fn (User $user) => $this->access->authorize($user, $role),
             twoFactor: false,
+            extraAbilities: [$role->ability()],
         );
 
-        return $this->portalResponse($result['user'], $result['token']);
+        return $this->portalResponse($result['user'], $role, $result['token']);
     }
 
     /**
@@ -64,7 +69,7 @@ class AuthController extends Controller
      */
     public function me(Request $request): JsonResponse
     {
-        return $this->portalResponse($request->user());
+        return $this->portalResponse($request->user(), $request->attributes->get('portal_role'));
     }
 
     public function updateProfile(UpdateProfileRequest $request): JsonResponse
@@ -72,7 +77,7 @@ class AuthController extends Controller
         $user = $request->user();
         $user->fill($request->validated())->save();
 
-        return $this->portalResponse($user);
+        return $this->portalResponse($user, $request->attributes->get('portal_role'));
     }
 
     /**
@@ -131,16 +136,17 @@ class AuthController extends Controller
 
     public function acceptInvitation(AcceptInvitationRequest $request, string $token, InvitationService $invitations, AcceptInvitation $acceptInvitation): JsonResponse
     {
-        $this->portalInvitation($token, $invitations);
+        $role = PortalRole::forInvitee($this->portalInvitation($token, $invitations)->invitee_type);
 
         $result = $acceptInvitation->handle(
             $token,
             $request->string('password')->value(),
             $request->filled('name') ? $request->string('name')->value() : null,
             $request->deviceName(),
+            [$role->ability()],
         );
 
-        return $this->portalResponse($result['user'], $result['token']);
+        return $this->portalResponse($result['user'], $role, $result['token']);
     }
 
     /**
@@ -198,17 +204,19 @@ class AuthController extends Controller
     }
 
     /**
-     * The user plus `meta.role` (the first role, the dashboard to open) and `meta.roles`.
+     * The user plus `meta.role` and `meta.roles` (that role's entries: one per school for
+     * school roles, with the children for a guardian).
      */
-    private function portalResponse(User $user, ?string $token = null, int $status = 200): JsonResponse
+    private function portalResponse(User $user, PortalRole $role, ?string $token = null, int $status = 200): JsonResponse
     {
-        $roles = $this->access->roles($user);
+        $roles = $this->access->roles($user, $role);
 
         return (new UserResource($user))
             ->additional(['meta' => array_filter([
                 'token' => $token,
                 'token_type' => $token === null ? null : 'Bearer',
-                'role' => $roles[0]['role'],
+                'role' => $role->value,
+                'role_label' => $role->label(),
                 'roles' => $roles,
             ], fn (mixed $value): bool => $value !== null)])
             ->response()

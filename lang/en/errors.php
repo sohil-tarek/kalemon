@@ -45,6 +45,7 @@ return [
         'REORDER_UNKNOWN_ITEMS' => 'Some of the items to reorder do not exist in this version.',
         'REORDER_MIXED_PARENTS' => 'All reordered items must share the same parent.',
         'USE_PLATFORM_LOGIN' => 'This is a Kalemon team account; log in to the admin dashboard.',
+        'ROLE_MISMATCH' => 'This account is not registered as :role. Pick the right user type.',
         'PORTAL_NO_ACCESS' => 'This account is not linked to an active school or learner.',
         'SCHOOL_SUSPENDED' => 'The school account is suspended. Contact the school administration.',
         'BADGE_HAS_AWARDS' => 'This badge was awarded to :count learner(s), so it cannot be deleted. Disable it instead.',

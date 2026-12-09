@@ -23,9 +23,9 @@ class PortalAuthTest extends TestCase
 {
     use RefreshDatabase;
 
-    private function login(string $email, string $password = 'password'): TestResponse
+    private function login(string $email, string $role = 'teacher', string $password = 'password'): TestResponse
     {
-        return $this->postJson('/api/v1/portal/auth/login', ['email' => $email, 'password' => $password, 'device_name' => 'school-web']);
+        return $this->postJson('/api/v1/portal/auth/login', ['email' => $email, 'password' => $password, 'role' => $role, 'device_name' => 'school-web']);
     }
 
     #[Test]
@@ -45,14 +45,14 @@ class PortalAuthTest extends TestCase
             ->assertJsonPath('meta.roles.0.institution.name', 'مدرسة النور')
             ->assertJsonPath('meta.token_type', 'Bearer');
 
-        $this->login($admin->user->email)->assertOk()->assertJsonPath('meta.role', 'school_admin');
+        $this->login($admin->user->email, 'school_admin')->assertOk()->assertJsonPath('meta.role', 'school_admin');
 
-        $this->login($student->user->email)
+        $this->login($student->user->email, 'student')
             ->assertOk()
             ->assertJsonPath('meta.role', 'student')
             ->assertJsonPath('meta.roles.0.learner_id', $student->id);
 
-        $this->login($guardian->email)
+        $this->login($guardian->email, 'guardian')
             ->assertOk()
             ->assertJsonPath('meta.role', 'guardian')
             ->assertJsonPath('meta.roles.0.children.0.name', 'يوسف');
@@ -73,16 +73,51 @@ class PortalAuthTest extends TestCase
     }
 
     #[Test]
-    public function a_school_account_with_two_schools_gets_both_roles(): void
+    public function the_role_must_match_the_account(): void
+    {
+        $member = InstitutionMember::factory()->admin()->create();
+        InstitutionMember::factory()->admin()->create(['user_id' => $member->user_id]);
+        InstitutionMember::factory()->create(['user_id' => $member->user_id]);
+
+        $this->login($member->user->email, 'school_admin')
+            ->assertOk()
+            ->assertJsonPath('meta.role', 'school_admin')
+            ->assertJsonCount(2, 'meta.roles');
+
+        $this->login($member->user->email, 'teacher')->assertOk()->assertJsonCount(1, 'meta.roles');
+
+        $this->login($member->user->email, 'guardian')
+            ->assertForbidden()
+            ->assertJsonPath('errors.0.code', 'ROLE_MISMATCH')
+            ->assertJsonPath('meta.role', 'guardian');
+
+        $teacherOnly = InstitutionMember::factory()->create();
+        $this->login($teacherOnly->user->email, 'school_admin')->assertForbidden()->assertJsonPath('errors.0.code', 'ROLE_MISMATCH');
+
+        $this->postJson('/api/v1/portal/auth/login', ['email' => $teacherOnly->user->email, 'password' => 'password'])
+            ->assertStatus(422)
+            ->assertJsonPath('errors.0.source.pointer', '/role');
+    }
+
+    #[Test]
+    public function the_token_carries_the_role(): void
     {
         $member = InstitutionMember::factory()->admin()->create();
         InstitutionMember::factory()->create(['user_id' => $member->user_id]);
 
-        $this->login($member->user->email)
+        $token = $this->login($member->user->email, 'teacher')->json('meta.token');
+        $this->assertContains('portal:teacher', $member->user->tokens()->sole()->abilities);
+
+        $this->app['auth']->forgetGuards();
+        $this->withToken($token)->getJson('/api/v1/portal/auth/me')
             ->assertOk()
-            ->assertJsonPath('meta.role', 'school_admin')
-            ->assertJsonCount(2, 'meta.roles')
-            ->assertJsonPath('meta.roles.1.role', 'teacher');
+            ->assertJsonPath('meta.role', 'teacher')
+            ->assertJsonCount(1, 'meta.roles');
+
+        // A school token without a portal role (e.g. from the admin login) is refused.
+        $plain = $member->user->createToken('old', ['school'])->plainTextToken;
+        $this->app['auth']->forgetGuards();
+        $this->withToken($plain)->getJson('/api/v1/portal/auth/me')->assertForbidden();
     }
 
     #[Test]
@@ -92,7 +127,7 @@ class PortalAuthTest extends TestCase
             ->assertForbidden()
             ->assertJsonPath('errors.0.code', 'USE_PLATFORM_LOGIN');
 
-        $this->login(User::factory()->owner()->create()->email, 'wrong')
+        $this->login(User::factory()->owner()->create()->email, 'teacher', 'wrong')
             ->assertStatus(422)
             ->assertJsonPath('errors.0.code', 'INVALID_CREDENTIALS');
 
@@ -103,7 +138,7 @@ class PortalAuthTest extends TestCase
         $this->login($suspendedMember->user->email)->assertForbidden()->assertJsonPath('errors.0.code', 'PORTAL_NO_ACCESS');
 
         $student = Learner::factory()->student()->create(['user_id' => User::factory()->learner()->create()->id, 'status' => LearnerStatus::Suspended]);
-        $this->login($student->user->email)->assertForbidden()->assertJsonPath('errors.0.code', 'ACCOUNT_SUSPENDED');
+        $this->login($student->user->email, 'student')->assertForbidden()->assertJsonPath('errors.0.code', 'ACCOUNT_SUSPENDED');
 
         $this->assertDatabaseCount('personal_access_tokens', 0);
     }
@@ -125,7 +160,7 @@ class PortalAuthTest extends TestCase
     public function me_profile_password_and_logout(): void
     {
         $member = InstitutionMember::factory()->create();
-        $other = $member->user->createToken('phone', ['school'])->plainTextToken;
+        $other = $member->user->createToken('phone', ['school', 'portal:teacher'])->plainTextToken;
         $token = $this->login($member->user->email)->json('meta.token');
 
         $this->withToken($token)->patchJson('/api/v1/portal/auth/me', ['name' => 'منى علي', 'locale' => 'en'])
@@ -226,6 +261,6 @@ class PortalAuthTest extends TestCase
             'token' => $resetToken, 'email' => $member->user->email, 'password' => 'newpass123', 'password_confirmation' => 'newpass123',
         ])->assertOk();
 
-        $this->login($member->user->email, 'newpass123')->assertOk();
+        $this->login($member->user->email, 'teacher', 'newpass123')->assertOk();
     }
 }

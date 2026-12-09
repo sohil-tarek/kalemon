@@ -3,6 +3,7 @@
 use App\Exceptions\ApiExceptionRenderer;
 use App\Http\Middleware\EnsureAccountIsActive;
 use App\Http\Middleware\EnsureCourseIsEditable;
+use App\Http\Middleware\EnsurePortalRole;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -26,6 +27,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'ability' => CheckForAnyAbility::class,
             'active' => EnsureAccountIsActive::class,
             'course.editable' => EnsureCourseIsEditable::class,
+            'portal.role' => EnsurePortalRole::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {

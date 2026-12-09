@@ -8,10 +8,12 @@ info:
 
     **Conventions** (same as the admin API):
     - Responses are **JSON:API** (`application/vnd.api+json`). Request bodies are plain JSON.
-    - Log in with **POST /portal/auth/login** (one login for everyone), then send `Authorization: Bearer <token>`.
-      In this page, click **Authorize** and paste the token.
-    - `meta.role` in the login answer says which dashboard to open: `school_admin`, `teacher`, `guardian` or `student`.
-      `meta.roles` lists every role of the account (a school account may be admin in one school and teacher in another).
+    - Log in with **POST /portal/auth/login** (one login for everyone) sending `email`, `password` and `role`
+      (`school_admin`, `teacher`, `guardian` or `student`). The token carries that role, so every later request
+      needs **only the token**: `Authorization: Bearer <token>`. In this page, click **Authorize** and paste it.
+      To switch role, log in again with the other role.
+    - `meta.roles` lists the entries of that role: one per school for school admins and teachers
+      (a teacher in two schools gets two), the children for a guardian, the school for a student.
     - Kalemon team accounts are refused here (`403 USE_PLATFORM_LOGIN`).
     - Accounts are created by invitation only: the Kalemon team invites school admins; school admins invite
       teachers, students and guardians. The email link opens `PORTAL_FRONTEND_URL/invitations/{token}`.
@@ -33,10 +35,11 @@ paths:
       - Portal · Auth
       summary: Log in (school admin, teacher, guardian or student)
       description: |
-        Email + password. Returns a Bearer token with `meta.role` (the dashboard to open) and `meta.roles`.
-        There is no two-factor step in the portal.
+        Email + password + the role the user picked. Returns a Bearer token that carries the role,
+        with `meta.role` and `meta.roles`. There is no two-factor step in the portal.
 
-        Refusals: `422 INVALID_CREDENTIALS`, `403 ACCOUNT_NOT_ACTIVATED` (invitation not accepted yet),
+        Refusals: `422 INVALID_CREDENTIALS`, `403 ROLE_MISMATCH` (the account does not hold this role;
+        `meta.role` = the role sent), `403 ACCOUNT_NOT_ACTIVATED` (invitation not accepted yet),
         `403 ACCOUNT_SUSPENDED`, `403 SCHOOL_SUSPENDED`, `403 PORTAL_NO_ACCESS` (no active school or learner),
         `403 USE_PLATFORM_LOGIN` (Kalemon team account). Rate limit: 5 per minute per email + IP.
       operationId: portalLogin
@@ -52,6 +55,7 @@ paths:
               required:
               - email
               - password
+              - role
               properties:
                 email:
                   type: string
@@ -60,6 +64,14 @@ paths:
                 password:
                   type: string
                   example: secret123
+                role:
+                  type: string
+                  enum:
+                  - school_admin
+                  - teacher
+                  - guardian
+                  - student
+                  example: teacher
                 device_name:
                   type: string
                   maxLength: 100
@@ -165,7 +177,8 @@ paths:
       tags:
       - Portal · Auth
       summary: Accept an invitation (set a password and log in)
-      description: 'Links are valid for 7 days. Password: at least 8 characters with letters and numbers.'
+      description: 'Links are valid for 7 days. Password: at least 8 characters with letters and numbers. The token gets the
+        invited role (teacher invitation → `teacher`, learner invitation → `student`, …).'
       operationId: portalAcceptInvitation
       security: []
       parameters:
@@ -280,9 +293,9 @@ paths:
     get:
       tags:
       - Portal · Auth
-      summary: The logged-in account and its roles
-      description: Same shape as login, without the token. Roles are checked again on every call (e.g. `403 SCHOOL_SUSPENDED`
-        if the school was suspended meanwhile).
+      summary: The logged-in account and its role
+      description: Same shape as login, without the token, for the role the token was issued for. Checked again on every call
+        (e.g. `403 SCHOOL_SUSPENDED` if the school was suspended meanwhile). A token without a portal role gets `403`.
       operationId: portalMe
       parameters:
       - $ref: '#/components/parameters/AcceptLanguage'
@@ -439,8 +452,8 @@ components:
       - platform_analytics
     PortalRoleEntry:
       type: object
-      description: 'One role of the account. Extra keys per role: school_admin / teacher → `membership_id`, `institution`;
-        guardian → `children`; student → `learner_id`, `institution` (null for independent learners).'
+      description: 'One entry of the role. Extra keys per role: school_admin / teacher → `membership_id`, `institution`; guardian
+        → `children`; student → `learner_id`, `institution` (null for independent learners).'
       properties:
         role:
           type: string
@@ -512,7 +525,10 @@ components:
               - teacher
               - guardian
               - student
-              description: The dashboard to open (the first of `roles`).
+              description: The role of this token (the one sent at login).
+            role_label:
+              type: string
+              example: معلّم
             roles:
               type: array
               items:
@@ -531,6 +547,7 @@ components:
             token: 12|aBcDeFgHiJkLmNoPqRsTuVwXyZ
             token_type: Bearer
             role: teacher
+            role_label: معلّم
             roles:
             - role: teacher
               role_label: معلّم
