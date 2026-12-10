@@ -97,6 +97,8 @@ return [
         'manage_staff' => 'Manage staff',
         'imports' => 'Imports',
         'groups' => 'Groups',
+        'reports_sensitive' => 'Sensitive reports (teachers and audit log)',
+        'report_schedules' => 'Schedule report emails',
         'approve_school_library' => 'Approve the school library',
         'schedule' => 'Schedule',
         'warnings' => 'Warnings',
@@ -107,6 +109,7 @@ return [
     'staff_export_sheet' => 'Staff',
     'staff_export_columns' => ['Name', 'Email', 'Role', 'Scope', 'Delegated permissions', 'Status', 'Last login', 'Date added', 'Source'],
     'group_attributes' => [
+        'grade_level' => 'grade',
         'course_id' => 'course',
         'name' => 'group name',
         'learning_mode' => 'learning mode',

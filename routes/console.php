@@ -14,3 +14,7 @@ Schedule::command('groups:archive-expired')->dailyAt('00:10');
 // Queued emails (invitations, email confirmations, credentials) are sent by the same cron that
 // runs the scheduler, so no separate queue worker is needed on the server.
 Schedule::command('queue:work --stop-when-empty --max-time=55 --tries=3')->everyMinute()->withoutOverlapping();
+
+// School reports: the daily progress rollup, and the scheduled report emails.
+Schedule::command('reports:snapshot-progress')->dailyAt('00:30');
+Schedule::command('reports:send-scheduled')->everyFiveMinutes()->withoutOverlapping();

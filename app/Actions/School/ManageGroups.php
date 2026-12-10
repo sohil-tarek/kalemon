@@ -44,6 +44,7 @@ class ManageGroups
                 'course_id' => $data['course_id'],
                 'name' => $data['name'],
                 'teaching_mode' => $data['teaching_mode'],
+                'grade_level' => $data['grade_level'] ?? null,
                 'duration_type' => $data['duration_type'] ?? GroupDuration::Permanent,
                 'expires_at' => ($data['duration_type'] ?? null) === GroupDuration::Temporary ? $data['expires_at'] : null,
                 'created_by' => request()->user()?->getKey(),
@@ -85,7 +86,7 @@ class ManageGroups
         }
 
         return DB::transaction(function () use ($group, $data, $school): array {
-            $group->fill(array_intersect_key($data, array_flip(['course_id', 'name', 'teaching_mode', 'duration_type', 'expires_at'])));
+            $group->fill(array_intersect_key($data, array_flip(['course_id', 'name', 'teaching_mode', 'grade_level', 'duration_type', 'expires_at'])));
             if ($group->duration_type === GroupDuration::Permanent) {
                 $group->expires_at = null;
             }

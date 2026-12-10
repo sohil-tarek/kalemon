@@ -97,6 +97,8 @@ return [
         'manage_staff' => 'إدارة الموظفين',
         'imports' => 'الاستيراد',
         'groups' => 'المجموعات',
+        'reports_sensitive' => 'التقارير الحساسة (المعلمون وسجل التدقيق)',
+        'report_schedules' => 'جدولة إرسال التقارير',
         'approve_school_library' => 'اعتماد مكتبة المدرسة',
         'schedule' => 'الجدول',
         'warnings' => 'الإنذارات',
@@ -107,6 +109,7 @@ return [
     'staff_export_sheet' => 'الموظفون',
     'staff_export_columns' => ['الاسم', 'البريد', 'الدور', 'النطاق', 'الصلاحيات المفوّضة', 'الحالة', 'آخر دخول', 'تاريخ الإضافة', 'المصدر'],
     'group_attributes' => [
+        'grade_level' => 'الصف الدراسي',
         'course_id' => 'الكورس',
         'name' => 'اسم المجموعة',
         'learning_mode' => 'نوع التعلم',

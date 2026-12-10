@@ -17,7 +17,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 /**
  * A class group inside a school (المجموعة).
  */
-#[Fillable(['institution_id', 'course_id', 'name', 'teaching_mode', 'duration_type', 'expires_at', 'archived_at', 'created_by'])]
+#[Fillable(['institution_id', 'course_id', 'name', 'teaching_mode', 'grade_level', 'duration_type', 'expires_at', 'archived_at', 'created_by'])]
 class LearnerGroup extends Model
 {
     /** @use HasFactory<LearnerGroupFactory> */
@@ -30,6 +30,7 @@ class LearnerGroup extends Model
     {
         return [
             'teaching_mode' => TeachingMode::class,
+            'grade_level' => 'integer',
             'duration_type' => GroupDuration::class,
             'expires_at' => 'date',
             'archived_at' => 'datetime',

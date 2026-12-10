@@ -7,6 +7,8 @@ use App\Http\Controllers\Api\V1\Portal\School\GroupController;
 use App\Http\Controllers\Api\V1\Portal\School\ParentBulkController;
 use App\Http\Controllers\Api\V1\Portal\School\ParentController;
 use App\Http\Controllers\Api\V1\Portal\School\ParentImportController;
+use App\Http\Controllers\Api\V1\Portal\School\ReportController;
+use App\Http\Controllers\Api\V1\Portal\School\ReportScheduleController;
 use App\Http\Controllers\Api\V1\Portal\School\SchoolInfoController;
 use App\Http\Controllers\Api\V1\Portal\School\StaffBulkController;
 use App\Http\Controllers\Api\V1\Portal\School\StaffController;
@@ -190,6 +192,25 @@ Route::prefix('school')->name('school.')
                 Route::post('export', 'export')->name('export')->middleware('school.can:'.P::GROUPS_EXPORT);
             });
         });
+        Route::prefix('reports')->name('reports.')->group(function (): void {
+            Route::prefix('schedules')->name('schedules.')->controller(ReportScheduleController::class)->middleware('school.can:'.P::REPORTS_SCHEDULE)->group(function (): void {
+                Route::get('/', 'index')->name('index');
+                Route::get('recipients', 'recipients')->name('recipients');
+                Route::post('/', 'store')->name('store');
+                Route::patch('{schedule}', 'update')->name('update')->whereNumber('schedule');
+                Route::post('{schedule}/pause', 'pause')->name('pause')->whereNumber('schedule');
+                Route::post('{schedule}/resume', 'resume')->name('resume')->whereNumber('schedule');
+                Route::delete('{schedule}', 'destroy')->name('destroy')->whereNumber('schedule');
+            });
+
+            Route::controller(ReportController::class)->middleware('school.can:'.P::REPORTS_VIEW)->group(function (): void {
+                Route::get('catalog', 'catalog')->name('catalog');
+                Route::get('filters', 'filters')->name('filters');
+                Route::get('{report}', 'show')->name('show')->where('report', 'R-\\d{2}');
+                Route::post('{report}/export', 'export')->name('export')->where('report', 'R-\\d{2}')->middleware('throttle:exports');
+            });
+        });
+
         Route::get('seats', [SchoolInfoController::class, 'seats'])->name('seats')->middleware('school.can:'.P::SCHOOL_VIEW);
         Route::get('courses', [SchoolInfoController::class, 'courses'])->name('courses')->middleware('school.can:'.P::SCHOOL_VIEW);
     });

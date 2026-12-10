@@ -33,6 +33,7 @@ class GroupRequest extends FormRequest
             'course_id' => [...$presence, 'integer', Rule::exists('institution_course', 'course_id')->where('institution_id', $schoolId)->where('is_enabled', true)],
             'name' => [...$presence, 'string', 'max:150', Rule::unique('learner_groups', 'name')->where('institution_id', $schoolId)->whereNull('archived_at')->ignore($this->route('group'))],
             'learning_mode' => [...$presence, Rule::in(['class', 'self', 'hybrid'])],
+            'grade_level' => ['sometimes', 'nullable', 'integer', 'between:1,12'],
             'lead_teacher_id' => $creating ? ['required', 'integer', $teacher] : ['sometimes', 'nullable', 'integer', $teacher],
             'assistant_teacher_id' => ['sometimes', 'nullable', 'integer', $teacher, 'different:lead_teacher_id'],
             'student_ids' => ['sometimes', 'array', 'max:500'],
@@ -55,7 +56,7 @@ class GroupRequest extends FormRequest
      */
     public function groupData(): array
     {
-        $data = $this->safe()->only(['course_id', 'name', 'lead_teacher_id', 'assistant_teacher_id', 'student_ids', 'expires_at']);
+        $data = $this->safe()->only(['course_id', 'name', 'grade_level', 'lead_teacher_id', 'assistant_teacher_id', 'student_ids', 'expires_at']);
 
         if ($this->has('learning_mode')) {
             $data['teaching_mode'] = TeachingMode::fromPortal($this->validated('learning_mode'));

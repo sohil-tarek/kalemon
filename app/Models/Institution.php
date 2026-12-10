@@ -19,7 +19,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 /**
  * A school that buys seats and switches courses on or off.
  */
-#[Fillable(['name', 'country_code', 'timezone', 'status', 'trial_ends_at', 'student_seats', 'teacher_seats', 'staff_seats', 'contract_start', 'contract_end', 'created_by'])]
+#[Fillable(['name', 'country_code', 'timezone', 'status', 'trial_ends_at', 'student_seats', 'teacher_seats', 'staff_seats', 'report_growth_threshold', 'report_weekly_days_target', 'contract_start', 'contract_end', 'created_by'])]
 class Institution extends Model
 {
     /**
@@ -48,6 +48,8 @@ class Institution extends Model
             'student_seats' => 'integer',
             'teacher_seats' => 'integer',
             'staff_seats' => 'integer',
+            'report_growth_threshold' => 'float',
+            'report_weekly_days_target' => 'integer',
         ];
     }
 

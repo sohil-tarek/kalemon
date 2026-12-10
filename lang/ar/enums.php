@@ -53,7 +53,7 @@ return [
     'teaching_mode' => [
         'self_paced' => 'ذاتي',
         'in_class' => 'داخل الفصل',
-        'hybrid' => 'هجين',
+        'hybrid' => 'مدمج',
     ],
     'enrollment_status' => [
         'active' => 'نشط',

@@ -57,6 +57,10 @@ tags:
     pending_email → (confirm email) → linked; disabled = turned off by this school (cut off at once). Delete only with no
     children and no activity (has ever logged in) — unlink first. Families link more children themselves with a one-time code
     per student.'
+- name: School · Reports
+  description: التقارير (/school/reports). Fixed reports R-30…R-36 (R-34 unused) with one shape (columns + rows), filters
+    shared by all, export, and scheduled email delivery to staff. Rows are groups / teachers, never single students; `null`
+    = «—». Supervisors see only their scope (courses / grades / stage via `grade_level` on groups).
 - name: School · Groups
   description: 'المجموعات (/school/groups): one course, a lead teacher (+ at most one assistant who only follows the students),
     a learning mode. One group per course per student: adding a student moves them out of their other group of that course.
@@ -4103,6 +4107,635 @@ paths:
           $ref: '#/components/responses/NotFound'
         '409':
           $ref: '#/components/responses/Conflict'
+  /portal/school/reports/catalog:
+    get:
+      tags:
+      - School · Reports
+      summary: Reports this member may open
+      description: |
+        The left list of the reports page. `is_default` = R-31 (opened first). R-34 is not used.
+
+        | report | permission |
+        |---|---|
+        | R-30 لوحة المدرسة, R-31 النمو اللغوي, R-32 الاستخدام, R-33 الحضور | `reports.view` (every staff member) |
+        | R-35 المعلمون | `reports.teachers` (delegation `reports_sensitive`) |
+        | R-36 سجل التدقيق | `reports.audit` (delegation `reports_sensitive`) |
+
+        Teachers have no reports page (403).
+      operationId: schoolReportCatalog
+      parameters:
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/InstitutionId'
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        type:
+                          type: string
+                          example: reports
+                        id:
+                          type: string
+                          example: R-31
+                        attributes:
+                          type: object
+                          properties:
+                            report_id:
+                              type: string
+                              example: R-31
+                            title:
+                              type: string
+                              example: النمو اللغوي
+                            description:
+                              type: string
+                              example: كم طالبًا تقدّم في كل مجموعة.
+                            is_default:
+                              type: boolean
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /portal/school/reports/filters:
+    get:
+      tags:
+      - School · Reports
+      summary: Options of the filter bar
+      description: 'Courses, groups and lead teachers already limited to the member''s scope (`is_scoped` = true for a supervisor
+        with a limited scope: show «نطاقك: …»). `pdf_available` = false → disable the PDF button.'
+      operationId: schoolReportFilters
+      parameters:
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/InstitutionId'
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      type:
+                        type: string
+                        example: report-filters
+                      id:
+                        type: string
+                      attributes:
+                        type: object
+                        properties:
+                          periods:
+                            type: array
+                            items:
+                              type: object
+                              properties:
+                                value:
+                                  type: string
+                                  example: last_30_days
+                                label:
+                                  type: string
+                                  example: آخر 30 يومًا
+                          default_period:
+                            type: string
+                            example: last_30_days
+                          courses:
+                            type: array
+                            items:
+                              type: object
+                              properties:
+                                id:
+                                  type: integer
+                                name:
+                                  type: string
+                          groups:
+                            type: array
+                            items:
+                              type: object
+                              properties:
+                                id:
+                                  type: integer
+                                name:
+                                  type: string
+                                course_id:
+                                  type: integer
+                          teachers:
+                            type: array
+                            items:
+                              type: object
+                              properties:
+                                id:
+                                  type: integer
+                                name:
+                                  type: string
+                          modes:
+                            type: array
+                            items:
+                              type: object
+                              properties:
+                                value:
+                                  type: string
+                                  example: hybrid
+                                label:
+                                  type: string
+                                  example: مدمج
+                          is_scoped:
+                            type: boolean
+                          pdf_available:
+                            type: boolean
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /portal/school/reports/{report}:
+    get:
+      tags:
+      - School · Reports
+      summary: One report (columns + rows)
+      description: |
+        One shape for every report: draw the table from `columns` (`type` says how to draw a cell) and `rows`.
+
+        **Product rule:** rows are groups / teachers / indicators — never single students, no student
+        averages, no ranking. `null` anywhere = show «—» (no data), never 0.
+
+        | `columns[].type` | cell value |
+        |---|---|
+        | `text`, `number`, `decimal`, `pct`, `datetime` | plain value |
+        | `link_group` | `{id, name}` → /school/students?filter[group]={id} |
+        | `link_teacher` | `{id, name}` → /school/teachers |
+        | `count_pct` | `{count, pct}` → «12 · 40%» |
+        | `indicator_value` | `{value, unit: count|pct}` (R-30) |
+        | `mode` | `class` / `hybrid` / `self` (labels from /filters) |
+        | `trend` | 8 weekly points, oldest first (`null` = no data) |
+        | `actor` | `{type: user|system, id?, name}` (R-36) |
+
+        Other fields: `applied_filters_label` (line under the filters, also printed in exports),
+        `subtitle_note` (R-32 target, R-35 grading target), `footnote`, `data_notes` (e.g. no attendance
+        data yet), `settings` (the school's growth threshold / weekly days target), `links`.
+
+        Data: learning days come from a daily activity log (one day per student who used the platform);
+        growth from a daily snapshot of each student's level position (`reports:snapshot-progress`, 00:30).
+        «تقدّموا نصف مستوى» = students whose position grew by ≥ the school threshold (0.5) in the period.
+        «دون الهدف» = students whose learning days a week < the school target (3).
+        Attendance (R-33) and grading time (R-35) return `null` until sessions and grading are recorded.
+        Results are cached 10 minutes (R-36: 30 seconds).
+      operationId: schoolShowReport
+      parameters:
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/InstitutionId'
+      - name: report
+        in: path
+        required: true
+        schema:
+          type: string
+          enum:
+          - R-30
+          - R-31
+          - R-32
+          - R-33
+          - R-35
+          - R-36
+      - name: period
+        in: query
+        schema:
+          type: string
+          enum:
+          - last_7_days
+          - last_30_days
+          - this_term
+          - this_year
+          default: last_30_days
+        description: this_term starts 1 Sep / 1 Feb; this_year 1 Sep. School timezone.
+      - name: course
+        in: query
+        schema:
+          type: string
+          example: all
+      - name: group
+        in: query
+        schema:
+          type: string
+          example: all
+      - name: teacher
+        in: query
+        schema:
+          type: string
+          example: all
+        description: Lead teacher id.
+      - name: mode
+        in: query
+        schema:
+          type: string
+          enum:
+          - all
+          - class
+          - hybrid
+          - self
+      - name: limit
+        in: query
+        schema:
+          type: integer
+          default: 10
+          maximum: 50
+        description: R-36 only.
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      type:
+                        type: string
+                        example: report-results
+                      id:
+                        type: string
+                        example: R-31
+                      attributes:
+                        type: object
+                        properties:
+                          report_id:
+                            type: string
+                            example: R-31
+                          title:
+                            type: string
+                            example: النمو اللغوي
+                          subtitle:
+                            type: string
+                          applied_filters:
+                            $ref: '#/components/schemas/ReportFilterValues'
+                          applied_filters_label:
+                            type: string
+                            example: آخر 30 يومًا · المدرسة كاملة
+                          period:
+                            type: object
+                            properties:
+                              from:
+                                type: string
+                                format: date
+                              to:
+                                type: string
+                                format: date
+                          columns:
+                            type: array
+                            items:
+                              type: object
+                              properties:
+                                key:
+                                  type: string
+                                  example: advanced
+                                label:
+                                  type: string
+                                  example: تقدّموا نصف مستوى فأكثر
+                                type:
+                                  type: string
+                                  example: count_pct
+                          rows:
+                            type: array
+                            items:
+                              type: object
+                              additionalProperties: true
+                            example:
+                            - group:
+                                id: 4
+                                name: بارق L1-أ
+                              courses: بارق
+                              students: 24
+                              advanced:
+                                count: 12
+                                pct: 50
+                              learning_days_weekly: 3.2
+                              trend:
+                              - 2.1
+                              - 2.4
+                              - 2.8
+                              - 3.0
+                              - 2.9
+                              - 3.1
+                              - 3.3
+                              - 3.2
+                          footnote:
+                            type: string
+                          data_notes:
+                            type: array
+                            items:
+                              type: string
+                          generated_at:
+                            type: string
+                            format: date-time
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /portal/school/reports/{report}/export:
+    post:
+      tags:
+      - School · Reports
+      summary: Export the report as shown (XLSX / PDF)
+      description: 'Same filters as the page. The file carries the filter line and the date. Built while you wait (reports
+        are small: groups/teachers). PDF needs the server''s PDF library: without it → 503 `PDF_NOT_AVAILABLE` (check `pdf_available`
+        in /filters). Audited. 10 per minute.'
+      operationId: schoolExportReport
+      parameters:
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/InstitutionId'
+      - name: report
+        in: path
+        required: true
+        schema:
+          type: string
+          example: R-31
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - format
+              properties:
+                format:
+                  type: string
+                  enum:
+                  - xlsx
+                  - pdf
+                filters:
+                  $ref: '#/components/schemas/ReportFilterValues'
+      responses:
+        '200':
+          description: The file.
+          content:
+            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
+              schema:
+                type: string
+                format: binary
+            application/pdf:
+              schema:
+                type: string
+                format: binary
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          description: PDF_NOT_AVAILABLE.
+  /portal/school/reports/schedules:
+    get:
+      tags:
+      - School · Reports
+      summary: Scheduled reports
+      description: Needs `reports.schedule` (school admin, full-permission staff, or delegation `report_schedules`). `meta.active_count`
+        for «الجدولات النشطة (n)».
+      operationId: schoolListReportSchedules
+      parameters:
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/InstitutionId'
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/ReportSchedule'
+                  meta:
+                    type: object
+                    properties:
+                      active_count:
+                        type: integer
+                      timezone:
+                        type: string
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      tags:
+      - School · Reports
+      summary: Schedule a report
+      description: |
+        The filters are stored as a snapshot (later page changes do not touch it). Recipients are active
+        staff only; each recipient receives the report as THEIR scope and permissions allow (one who may
+        not open it is skipped). A recipient who is disabled or removed is dropped at the next send;
+        with nobody left the schedule pauses itself (`paused_reason: no_recipients`). Audited.
+      operationId: schoolCreateReportSchedule
+      parameters:
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/InstitutionId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - $ref: '#/components/schemas/ReportScheduleInput'
+              - required:
+                - report_id
+                - frequency
+                - format
+                - send_at
+                - recipient_ids
+      responses:
+        '201':
+          description: Created.
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/ReportSchedule'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+  /portal/school/reports/schedules/recipients:
+    get:
+      tags:
+      - School · Reports
+      summary: Who can receive scheduled reports
+      description: Active staff of the school (never teachers or parents).
+      operationId: schoolReportRecipients
+      parameters:
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/InstitutionId'
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id:
+                          type: integer
+                        name:
+                          type: string
+                        email:
+                          type: string
+                        role:
+                          type: string
+                          example: coordinator
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /portal/school/reports/schedules/{schedule}:
+    patch:
+      tags:
+      - School · Reports
+      summary: Change a schedule
+      description: Any field of the input. Changing `frequency` needs a matching `send_at`. Sending `filters` takes a new
+        snapshot.
+      operationId: schoolUpdateReportSchedule
+      parameters:
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/InstitutionId'
+      - name: schedule
+        in: path
+        required: true
+        schema:
+          type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReportScheduleInput'
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/ReportSchedule'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+    delete:
+      tags:
+      - School · Reports
+      summary: Delete a schedule
+      operationId: schoolDeleteReportSchedule
+      parameters:
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/InstitutionId'
+      - name: schedule
+        in: path
+        required: true
+        schema:
+          type: integer
+      responses:
+        '204':
+          description: Deleted.
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /portal/school/reports/schedules/{schedule}/pause:
+    post:
+      tags:
+      - School · Reports
+      summary: Pause a schedule
+      operationId: schoolPauseReportSchedule
+      parameters:
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/InstitutionId'
+      - name: schedule
+        in: path
+        required: true
+        schema:
+          type: integer
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/ReportSchedule'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /portal/school/reports/schedules/{schedule}/resume:
+    post:
+      tags:
+      - School · Reports
+      summary: Resume a schedule
+      description: 409 `SCHEDULE_NO_RECIPIENTS` when none of its recipients is still active (edit recipients first).
+      operationId: schoolResumeReportSchedule
+      parameters:
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/InstitutionId'
+      - name: schedule
+        in: path
+        required: true
+        schema:
+          type: integer
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/ReportSchedule'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
 components:
   securitySchemes:
     bearerAuth:
@@ -4230,6 +4863,14 @@ components:
           - 'null'
           format: date
           description: Required when temporary; after today.
+        grade_level:
+          type:
+          - integer
+          - 'null'
+          minimum: 1
+          maximum: 12
+          description: School grade (1–12). Staff scoped by grade or stage see the groups of their grades (reports and lists);
+            a group without a grade is seen only by whole-school / course scopes.
     GroupResource:
       type: object
       properties:
@@ -4616,6 +5257,159 @@ components:
               institution:
                 id: 3
                 name: مدرسة النور
+    ReportFilterValues:
+      type: object
+      properties:
+        period:
+          type: string
+          enum:
+          - last_7_days
+          - last_30_days
+          - this_term
+          - this_year
+          default: last_30_days
+        course:
+          type:
+          - integer
+          - string
+          example: all
+        group:
+          type:
+          - integer
+          - string
+          example: all
+        teacher:
+          type:
+          - integer
+          - string
+          example: all
+        mode:
+          type: string
+          enum:
+          - all
+          - class
+          - hybrid
+          - self
+    ReportSchedule:
+      type: object
+      properties:
+        type:
+          type: string
+          example: report-schedules
+        id:
+          type: string
+          example: '3'
+        attributes:
+          type: object
+          properties:
+            report_id:
+              type: string
+              example: R-31
+            report_title:
+              type: string
+              example: النمو اللغوي
+            frequency:
+              type: string
+              enum:
+              - weekly
+              - monthly
+              - quarterly
+            format:
+              type: string
+              enum:
+              - pdf
+              - xlsx
+            send_at:
+              type: string
+              example: sunday_07:00
+            send_at_label:
+              type: string
+              example: الأحد 07:00
+            timezone:
+              type: string
+              example: Asia/Riyadh
+            recipients:
+              type: array
+              items:
+                type: object
+                properties:
+                  id:
+                    type: integer
+                  name:
+                    type: string
+            filters:
+              type: object
+              description: Snapshot taken when saved.
+            filters_label:
+              type: string
+              example: هذا الفصل الدراسي · المدرسة كاملة
+            status:
+              type: string
+              enum:
+              - active
+              - paused
+            paused_reason:
+              type:
+              - string
+              - 'null'
+              enum:
+              - manual
+              - no_recipients
+              - null
+            next_run_at:
+              type:
+              - string
+              - 'null'
+              format: date-time
+              description: null while paused.
+            last_run_at:
+              type:
+              - string
+              - 'null'
+              format: date-time
+    ReportScheduleInput:
+      type: object
+      properties:
+        report_id:
+          type: string
+          enum:
+          - R-30
+          - R-31
+          - R-32
+          - R-33
+          - R-35
+          - R-36
+        frequency:
+          type: string
+          enum:
+          - weekly
+          - monthly
+          - quarterly
+        format:
+          type: string
+          enum:
+          - pdf
+          - xlsx
+          description: If PDF is not available on the server the email carries XLSX.
+        send_at:
+          type: string
+          example: sunday_07:00
+          description: weekly → `<weekday>_HH:MM` (sunday…saturday); monthly / quarterly → `first_of_month` or `first_of_month_HH:MM`
+            (default 07:00). Quarterly = 1 Jan / Apr / Jul / Oct. School timezone.
+        recipient_ids:
+          type: array
+          minItems: 1
+          maxItems: 30
+          items:
+            type: integer
+          description: Active staff only (GET /portal/school/reports/schedules/recipients). Each gets what their own scope
+            and permissions allow.
+        use_current_filters:
+          type: boolean
+          default: true
+          description: false = the defaults (last 30 days, whole scope).
+        filters:
+          $ref: '#/components/schemas/ReportFilterValues'
     SchoolImportResource:
       type: object
       properties:

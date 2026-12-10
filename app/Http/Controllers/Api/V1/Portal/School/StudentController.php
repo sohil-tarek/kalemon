@@ -49,6 +49,8 @@ class StudentController extends Controller
             ->allowedFilters(
                 AllowedFilter::callback('search', fn (Builder $query, mixed $value) => $this->students->search($query, is_array($value) ? implode(',', $value) : (string) $value)),
                 AllowedFilter::callback('segment', fn (Builder $query, mixed $value) => $this->students->segment($query, (string) $value)),
+                // From the reports page (a group's link): the students of one group.
+                AllowedFilter::callback('group', fn (Builder $query, mixed $value) => $query->whereHas('groups', fn (Builder $g) => $g->whereKey((int) $value))),
                 AllowedFilter::callback('added', function (Builder $query, mixed $value): void {
                     if ($value === 'week') {
                         $this->students->addedThisWeek($query);

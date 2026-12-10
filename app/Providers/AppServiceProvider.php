@@ -45,5 +45,9 @@ class AppServiceProvider extends ServiceProvider
 
         RateLimiter::for('auth', fn (Request $request): Limit => Limit::perMinute(5)
             ->by(mb_strtolower((string) $request->input('email')).'|'.$request->ip()));
+
+        // Report files are built while the request waits: keep them few per person.
+        RateLimiter::for('exports', fn (Request $request): Limit => Limit::perMinute(10)
+            ->by($request->user()?->getKey() ?: $request->ip()));
     }
 }

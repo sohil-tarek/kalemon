@@ -24,4 +24,9 @@ return [
         'action' => 'Confirm my email',
         'expiry' => 'The link works for :days days.',
     ],
+    'scheduled_report' => [
+        'subject' => ':report — :school',
+        'greeting' => 'Hello,',
+        'intro' => 'Attached is the scheduled «:report» report.',
+    ],
 ];

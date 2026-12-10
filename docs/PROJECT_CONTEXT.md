@@ -278,6 +278,7 @@ Assessment/import: `QUESTION_IN_USE QUESTION_STRUCTURE_INVALID EXAM_IN_USE EXAM_
 22. Course archive / restore / delete.
 23. Badge library (مكتبة الشارات): `badges` + `badge_awards` tables, CRUD + status + image upload.
 24. School portal started: `/api/v1/portal/auth/*` with its own Swagger (`/docs/school`). Next: the per-role APIs (`/portal/school`, `/portal/teacher`, `/portal/guardian`, `/portal/student`) from the UI file.
+32. School portal · reports page (/school/reports): R-30…R-36 (R-34 unused) in one columns+rows shape, scope-aware (grade_level on groups), daily rollups (learner_activity_days on login/activity, learner_progress_days via `reports:snapshot-progress` 00:30), per-school thresholds (report_growth_threshold 0.5, report_weekly_days_target 3), XLSX/PDF export (PDF only if mpdf/mpdf is installed, else 503 PDF_NOT_AVAILABLE), scheduled email reports to staff (`reports:send-scheduled` every 5 min; disabled recipients dropped, empty → paused). Attendance and grading time return null until recorded.
 31. School portal · parents page (/school/parents), email confirmation for school-added guardians, one-time link codes, guardian dashboard route group.
 30. School portal · groups page (/school/groups) + scheduler command for expiring temporary groups.
 29. School portal · staff page (/school/staff) + portal role `staff` + platform `staff_seats`.

@@ -90,10 +90,18 @@ class SchoolPermissions
 
     public const SCHOOL_VIEW = 'school.view';
 
+    public const REPORTS_VIEW = 'reports.view';
+
+    public const REPORTS_TEACHERS = 'reports.teachers';
+
+    public const REPORTS_AUDIT = 'reports.audit';
+
+    public const REPORTS_SCHEDULE = 'reports.schedule';
+
     /**
      * What every staff member may do without any delegation (read-only).
      */
-    public const BASELINE = [self::STUDENTS_VIEW, self::TEACHERS_VIEW, self::STAFF_VIEW, self::PARENTS_VIEW, self::GROUPS_VIEW, self::SCHOOL_VIEW];
+    public const BASELINE = [self::STUDENTS_VIEW, self::TEACHERS_VIEW, self::STAFF_VIEW, self::PARENTS_VIEW, self::GROUPS_VIEW, self::SCHOOL_VIEW, self::REPORTS_VIEW];
 
     /**
      * Delegations the roles page can give (key → the permissions it opens). Keys are what the
@@ -106,6 +114,8 @@ class SchoolPermissions
         'manage_parents' => [self::PARENTS_CREATE, self::PARENTS_UPDATE, self::PARENTS_DISABLE, self::PARENTS_DELETE, self::PARENTS_EXPORT],
         'imports' => [self::STUDENTS_IMPORT, self::TEACHERS_IMPORT, self::STAFF_IMPORT, self::PARENTS_IMPORT],
         'groups' => [self::GROUPS_ASSIGN, self::GROUPS_CREATE, self::GROUPS_UPDATE, self::GROUPS_ARCHIVE, self::GROUPS_DELETE, self::GROUPS_EXPORT],
+        'reports_sensitive' => [self::REPORTS_TEACHERS, self::REPORTS_AUDIT],
+        'report_schedules' => [self::REPORTS_SCHEDULE],
         'approve_school_library' => [],
         'schedule' => [],
         'warnings' => [],

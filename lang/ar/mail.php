@@ -24,4 +24,9 @@ return [
         'action' => 'تأكيد البريد',
         'expiry' => 'الرابط صالح لمدة :days أيام.',
     ],
+    'scheduled_report' => [
+        'subject' => ':report — :school',
+        'greeting' => 'مرحبًا،',
+        'intro' => 'مرفق تقرير «:report» المجدول.',
+    ],
 ];
