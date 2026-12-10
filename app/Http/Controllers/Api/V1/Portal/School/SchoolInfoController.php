@@ -15,7 +15,7 @@ class SchoolInfoController extends Controller
 {
     /**
      * Student and teacher seats: used / limit / available. Read-only: only the Kalemon team
-     * changes seats (platform API: PATCH /platform/institutions/{id}). `?type=teacher|student`.
+     * changes seats (platform API: PATCH /platform/institutions/{id}). `?type=teacher|student|staff`.
      */
     public function seats(Request $request, TeacherQuery $teachers): JsonResponse
     {
@@ -24,6 +24,7 @@ class SchoolInfoController extends Controller
         $seats = [
             'teacher' => $teachers->seats($school),
             'student' => ['used' => $usedStudents, 'limit' => $school->student_seats, 'available' => max(0, $school->student_seats - $usedStudents)],
+            'staff' => ['used' => $school->usedStaffSeats(), 'limit' => $school->staff_seats, 'available' => max(0, $school->staff_seats - $school->usedStaffSeats())],
         ];
 
         $type = $request->query('type');

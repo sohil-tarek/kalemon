@@ -38,6 +38,7 @@ class CreateInstitution
                 'trial_ends_at' => $trialDays ? now()->addDays($trialDays)->toDateString() : null,
                 'student_seats' => $data['student_seats'],
                 'teacher_seats' => $data['teacher_seats'],
+                'staff_seats' => $data['staff_seats'] ?? 5,
                 'contract_start' => $data['contract_start'] ?? null,
                 'contract_end' => $data['contract_end'] ?? null,
                 'created_by' => request()->user()?->getKey(),
@@ -47,6 +48,7 @@ class CreateInstitution
                 'trial_days' => $trialDays,
                 'student_seats' => $institution->student_seats,
                 'teacher_seats' => $institution->teacher_seats,
+                'staff_seats' => $institution->staff_seats,
             ]);
 
             foreach (Course::query()->whereKey($data['course_ids'] ?? [])->get() as $course) {

@@ -3,6 +3,9 @@
 use App\Http\Controllers\Api\V1\Portal\AuthController;
 use App\Http\Controllers\Api\V1\Portal\School\GroupController;
 use App\Http\Controllers\Api\V1\Portal\School\SchoolInfoController;
+use App\Http\Controllers\Api\V1\Portal\School\StaffBulkController;
+use App\Http\Controllers\Api\V1\Portal\School\StaffController;
+use App\Http\Controllers\Api\V1\Portal\School\StaffImportController;
 use App\Http\Controllers\Api\V1\Portal\School\StudentBulkController;
 use App\Http\Controllers\Api\V1\Portal\School\StudentController;
 use App\Http\Controllers\Api\V1\Portal\School\StudentImportController;
@@ -40,7 +43,7 @@ Route::prefix('auth')->name('auth.')->controller(AuthController::class)->group(f
 | SchoolPermissions, the hook for the roles page.
 */
 Route::prefix('school')->name('school.')
-    ->middleware(['auth:sanctum', 'abilities:school', 'active', 'portal.role:school_admin', 'portal.school'])
+    ->middleware(['auth:sanctum', 'abilities:school', 'active', 'portal.role:school_admin,staff', 'portal.school'])
     ->group(function (): void {
         Route::prefix('students')->name('students.')->group(function (): void {
             Route::controller(StudentController::class)->group(function (): void {
@@ -90,6 +93,34 @@ Route::prefix('school')->name('school.')
             });
 
             Route::prefix('import')->name('import.')->controller(TeacherImportController::class)->middleware('school.can:'.P::TEACHERS_IMPORT)->group(function (): void {
+                Route::post('upload', 'upload')->name('upload');
+                Route::post('{import}/validate', 'validateFile')->name('validate')->whereNumber('import');
+                Route::post('{import}/commit', 'commit')->name('commit')->whereNumber('import');
+            });
+        });
+
+        Route::prefix('staff')->name('staff.')->group(function (): void {
+            Route::controller(StaffController::class)->group(function (): void {
+                Route::get('/', 'index')->name('index')->middleware('school.can:'.P::STAFF_VIEW);
+                Route::get('stats', 'stats')->name('stats')->middleware('school.can:'.P::STAFF_VIEW);
+                Route::get('generate-password', 'generatePassword')->name('generate-password')->middleware('school.can:'.P::STAFF_CREATE);
+                Route::post('/', 'store')->name('store')->middleware('school.can:'.P::STAFF_CREATE);
+                Route::get('{staff}', 'show')->name('show')->whereNumber('staff')->middleware('school.can:'.P::STAFF_VIEW);
+                Route::patch('{staff}', 'update')->name('update')->whereNumber('staff')->middleware('school.can:'.P::STAFF_UPDATE);
+                Route::post('{staff}/disable', 'disable')->name('disable')->whereNumber('staff')->middleware('school.can:'.P::STAFF_DISABLE);
+                Route::post('{staff}/enable', 'enable')->name('enable')->whereNumber('staff')->middleware('school.can:'.P::STAFF_DISABLE);
+                Route::delete('{staff}', 'destroy')->name('destroy')->whereNumber('staff')->middleware('school.can:'.P::STAFF_DELETE);
+            });
+
+            Route::prefix('bulk')->name('bulk.')->controller(StaffBulkController::class)->group(function (): void {
+                Route::post('change-scope', 'changeScope')->name('change-scope')->middleware('school.can:'.P::STAFF_UPDATE);
+                Route::post('enable', 'enable')->name('enable')->middleware('school.can:'.P::STAFF_DISABLE);
+                Route::post('disable', 'disable')->name('disable')->middleware('school.can:'.P::STAFF_DISABLE);
+                Route::post('delete', 'delete')->name('delete')->middleware('school.can:'.P::STAFF_DELETE);
+                Route::post('export', 'export')->name('export')->middleware('school.can:'.P::STAFF_EXPORT);
+            });
+
+            Route::prefix('import')->name('import.')->controller(StaffImportController::class)->middleware('school.can:'.P::STAFF_IMPORT)->group(function (): void {
                 Route::post('upload', 'upload')->name('upload');
                 Route::post('{import}/validate', 'validateFile')->name('validate')->whereNumber('import');
                 Route::post('{import}/commit', 'commit')->name('commit')->whereNumber('import');

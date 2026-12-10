@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Enums\InstitutionRole;
 use App\Enums\MemberSource;
+use App\Enums\StaffScopeType;
 use App\Enums\UserStatus;
 use Database\Factories\InstitutionMemberFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -15,7 +16,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 /**
  * A school admin or teacher inside one institution.
  */
-#[Fillable(['institution_id', 'user_id', 'role', 'status', 'is_supervisor', 'source', 'pending_grading_count'])]
+#[Fillable(['institution_id', 'user_id', 'role', 'status', 'is_supervisor', 'source', 'pending_grading_count', 'scope_type', 'scope_values', 'has_all_permissions', 'delegated_permissions'])]
 class InstitutionMember extends Model
 {
     /** @use HasFactory<InstitutionMemberFactory> */
@@ -32,7 +33,24 @@ class InstitutionMember extends Model
             'is_supervisor' => 'boolean',
             'source' => MemberSource::class,
             'pending_grading_count' => 'integer',
+            'scope_type' => StaffScopeType::class,
+            'scope_values' => 'array',
+            'has_all_permissions' => 'boolean',
+            'delegated_permissions' => 'array',
         ];
+    }
+
+    /**
+     * A school admin (principal) is made by the Kalemon team and holds every permission.
+     */
+    protected static function booted(): void
+    {
+        static::creating(function (self $member): void {
+            if ($member->role === InstitutionRole::SchoolAdmin) {
+                $member->has_all_permissions = true;
+                $member->source ??= MemberSource::PlatformPanel;
+            }
+        });
     }
 
     /**

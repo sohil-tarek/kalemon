@@ -29,6 +29,10 @@ class UpdateInstitution
             throw BusinessRuleException::make('SEATS_BELOW_USAGE', meta: ['field' => 'teacher_seats', 'used' => $institution->usedTeacherSeats()]);
         }
 
+        if (isset($changes['staff_seats']) && $changes['staff_seats'] < $institution->usedStaffSeats()) {
+            throw BusinessRuleException::make('SEATS_BELOW_USAGE', meta: ['field' => 'staff_seats', 'used' => $institution->usedStaffSeats()]);
+        }
+
         return DB::transaction(function () use ($institution, $changes): Institution {
             $institution->fill($changes);
             $dirty = array_keys($institution->getDirty());

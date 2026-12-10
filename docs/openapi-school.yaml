@@ -9,7 +9,8 @@ info:
     **Conventions** (same as the admin API):
     - Responses are **JSON:API** (`application/vnd.api+json`). Request bodies are plain JSON.
     - Log in with **POST /portal/auth/login** (one login for everyone) sending only `email` and `password`.
-      The answer says who logged in: `meta.role` = `school_admin`, `teacher`, `guardian` or `student`.
+      The answer says who logged in: `meta.role` = `school_admin`, `staff` (coordinators, supervisors, administrators —
+      same school dashboard, limited by `meta.roles[].permissions`), `teacher`, `guardian` or `student`.
       The token carries that role, so every later request needs **only the token**: `Authorization: Bearer <token>`.
       In this page, click **Authorize** and paste it.
     - `meta.roles` lists the entries of that role: one per school for school admins and teachers
@@ -27,6 +28,7 @@ info:
     |---|---|
     | `school_admin` | `admin@demo-school.kalemon.app` |
     | `teacher` | `teacher@demo-school.kalemon.app` |
+    | `staff` (coordinator) | `staff@demo-school.kalemon.app` |
     | `student` | `student@demo-school.kalemon.app` |
     | `guardian` | `parent@demo-school.kalemon.app` (two children) |
 servers:
@@ -43,6 +45,10 @@ tags:
   description: المعلمون (/school/teachers). Teachers with groups cannot be disabled or deleted (move their groups first).
     «معلم مسؤول» (`is_supervisor`) is a permission managed from this page, not the roles page. Teacher seats are read-only
     here.
+- name: School · Staff
+  description: الموظفون (/school/staff) — security-sensitive. Who has an account, their role and scope; permissions are only
+    shown here (set by the roles page). The principal is managed by the Kalemon admin panel only. No escalation, no acting
+    on yourself, always one active account with all permissions. Staff seats are set by Kalemon.
 - name: School · Groups
   description: The school's class groups (المجموعات).
 - name: School · Info
@@ -59,7 +65,7 @@ paths:
         Email + password. The role is found from the account and returned in `meta.role`
         (with `meta.roles`); the token carries it. There is no two-factor step in the portal.
 
-        A school account that is both an admin and a teacher logs in as `school_admin`.
+        A school account that is both an admin and a teacher logs in as `school_admin` (then `staff`, then `teacher`).
 
         Refusals: `422 INVALID_CREDENTIALS`, `403 ACCOUNT_NOT_ACTIVATED` (invitation not accepted yet),
         `403 ACCOUNT_SUSPENDED`, `403 SCHOOL_SUSPENDED`, `403 PORTAL_NO_ACCESS` (no active school or learner),
@@ -1781,8 +1787,8 @@ paths:
       tags:
       - School · Info
       summary: Seats (read-only)
-      description: 'Used / limit / available for teachers and students. Only the Kalemon team changes seats (admin API: `PATCH
-        /platform/institutions/{id}`). `?type=teacher` or `student` gives one.'
+      description: 'Used / limit / available for teachers, students and staff. Only the Kalemon team changes seats (admin
+        API: `PATCH /platform/institutions/{id}`). `?type=teacher`, `student` or `staff` gives one.'
       operationId: schoolSeats
       parameters:
       - $ref: '#/components/parameters/InstitutionId'
@@ -1793,6 +1799,7 @@ paths:
           enum:
           - teacher
           - student
+          - staff
       responses:
         '200':
           description: OK.
@@ -1817,6 +1824,8 @@ paths:
                             teacher:
                               $ref: '#/components/schemas/Seats'
                             student:
+                              $ref: '#/components/schemas/Seats'
+                            staff:
                               $ref: '#/components/schemas/Seats'
         '401':
           $ref: '#/components/responses/Unauthenticated'
@@ -1859,6 +1868,670 @@ paths:
           $ref: '#/components/responses/Unauthenticated'
         '403':
           $ref: '#/components/responses/Forbidden'
+  /portal/school/staff/stats:
+    get:
+      tags:
+      - School · Staff
+      summary: Staff page counters (KPIs)
+      description: '`full_permission_names` lists who holds all permissions (a security indicator). `seats` is read-only (set
+        by Kalemon).'
+      operationId: schoolStaffStats
+      parameters:
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/InstitutionId'
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      type:
+                        type: string
+                        example: staff-stats
+                      id:
+                        type: string
+                      attributes:
+                        type: object
+                        properties:
+                          total:
+                            type: integer
+                            example: 6
+                          distinct_roles:
+                            type: integer
+                            example: 4
+                          active:
+                            type: integer
+                            example: 5
+                          disabled:
+                            type: integer
+                            example: 0
+                          never_logged_in:
+                            type: integer
+                            example: 1
+                          full_permissions:
+                            type: integer
+                            example: 1
+                          full_permission_names:
+                            type: array
+                            items:
+                              type: string
+                            example:
+                            - أ. منى السيد
+                          added_last_7_days:
+                            type: integer
+                            example: 1
+                          seats:
+                            $ref: '#/components/schemas/Seats'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /portal/school/staff:
+    get:
+      tags:
+      - School · Staff
+      summary: List staff
+      description: |
+        | query | values |
+        |---|---|
+        | `filter[search]` | name, email or role («مشرف») |
+        | `filter[segment]` | `all`, `active`, `disabled`, `never` |
+        | `filter[added]` | `any`, `week` |
+        | `sort` | `name`, `-created_at` (newest, default), `role` (highest first) |
+        | `page[number]`, `page[size]` | |
+      operationId: schoolListStaff
+      parameters:
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/InstitutionId'
+      - name: filter[search]
+        in: query
+        schema:
+          type: string
+      - name: filter[segment]
+        in: query
+        schema:
+          type: string
+          enum:
+          - all
+          - active
+          - disabled
+          - never
+      - name: filter[added]
+        in: query
+        schema:
+          type: string
+          enum:
+          - any
+          - week
+      - name: sort
+        in: query
+        schema:
+          type: string
+          enum:
+          - name
+          - -name
+          - created_at
+          - -created_at
+          - role
+      - $ref: '#/components/parameters/PageNumber'
+      - $ref: '#/components/parameters/PageSize'
+      responses:
+        '200':
+          description: A page of staff.
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/StaffResource'
+                  links:
+                    $ref: '#/components/schemas/PaginationLinks'
+                  meta:
+                    $ref: '#/components/schemas/PaginationMeta'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      tags:
+      - School · Staff
+      summary: Add a staff member
+      description: |
+        Creates the login at once. **Refused**: `role: principal` (403 STAFF_MANAGED_BY_PLATFORM), a role above yours
+        (403 ROLE_ESCALATION), any `delegated_permissions` / `has_all_permissions` in the body (422 — permissions come from
+        the roles page only). Uses a staff seat (409 SEATS_EXCEEDED, `meta.type = staff`). Audited with role and scope.
+      operationId: schoolCreateStaff
+      parameters:
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/InstitutionId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - $ref: '#/components/schemas/StaffInput'
+              - type: object
+                required:
+                - full_name
+                - email
+                - password
+                - role
+            example:
+              full_name: د. عادل النجار
+              email: adel.n@alrowad.edu
+              password: Kalemon-1303
+              role: academic_supervisor
+              scope:
+                type: courses
+                values:
+                - 2
+      responses:
+        '201':
+          description: Created.
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/StaffResource'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+  /portal/school/staff/generate-password:
+    get:
+      tags:
+      - School · Staff
+      summary: Suggest a password (Kalemon-1303)
+      operationId: schoolGenerateStaffPassword
+      parameters:
+      - $ref: '#/components/parameters/InstitutionId'
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  meta:
+                    type: object
+                    properties:
+                      password:
+                        type: string
+                        example: Kalemon-1303
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /portal/school/staff/{staff}:
+    parameters:
+    - name: staff
+      in: path
+      required: true
+      schema:
+        type: integer
+    get:
+      tags:
+      - School · Staff
+      summary: Open a staff member
+      operationId: schoolShowStaff
+      parameters:
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/InstitutionId'
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/StaffResource'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    patch:
+      tags:
+      - School · Staff
+      summary: Change a staff member (partial)
+      description: Name, email, password, role, scope. Refused for the principal (403 STAFF_MANAGED_BY_PLATFORM), for someone
+        above you or a role above yours (403 ROLE_ESCALATION), and for changing your own role (409 CANNOT_ACT_ON_SELF). Role
+        and scope changes are audited with before / after.
+      operationId: schoolUpdateStaff
+      parameters:
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/InstitutionId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StaffInput'
+            example:
+              role: stage_supervisor
+              scope:
+                type: grades
+                values:
+                - 4
+                - 5
+                - 6
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/StaffResource'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+    delete:
+      tags:
+      - School · Staff
+      summary: Delete a staff member added by mistake
+      description: Only before the first login (409 STAFF_HAS_LOGGED_IN → disable). Never the principal (403), yourself (409
+        CANNOT_ACT_ON_SELF) or the last active account with all permissions (409 LAST_FULL_PERMISSIONS).
+      operationId: schoolDeleteStaff
+      parameters:
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/InstitutionId'
+      responses:
+        '204':
+          description: Deleted.
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /portal/school/staff/{staff}/disable:
+    parameters:
+    - name: staff
+      in: path
+      required: true
+      schema:
+        type: integer
+    post:
+      tags:
+      - School · Staff
+      summary: Disable a staff member
+      description: Cannot log in afterwards (logged out now). Refused for the principal (403), yourself (409 CANNOT_ACT_ON_SELF),
+        someone above you (403 ROLE_ESCALATION) and the last active account with all permissions (409 LAST_FULL_PERMISSIONS).
+      operationId: schoolDisableStaff
+      parameters:
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/InstitutionId'
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/StaffResource'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /portal/school/staff/{staff}/enable:
+    parameters:
+    - name: staff
+      in: path
+      required: true
+      schema:
+        type: integer
+    post:
+      tags:
+      - School · Staff
+      summary: Enable a disabled staff member
+      description: Needs a free staff seat (409 SEATS_EXCEEDED).
+      operationId: schoolEnableStaff
+      parameters:
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/InstitutionId'
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/StaffResource'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /portal/school/staff/bulk/change-scope:
+    post:
+      tags:
+      - School · Staff
+      summary: Change the scope of selected staff
+      description: Same protections as one by one (principal, escalation).
+      operationId: schoolBulkChangeStaffScope
+      parameters:
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/InstitutionId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - $ref: '#/components/schemas/StaffIds'
+              - type: object
+                required:
+                - scope
+                properties:
+                  scope:
+                    $ref: '#/components/schemas/StaffScope'
+      responses:
+        '200':
+          $ref: '#/components/responses/BulkResult'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+  /portal/school/staff/bulk/enable:
+    post:
+      tags:
+      - School · Staff
+      summary: Enable selected staff
+      description: 'Needs free seats; failures: seats_exceeded, managed_by_platform, role_escalation, self.'
+      operationId: schoolBulkEnableStaff
+      parameters:
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/InstitutionId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StaffIds'
+      responses:
+        '200':
+          $ref: '#/components/responses/BulkResult'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+  /portal/school/staff/bulk/disable:
+    post:
+      tags:
+      - School · Staff
+      summary: Disable selected staff (partial success)
+      description: 'Failures: managed_by_platform, role_escalation, self, last_full_permissions.'
+      operationId: schoolBulkDisableStaff
+      parameters:
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/InstitutionId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StaffIds'
+      responses:
+        '200':
+          $ref: '#/components/responses/BulkResult'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+  /portal/school/staff/bulk/delete:
+    post:
+      tags:
+      - School · Staff
+      summary: Delete selected staff (partial success)
+      description: 'Failures: has_logged_in, managed_by_platform, role_escalation, self, last_full_permissions.'
+      operationId: schoolBulkDeleteStaff
+      parameters:
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/InstitutionId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StaffIds'
+      responses:
+        '200':
+          $ref: '#/components/responses/BulkResult'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+  /portal/school/staff/bulk/export:
+    post:
+      tags:
+      - School · Staff
+      summary: Export selected staff (XLSX or CSV)
+      description: 'Visible columns only: name, email, role, scope, delegated permissions, status, last login, date added,
+        source.'
+      operationId: schoolBulkExportStaff
+      parameters:
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/InstitutionId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - $ref: '#/components/schemas/StaffIds'
+              - type: object
+                properties:
+                  format:
+                    type: string
+                    enum:
+                    - xlsx
+                    - csv
+                    default: xlsx
+      responses:
+        '200':
+          description: The file.
+          content:
+            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
+              schema:
+                type: string
+                format: binary
+            text/csv:
+              schema:
+                type: string
+                format: binary
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+  /portal/school/staff/import/upload:
+    post:
+      tags:
+      - School · Staff
+      summary: Import · 1. Upload a file
+      description: 'Same flow as students. Fields: `full_name`, `email`, `role` (required; key or Arabic label: منسق، مشرف
+        مرحلة، مشرف أكاديمي، إداري), `password`, `scope` (e.g. «المدرسة كاملة», «الصفوف 4-6», «المرحلة المتوسطة», «منهج بارق
+        · نور»; empty = whole school). A `permissions` column is recognised only to refuse rows that try to grant permissions;
+        the principal role is refused too. Source `csv_import`.'
+      operationId: schoolImportStaffUpload
+      parameters:
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/InstitutionId'
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required:
+              - file
+              properties:
+                file:
+                  type: string
+                  format: binary
+      responses:
+        '201':
+          description: Uploaded.
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/SchoolImportResource'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+  /portal/school/staff/import/{import}/validate:
+    parameters:
+    - name: import
+      in: path
+      required: true
+      schema:
+        type: integer
+    post:
+      tags:
+      - School · Staff
+      summary: Import · 2. Check row by row
+      operationId: schoolImportStaffValidate
+      parameters:
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/InstitutionId'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                mapping:
+                  type: object
+                  example:
+                    full_name: 0
+                    email: 1
+                    role: 2
+                    scope: 3
+                    password: null
+                    permissions: 4
+      responses:
+        '200':
+          description: Checked.
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/SchoolImportResource'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+  /portal/school/staff/import/{import}/commit:
+    parameters:
+    - name: import
+      in: path
+      required: true
+      schema:
+        type: integer
+    post:
+      tags:
+      - School · Staff
+      summary: Import · 3. Create the staff
+      description: Valid rows are created (no permissions), invalid rows skipped; generated passwords come back once in `meta.credentials`.
+      operationId: schoolImportStaffCommit
+      parameters:
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/InstitutionId'
+      responses:
+        '200':
+          description: Imported.
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/SchoolImportResource'
+                  meta:
+                    type: object
+                    properties:
+                      credentials:
+                        type: array
+                        items:
+                          type: object
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
 components:
   securitySchemes:
     bearerAuth:
@@ -1982,13 +2655,15 @@ components:
       - platform_analytics
     PortalRoleEntry:
       type: object
-      description: 'One entry of the role. Extra keys per role: school_admin / teacher → `membership_id`, `institution`; guardian
-        → `children`; student → `learner_id`, `institution` (null for independent learners).'
+      description: 'One entry of the role. Extra keys per role: school_admin / staff / teacher → `membership_id`, `institution`;
+        school_admin / staff → `staff_role`, `permissions`; guardian → `children`; student → `learner_id`, `institution` (null
+        for independent learners).'
       properties:
         role:
           type: string
           enum:
           - school_admin
+          - staff
           - teacher
           - guardian
           - student
@@ -2008,6 +2683,24 @@ components:
               type: integer
             name:
               type: string
+        staff_role:
+          type: string
+          enum:
+          - principal
+          - coordinator
+          - stage_supervisor
+          - academic_supervisor
+          - administrator
+          description: school_admin / staff only.
+        staff_role_label:
+          type: string
+          example: مشرف أكاديمي
+        permissions:
+          type: array
+          items:
+            type: string
+          description: 'school_admin / staff only: what this account may do in the school dashboard (e.g. students.view, staff.create).
+            Hide what is missing.'
         children:
           type: array
           items:
@@ -2052,10 +2745,12 @@ components:
               type: string
               enum:
               - school_admin
+              - staff
               - teacher
               - guardian
               - student
-              description: Who logged in; the token keeps this role.
+              description: Who logged in; the token keeps this role. `staff` opens the school dashboard with the permissions
+                in `roles[].permissions`.
             role_label:
               type: string
               example: معلّم
@@ -2101,6 +2796,7 @@ components:
               enum:
               - students
               - teachers
+              - staff
             original_name:
               type: string
             status:
@@ -2204,6 +2900,171 @@ components:
         available:
           type: integer
           example: 1
+    StaffIds:
+      type: object
+      required:
+      - staff_ids
+      properties:
+        staff_ids:
+          type: array
+          items:
+            type: integer
+          minItems: 1
+          maxItems: 500
+    StaffInput:
+      type: object
+      properties:
+        full_name:
+          type: string
+          maxLength: 150
+        email:
+          type: string
+          format: email
+          maxLength: 190
+        password:
+          type: string
+          minLength: 8
+          description: 'Required when adding (suggestion: GET …/staff/generate-password).'
+        role:
+          type: string
+          enum:
+          - coordinator
+          - stage_supervisor
+          - academic_supervisor
+          - administrator
+          description: '`principal` is refused (403 STAFF_MANAGED_BY_PLATFORM). No role above your own (403 ROLE_ESCALATION).'
+        scope:
+          $ref: '#/components/schemas/StaffScope'
+    StaffResource:
+      type: object
+      properties:
+        type:
+          type: string
+          example: staff
+        id:
+          type: string
+        attributes:
+          type: object
+          properties:
+            full_name:
+              type: string
+              example: د. عادل النجار
+            email:
+              type: string
+              example: adel.n@alrowad.edu
+            avatar_initial:
+              type: string
+              example: ع
+            role:
+              type: string
+              enum:
+              - principal
+              - coordinator
+              - stage_supervisor
+              - academic_supervisor
+              - administrator
+            role_label:
+              type: string
+              example: مشرف أكاديمي
+            scope:
+              type: object
+              properties:
+                type:
+                  type: string
+                  enum:
+                  - whole_school
+                  - grades
+                  - stage
+                  - courses
+                values:
+                  type: array
+                  items: {}
+                label:
+                  type: string
+                  example: منهج بارق
+                value_labels:
+                  type: array
+                  items:
+                    type: string
+            delegated_permissions:
+              type: array
+              description: Read-only here (set by the roles page). Enforced by `key`.
+              items:
+                type: object
+                properties:
+                  key:
+                    type: string
+                    example: approve_school_library
+                  label:
+                    type: string
+                    example: اعتماد مكتبة المدرسة
+            has_all_permissions:
+              type: boolean
+            status:
+              type: string
+              enum:
+              - active
+              - disabled
+              - never_logged_in
+            last_login_at:
+              type:
+              - string
+              - 'null'
+              format: date-time
+            created_at:
+              type: string
+              format: date-time
+            source:
+              type: string
+              enum:
+              - manual
+              - csv_import
+              - platform_panel
+              - invite
+            is_new:
+              type: boolean
+        meta:
+          type: object
+          properties:
+            can:
+              type: object
+              description: Use these to hide / grey out the buttons. The server refuses the same actions anyway.
+              properties:
+                update:
+                  type: boolean
+                change_role:
+                  type: boolean
+                disable:
+                  type: boolean
+                enable:
+                  type: boolean
+                delete:
+                  type: boolean
+            managed_by_platform:
+              type: boolean
+              description: 'true for the principal: no edit / disable / delete from the portal.'
+    StaffScope:
+      type: object
+      required:
+      - type
+      description: |
+        Structured scope:
+        `{type: whole_school}` · `{type: grades, values: [4, 5, 6]}` (1–12) · `{type: stage, values: [middle]}`
+        (kindergarten, primary, middle, secondary) · `{type: courses, values: [course ids]}` (from GET /portal/school/courses).
+      properties:
+        type:
+          type: string
+          enum:
+          - whole_school
+          - grades
+          - stage
+          - courses
+        values:
+          type: array
+          items:
+            oneOf:
+            - type: integer
+            - type: string
     StudentIds:
       type: object
       required:
@@ -2556,8 +3417,8 @@ components:
           schema:
             $ref: '#/components/schemas/ErrorDocument'
     BulkResult:
-      description: 'Partial success: what was done and what was not, with the reason (`not_found` = not a student of this
-        school, `has_logged_in` = cannot be deleted).'
+      description: 'Partial success: what was done and what was not, with the reason (e.g. `not_found` = not in this school,
+        `has_logged_in` = cannot be deleted).'
       content:
         application/vnd.api+json:
           schema:
@@ -2582,6 +3443,13 @@ components:
                           enum:
                           - not_found
                           - has_logged_in
+                          - has_groups
+                          - disabled
+                          - managed_by_platform
+                          - role_escalation
+                          - self
+                          - last_full_permissions
+                          - seats_exceeded
                         message:
                           type: string
     Conflict:

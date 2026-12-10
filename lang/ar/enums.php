@@ -26,6 +26,10 @@ return [
     'institution_role' => [
         'school_admin' => 'مدير المدرسة',
         'teacher' => 'معلّم',
+        'coordinator' => 'منسق',
+        'stage_supervisor' => 'مشرف مرحلة',
+        'academic_supervisor' => 'مشرف أكاديمي',
+        'administrator' => 'إداري',
     ],
     'invitee_type' => [
         'platform_user' => 'عضو فريق المنصة',
@@ -203,9 +207,11 @@ return [
         'teacher' => 'معلّم',
         'guardian' => 'ولي أمر',
         'student' => 'طالب',
+        'staff' => 'موظف',
     ],
     'student_source' => ['manual' => 'يدوي', 'import' => 'استيراد'],
     'guardian_link_status' => ['invited' => 'تمت الدعوة', 'linked' => 'مربوط'],
     'student_import_status' => ['uploaded' => 'مرفوع', 'validated' => 'جاهز للاستيراد', 'failed_validation' => 'فيه أخطاء', 'imported' => 'تم الاستيراد'],
-    'member_source' => ['manual' => 'يدوي', 'invite' => 'دعوة', 'csv_import' => 'استيراد CSV'],
+    'member_source' => ['manual' => 'يدوي', 'invite' => 'دعوة', 'csv_import' => 'استيراد CSV', 'platform_panel' => 'من لوحة المنصة'],
+    'staff_scope_type' => ['whole_school' => 'المدرسة كاملة', 'grades' => 'صفوف', 'stage' => 'مرحلة', 'courses' => 'كورسات'],
 ];

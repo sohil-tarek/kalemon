@@ -3673,6 +3673,7 @@ paths:
                 timezone: { type: string, example: Asia/Dubai }
                 student_seats: { type: integer, minimum: 1 }
                 teacher_seats: { type: integer, minimum: 1 }
+                staff_seats: { type: integer, minimum: 0, description: "Seats for school staff (coordinators, supervisors, administrators; not the principal). Never below the staff in use (SEATS_BELOW_USAGE)." }
                 contract_start: { type: string, format: date }
                 contract_end: { type: string, format: date }
                 trial_ends_at: { type: [string, 'null'], format: date }
@@ -4989,8 +4990,10 @@ components:
             trial_ends_at: { type: [string, 'null'], format: date }
             student_seats: { type: integer, example: 320 }
             teacher_seats: { type: integer, example: 20 }
+            staff_seats: { type: integer, example: 5 }
             used_student_seats: { type: integer, example: 286 }
             used_teacher_seats: { type: integer, example: 14 }
+            used_staff_seats: { type: integer, example: 3 }
             groups_count: { type: integer, example: 12 }
             enabled_courses_count: { type: integer, example: 2 }
             contract_start: { type: [string, 'null'], format: date, example: '2027-01-01' }
@@ -5036,6 +5039,7 @@ components:
         timezone: { type: string, example: Asia/Dubai }
         student_seats: { type: integer, minimum: 1, example: 320 }
         teacher_seats: { type: integer, minimum: 1, example: 20 }
+        staff_seats: { type: integer, minimum: 0, default: 5, example: 5, description: "Optional (default 5)." }
         contract_start: { type: string, format: date, example: '2027-01-01' }
         contract_end: { type: string, format: date, example: '2027-12-31' }
         trial:

@@ -18,6 +18,7 @@ class UpdateInstitutionRequest extends FormRequest
             'timezone' => ['sometimes', 'required', 'string', 'timezone:all'],
             'student_seats' => ['sometimes', 'required', 'integer', 'min:1', 'max:100000'],
             'teacher_seats' => ['sometimes', 'required', 'integer', 'min:1', 'max:10000'],
+            'staff_seats' => ['sometimes', 'required', 'integer', 'min:0', 'max:10000'],
             'contract_start' => ['sometimes', 'required', 'date_format:Y-m-d'],
             'contract_end' => ['sometimes', 'required', 'date_format:Y-m-d', Rule::when(
                 $this->has('contract_start'),

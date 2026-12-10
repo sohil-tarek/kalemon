@@ -19,7 +19,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 /**
  * A school that buys seats and switches courses on or off.
  */
-#[Fillable(['name', 'country_code', 'timezone', 'status', 'trial_ends_at', 'student_seats', 'teacher_seats', 'contract_start', 'contract_end', 'created_by'])]
+#[Fillable(['name', 'country_code', 'timezone', 'status', 'trial_ends_at', 'student_seats', 'teacher_seats', 'staff_seats', 'contract_start', 'contract_end', 'created_by'])]
 class Institution extends Model
 {
     /**
@@ -47,6 +47,7 @@ class Institution extends Model
             'contract_end' => 'date',
             'student_seats' => 'integer',
             'teacher_seats' => 'integer',
+            'staff_seats' => 'integer',
         ];
     }
 
@@ -133,6 +134,9 @@ class Institution extends Model
             'members as used_teacher_seats_count' => fn (Builder $members) => $members
                 ->where('role', InstitutionRole::Teacher)
                 ->whereIn('status', self::SEAT_MEMBER_STATUSES),
+            'members as used_staff_seats_count' => fn (Builder $members) => $members
+                ->whereIn('role', InstitutionRole::assignableStaff())
+                ->whereIn('status', self::SEAT_MEMBER_STATUSES),
             'groups',
             'courses as enabled_courses_count' => fn (Builder $courses) => $courses->where('institution_course.is_enabled', true),
         ]);
@@ -153,6 +157,17 @@ class Institution extends Model
     {
         return $this->members()
             ->where('role', InstitutionRole::Teacher)
+            ->whereIn('status', self::SEAT_MEMBER_STATUSES)
+            ->count();
+    }
+
+    /**
+     * Staff (not the principal, not teachers) that count against `staff_seats`.
+     */
+    public function usedStaffSeats(): int
+    {
+        return $this->members()
+            ->whereIn('role', InstitutionRole::assignableStaff())
             ->whereIn('status', self::SEAT_MEMBER_STATUSES)
             ->count();
     }

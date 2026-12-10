@@ -8,8 +8,13 @@ use App\Models\InstitutionMember;
 /**
  * The one place that answers "may this school member do X?" in the school portal.
  *
- * Hook for the roles page (/school/roles): for now a school admin may do everything and a
- * teacher nothing here. When school roles are stored, only this class changes.
+ * - The school admin (principal) and anyone with `has_all_permissions`: everything.
+ * - Teachers: nothing here (they have their own dashboard).
+ * - Other staff: a read-only baseline, plus what is delegated to them (`delegated_permissions`,
+ *   keys of DELEGATIONS). The roles page (/school/roles) will set the delegations; the staff page
+ *   only shows them and never grants them.
+ * - Exception by design: «معلم مسؤول» is read from the teacher's own `is_supervisor` field
+ *   (set on the teachers page), see isSupervisor().
  */
 class SchoolPermissions
 {
@@ -41,15 +46,86 @@ class SchoolPermissions
 
     public const TEACHERS_EXPORT = 'teachers.export';
 
+    public const STAFF_VIEW = 'staff.view';
+
+    public const STAFF_CREATE = 'staff.create';
+
+    public const STAFF_UPDATE = 'staff.update';
+
+    public const STAFF_DISABLE = 'staff.disable';
+
+    public const STAFF_DELETE = 'staff.delete';
+
+    public const STAFF_IMPORT = 'staff.import';
+
+    public const STAFF_EXPORT = 'staff.export';
+
     public const GROUPS_VIEW = 'groups.view';
 
     public const GROUPS_ASSIGN = 'groups.assign';
 
     public const SCHOOL_VIEW = 'school.view';
 
+    /**
+     * What every staff member may do without any delegation (read-only).
+     */
+    public const BASELINE = [self::STUDENTS_VIEW, self::TEACHERS_VIEW, self::STAFF_VIEW, self::GROUPS_VIEW, self::SCHOOL_VIEW];
+
+    /**
+     * Delegations the roles page can give (key → the permissions it opens). Keys are what the
+     * staff page shows as «الصلاحيات المفوّضة». Some open pages not built yet (empty for now).
+     */
+    public const DELEGATIONS = [
+        'manage_students' => [self::STUDENTS_CREATE, self::STUDENTS_UPDATE, self::STUDENTS_DISABLE, self::STUDENTS_DELETE, self::STUDENTS_EXPORT],
+        'manage_teachers' => [self::TEACHERS_CREATE, self::TEACHERS_UPDATE, self::TEACHERS_DISABLE, self::TEACHERS_DELETE, self::TEACHERS_EXPORT],
+        'manage_staff' => [self::STAFF_CREATE, self::STAFF_UPDATE, self::STAFF_DISABLE, self::STAFF_DELETE, self::STAFF_EXPORT],
+        'imports' => [self::STUDENTS_IMPORT, self::TEACHERS_IMPORT, self::STAFF_IMPORT],
+        'groups' => [self::GROUPS_ASSIGN],
+        'approve_school_library' => [],
+        'schedule' => [],
+        'warnings' => [],
+        'message_parents' => [],
+    ];
+
     public function allows(InstitutionMember $member, string $permission): bool
     {
-        return $member->role === InstitutionRole::SchoolAdmin;
+        return in_array($permission, $this->effective($member), true);
+    }
+
+    /**
+     * Every permission the member has now.
+     *
+     * @return list<string>
+     */
+    public function effective(InstitutionMember $member): array
+    {
+        if ($member->role === InstitutionRole::Teacher) {
+            return [];
+        }
+
+        if ($member->role === InstitutionRole::SchoolAdmin || $member->has_all_permissions) {
+            return array_values(array_unique([...self::BASELINE, ...array_merge(...array_values(self::DELEGATIONS))]));
+        }
+
+        $granted = self::BASELINE;
+        foreach ($member->delegated_permissions ?? [] as $key) {
+            array_push($granted, ...(self::DELEGATIONS[$key] ?? []));
+        }
+
+        return array_values(array_unique($granted));
+    }
+
+    /**
+     * The delegations to show for a member: [{key, label}].
+     *
+     * @return list<array{key: string, label: string}>
+     */
+    public function delegations(InstitutionMember $member): array
+    {
+        return array_values(array_map(
+            fn (string $key): array => ['key' => $key, 'label' => __('school.delegations.'.$key)],
+            array_values(array_intersect(array_keys(self::DELEGATIONS), $member->delegated_permissions ?? [])),
+        ));
     }
 
     /**

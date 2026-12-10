@@ -20,6 +20,7 @@ use Illuminate\Support\Facades\DB;
  *
  *   admin@demo-school.kalemon.app    school_admin
  *   teacher@demo-school.kalemon.app  teacher
+ *   staff@demo-school.kalemon.app    staff (coordinator, whole school)
  *   student@demo-school.kalemon.app  student (child of the guardian below)
  *   parent@demo-school.kalemon.app   guardian (two children in the school)
  *
@@ -36,6 +37,7 @@ class PortalDemoSchoolSeeder extends Seeder
     public const EMAILS = [
         'school_admin' => 'admin@demo-school.kalemon.app',
         'teacher' => 'teacher@demo-school.kalemon.app',
+        'staff' => 'staff@demo-school.kalemon.app',
         'student' => 'student@demo-school.kalemon.app',
         'guardian' => 'parent@demo-school.kalemon.app',
     ];
@@ -86,6 +88,9 @@ class PortalDemoSchoolSeeder extends Seeder
 
         $teacherUser = $this->account(self::EMAILS['teacher'], UserType::School, 'معلّم تجريبي', $password);
         $teacher = $school->members()->firstOrCreate(['user_id' => $teacherUser->id], ['role' => InstitutionRole::Teacher, 'status' => UserStatus::Active]);
+
+        $staffUser = $this->account(self::EMAILS['staff'], UserType::School, 'منسق تجريبي', $password);
+        $school->members()->firstOrCreate(['user_id' => $staffUser->id], ['role' => InstitutionRole::Coordinator, 'status' => UserStatus::Active]);
 
         $guardian = $this->account(self::EMAILS['guardian'], UserType::Guardian, 'ولي أمر تجريبي', $password);
         $studentUser = $this->account(self::EMAILS['student'], UserType::Learner, 'طالب تجريبي', $password);

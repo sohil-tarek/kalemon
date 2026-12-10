@@ -26,6 +26,10 @@ return [
     'institution_role' => [
         'school_admin' => 'School admin',
         'teacher' => 'Teacher',
+        'coordinator' => 'Coordinator',
+        'stage_supervisor' => 'Stage supervisor',
+        'academic_supervisor' => 'Academic supervisor',
+        'administrator' => 'Administrator',
     ],
     'invitee_type' => [
         'platform_user' => 'Platform team member',
@@ -203,9 +207,11 @@ return [
         'teacher' => 'Teacher',
         'guardian' => 'Guardian',
         'student' => 'Student',
+        'staff' => 'Staff',
     ],
     'student_source' => ['manual' => 'Manual', 'import' => 'Import'],
     'guardian_link_status' => ['invited' => 'Invited', 'linked' => 'Linked'],
     'student_import_status' => ['uploaded' => 'Uploaded', 'validated' => 'Ready to import', 'failed_validation' => 'Has errors', 'imported' => 'Imported'],
-    'member_source' => ['manual' => 'Manual', 'invite' => 'Invitation', 'csv_import' => 'CSV import'],
+    'member_source' => ['manual' => 'Manual', 'invite' => 'Invitation', 'csv_import' => 'CSV import', 'platform_panel' => 'Kalemon admin panel'],
+    'staff_scope_type' => ['whole_school' => 'Whole school', 'grades' => 'Grades', 'stage' => 'Stage', 'courses' => 'Courses'],
 ];

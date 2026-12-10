@@ -42,16 +42,23 @@ class PortalAccess
             UserType::Platform => throw BusinessRuleException::make('USE_PLATFORM_LOGIN', 403),
             UserType::Guardian => PortalRole::Guardian,
             UserType::Learner => PortalRole::Student,
-            UserType::School => $this->usableSchoolAdmin($user) ? PortalRole::SchoolAdmin : (
-                $user->institutionMemberships()->where('role', InstitutionRole::Teacher)->exists() ? PortalRole::Teacher : PortalRole::SchoolAdmin
-            ),
+            UserType::School => match (true) {
+                $this->usable($user, [InstitutionRole::SchoolAdmin]) => PortalRole::SchoolAdmin,
+                $this->usable($user, InstitutionRole::assignableStaff()) => PortalRole::Staff,
+                $user->institutionMemberships()->where('role', InstitutionRole::Teacher)->exists() => PortalRole::Teacher,
+                $user->institutionMemberships()->whereIn('role', InstitutionRole::assignableStaff())->exists() => PortalRole::Staff,
+                default => PortalRole::SchoolAdmin,
+            },
         };
     }
 
-    private function usableSchoolAdmin(User $user): bool
+    /**
+     * @param  list<InstitutionRole>  $roles
+     */
+    private function usable(User $user, array $roles): bool
     {
         return $user->institutionMemberships()
-            ->where('role', InstitutionRole::SchoolAdmin)
+            ->whereIn('role', $roles)
             ->where('status', UserStatus::Active)
             ->whereHas('institution', fn ($query) => $query->where('status', '!=', InstitutionStatus::Suspended))
             ->exists();
@@ -91,20 +98,22 @@ class PortalAccess
         }
 
         return match ($role) {
-            PortalRole::SchoolAdmin => $this->schoolRoles($user, InstitutionRole::SchoolAdmin, $role),
-            PortalRole::Teacher => $this->schoolRoles($user, InstitutionRole::Teacher, $role),
+            PortalRole::SchoolAdmin => $this->schoolRoles($user, [InstitutionRole::SchoolAdmin], $role),
+            PortalRole::Staff => $this->schoolRoles($user, InstitutionRole::assignableStaff(), $role),
+            PortalRole::Teacher => $this->schoolRoles($user, [InstitutionRole::Teacher], $role),
             PortalRole::Guardian => [$this->guardianRole($user)],
             PortalRole::Student => [$this->studentRole($user)],
         };
     }
 
     /**
+     * @param  list<InstitutionRole>  $institutionRoles
      * @return list<array<string, mixed>>
      */
-    private function schoolRoles(User $user, InstitutionRole $institutionRole, PortalRole $role): array
+    private function schoolRoles(User $user, array $institutionRoles, PortalRole $role): array
     {
         $memberships = $user->institutionMemberships()
-            ->where('role', $institutionRole)
+            ->whereIn('role', $institutionRoles)
             ->with('institution:id,name,status')
             ->orderBy('id')
             ->get();
@@ -125,12 +134,15 @@ class PortalAccess
             throw BusinessRuleException::make('SCHOOL_SUSPENDED', 403);
         }
 
-        return $open->map(fn (InstitutionMember $member): array => [
+        return $open->map(fn (InstitutionMember $member): array => array_filter([
             'role' => $role->value,
             'role_label' => $role->label(),
             'membership_id' => $member->id,
             'institution' => ['id' => $member->institution->id, 'name' => $member->institution->name],
-        ])->values()->all();
+            'staff_role' => $role === PortalRole::Teacher ? null : $member->role->staffValue(),
+            'staff_role_label' => $role === PortalRole::Teacher ? null : $member->role->label(),
+            'permissions' => $role === PortalRole::Teacher ? null : app(SchoolPermissions::class)->effective($member),
+        ], fn (mixed $value): bool => $value !== null))->values()->all();
     }
 
     /**

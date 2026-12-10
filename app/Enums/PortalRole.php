@@ -5,7 +5,9 @@ namespace App\Enums;
 use App\Enums\Concerns\HasLabel;
 
 /**
- * Who is using the school portal (داشبورد المدارس): school admin, teacher, guardian or student.
+ * Who is using the school portal (داشبورد المدارس): school admin, staff (coordinators,
+ * supervisors, administrators — same school dashboard, limited permissions), teacher, guardian
+ * or student.
  */
 enum PortalRole: string
 {
@@ -13,6 +15,7 @@ enum PortalRole: string
 
     case SchoolAdmin = 'school_admin';
     case Teacher = 'teacher';
+    case Staff = 'staff';
     case Guardian = 'guardian';
     case Student = 'student';
 
@@ -27,7 +30,7 @@ enum PortalRole: string
     public function userType(): UserType
     {
         return match ($this) {
-            self::SchoolAdmin, self::Teacher => UserType::School,
+            self::SchoolAdmin, self::Teacher, self::Staff => UserType::School,
             self::Guardian => UserType::Guardian,
             self::Student => UserType::Learner,
         };

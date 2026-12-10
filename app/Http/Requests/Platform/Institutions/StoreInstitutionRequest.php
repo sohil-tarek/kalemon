@@ -39,6 +39,7 @@ class StoreInstitutionRequest extends FormRequest
             2 => [
                 'student_seats' => ['required', 'integer', 'min:1', 'max:100000'],
                 'teacher_seats' => ['required', 'integer', 'min:1', 'max:10000'],
+                'staff_seats' => ['sometimes', 'integer', 'min:0', 'max:10000'],
                 'contract_start' => ['required', 'date_format:Y-m-d'],
                 'contract_end' => ['required', 'date_format:Y-m-d', 'after_or_equal:contract_start'],
             ],
@@ -106,7 +107,7 @@ class StoreInstitutionRequest extends FormRequest
     }
 
     /**
-     * @return array{name: string, country_code: string, timezone: string, student_seats: int, teacher_seats: int,
+     * @return array{name: string, country_code: string, timezone: string, student_seats: int, teacher_seats: int, staff_seats: int,
      *     contract_start: string, contract_end: string, trial_days: int|null, course_ids: list<int>,
      *     school_admin: array{name: string, email: string}}
      */
@@ -120,6 +121,7 @@ class StoreInstitutionRequest extends FormRequest
             'timezone' => $validated['timezone'],
             'student_seats' => (int) $validated['student_seats'],
             'teacher_seats' => (int) $validated['teacher_seats'],
+            'staff_seats' => (int) ($validated['staff_seats'] ?? 5),
             'contract_start' => $validated['contract_start'],
             'contract_end' => $validated['contract_end'],
             'trial_days' => $this->trialDays(),
