@@ -85,6 +85,10 @@ tags:
     + `actor.gender` so the client conjugates the Arabic sentence («غيّرت منى» / «استورد طارق»); `gender` (m | f | null) is
     an optional field on people (profile, teachers, staff, parents, students). Categories: policy_settings, users_import,
     groups_learning, system (no person behind it).'
+- name: School · Dashboard
+  description: 'الرئيسية (/school): one read-only document (`/dashboard`) + the live «يحتاج قرارك» cards (`/dashboard/pending`)
+    + the school calendar (`/calendar`). Numbers follow the viewer''s permissions and scope; heavy ones come from the daily
+    rollups.'
 - name: School · Groups
   description: 'المجموعات (/school/groups): one course, a lead teacher (+ at most one assistant who only follows the students),
     a learning mode. One group per course per student: adding a student moves them out of their other group of that course.
@@ -709,6 +713,9 @@ paths:
           - no_group
           - no_parent
           - never
+          - active_today
+          - active_week
+        description: 'active_today / active_week: used the platform today / in the last 7 days (dashboard links).'
       - name: filter[added]
         in: query
         schema:
@@ -3333,6 +3340,8 @@ paths:
           - pending_email
           - invite_sent
           - disabled
+          - awaiting
+        description: awaiting = invite_sent + pending_email (the dashboard's «طلبات ربط»).
       - name: filter[added]
         in: query
         schema:
@@ -7006,6 +7015,792 @@ paths:
                 format: binary
         '429':
           $ref: '#/components/responses/TooManyRequests'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /portal/school/dashboard:
+    get:
+      tags:
+      - School · Dashboard
+      summary: The whole home page
+      description: One request for every section. Read-only. Every section and card follows the viewer's permissions (absent,
+        not empty, when not allowed) and scope (a supervisor of grades 4–6 gets the numbers of grades 4–6; seats and staff
+        are whole-school only). Cached 10 minutes per viewer, except `needs_your_decision` which is always live.
+      operationId: schoolDashboard
+      parameters:
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/InstitutionId'
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      type:
+                        type: string
+                        example: school-dashboard
+                      id:
+                        type: string
+                      attributes:
+                        type: object
+                        properties:
+                          header:
+                            type: object
+                            properties:
+                              greeting_name:
+                                type: string
+                              greeting_gender:
+                                type:
+                                - string
+                                - 'null'
+                              role:
+                                type: object
+                                properties:
+                                  value:
+                                    type: string
+                                  label:
+                                    type: string
+                              school_name:
+                                type: string
+                                example: مدرسة الرواد الدولية
+                              term:
+                                type:
+                                - object
+                                - 'null'
+                                properties:
+                                  name:
+                                    type: string
+                                    example: الفصل الأول
+                                  start_date:
+                                    type: string
+                                    format: date
+                                  end_date:
+                                    type: string
+                                    format: date
+                                  current_week:
+                                    type:
+                                    - integer
+                                    - 'null'
+                                    example: 12
+                                  total_weeks:
+                                    type: integer
+                                  in_session:
+                                    type: boolean
+                                  is_default:
+                                    type: boolean
+                              chips:
+                                type: object
+                                properties:
+                                  students:
+                                    type: integer
+                                    example: 424
+                                  teachers:
+                                    type: integer
+                                    example: 19
+                                  parents:
+                                    type: integer
+                                    example: 311
+                          school_size:
+                            type: object
+                            description: Cards the viewer may not see are absent.
+                            properties:
+                              total_users:
+                                type: integer
+                                example: 760
+                              groups:
+                                type: object
+                                properties:
+                                  count:
+                                    type: integer
+                                    example: 21
+                                  courses:
+                                    type: integer
+                                    example: 3
+                              students:
+                                type: object
+                                properties:
+                                  count:
+                                    type: integer
+                                    example: 424
+                                  seats:
+                                    type:
+                                    - integer
+                                    - 'null'
+                                    example: 500
+                                    description: null for a scoped viewer.
+                              teachers:
+                                type: object
+                                properties:
+                                  count:
+                                    type: integer
+                                    example: 19
+                                  seats:
+                                    type:
+                                    - integer
+                                    - 'null'
+                                    example: 20
+                              staff:
+                                type: object
+                                description: Whole-school viewers only.
+                                properties:
+                                  count:
+                                    type: integer
+                                    example: 6
+                                  by_role:
+                                    type: array
+                                    items:
+                                      type: object
+                                      properties:
+                                        role:
+                                          type: string
+                                        label:
+                                          type: string
+                                        count:
+                                          type: integer
+                              parents:
+                                type: object
+                                properties:
+                                  verified:
+                                    type: integer
+                                    example: 311
+                                  students_with_parent:
+                                    type: integer
+                                  pct_of_students:
+                                    type:
+                                    - integer
+                                    - 'null'
+                                    example: 73
+                          this_week:
+                            type: object
+                            properties:
+                              students_active_today:
+                                type: object
+                                properties:
+                                  count:
+                                    type: integer
+                                    example: 214
+                                  of:
+                                    type: integer
+                                    example: 424
+                                  href:
+                                    type: string
+                                    example: /school/students?filter[segment]=active_today
+                              students_active_week:
+                                type: object
+                                properties:
+                                  count:
+                                    type: integer
+                                    example: 378
+                                  pct:
+                                    type:
+                                    - integer
+                                    - 'null'
+                                    example: 89
+                                  href:
+                                    type: string
+                              teachers_active_week:
+                                type: object
+                                properties:
+                                  count:
+                                    type: integer
+                                    example: 17
+                                  of:
+                                    type: integer
+                                    example: 19
+                                  href:
+                                    type: string
+                              class_attendance_7d_pct:
+                                type: object
+                                properties:
+                                  value:
+                                    type:
+                                    - integer
+                                    - 'null'
+                                    description: Same source as R-30 / R-33; null until sessions are recorded.
+                                  note:
+                                    type: string
+                                  href:
+                                    type: string
+                          mastery_by_course:
+                            type: array
+                            description: 'Per enrollment: a student in two courses counts in both (the course totals can exceed
+                              the students total). Bands from the average mastery of the outcomes the student worked on: not_started
+                              (nothing yet), in_progress (< the school threshold, 80), mastered (80–94), exceeded (≥ 95).
+                              `bands` are percentages that always add up to 100; `band_counts` the numbers.'
+                            items:
+                              type: object
+                              properties:
+                                course:
+                                  type: object
+                                  properties:
+                                    id:
+                                      type: integer
+                                    code:
+                                      type: string
+                                    name:
+                                      type: string
+                                      example: منهج بارق
+                                students:
+                                  type: integer
+                                  example: 186
+                                groups:
+                                  type: integer
+                                  example: 9
+                                self_learners:
+                                  type: integer
+                                  example: 0
+                                  description: Enrolled in the course without a group of it.
+                                bands:
+                                  type: object
+                                  properties:
+                                    not_started:
+                                      type: integer
+                                      example: 12
+                                    in_progress:
+                                      type: integer
+                                      example: 28
+                                    mastered:
+                                      type: integer
+                                      example: 48
+                                    exceeded:
+                                      type: integer
+                                      example: 12
+                                band_counts:
+                                  type: object
+                                  additionalProperties:
+                                    type: integer
+                                href:
+                                  type: string
+                                  example: /school/reports?report=R-31&course=3
+                          teachers:
+                            type: object
+                            description: Absent without teachers.view.
+                            properties:
+                              median_grading_days:
+                                type:
+                                - number
+                                - 'null'
+                                description: Working days (school calendar), median; null until grading is recorded.
+                              target_days:
+                                type: integer
+                                example: 3
+                              grading_note:
+                                type: string
+                              inactive_this_week:
+                                type: object
+                                properties:
+                                  count:
+                                    type: integer
+                                    example: 2
+                                  teachers:
+                                    type: array
+                                    items:
+                                      type: object
+                                      properties:
+                                        id:
+                                          type: integer
+                                        name:
+                                          type: string
+                                        last_active_at:
+                                          type:
+                                          - string
+                                          - 'null'
+                                          format: date-time
+                                  href:
+                                    type: string
+                              highest_grading_load:
+                                type:
+                                - object
+                                - 'null'
+                                properties:
+                                  id:
+                                    type: integer
+                                  name:
+                                    type: string
+                                    example: أ. هدى سالم
+                                  count:
+                                    type: integer
+                                    example: 7
+                                  hint:
+                                    type: string
+                          needs_your_decision:
+                            type: array
+                            items:
+                              type: object
+                              properties:
+                                key:
+                                  type: string
+                                  enum:
+                                  - parent_link_requests
+                                  - import_errors
+                                  - pending_badges
+                                  - pending_certificates
+                                  - students_without_group
+                                count:
+                                  type: integer
+                                  example: 4
+                                context:
+                                  type: object
+                                  additionalProperties: true
+                                  description: 'parent_link_requests: {oldest_at}; import_errors: {import_id, kind, file_name};
+                                    pending_badges: {uploaded_by: [names]}; students_without_group: {added_this_week, courses:
+                                    [names]}.'
+                                href:
+                                  type: string
+                                  example: /school/parents?filter[segment]=awaiting
+                          scope:
+                            type: object
+                            properties:
+                              is_scoped:
+                                type: boolean
+                          generated_at:
+                            type: string
+                            format: date-time
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /portal/school/dashboard/pending:
+    get:
+      tags:
+      - School · Dashboard
+      summary: «يحتاج قرارك» (live)
+      description: The cards alone, to refresh them on their own. A card with nothing in it is left out. `import_errors` comes
+        once per failed import of the last 14 days; resume it with GET /portal/school/{kind}/import/{id}.
+      operationId: schoolDashboardPending
+      parameters:
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/InstitutionId'
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        key:
+                          type: string
+                          enum:
+                          - parent_link_requests
+                          - import_errors
+                          - pending_badges
+                          - pending_certificates
+                          - students_without_group
+                        count:
+                          type: integer
+                          example: 4
+                        context:
+                          type: object
+                          additionalProperties: true
+                          description: 'parent_link_requests: {oldest_at}; import_errors: {import_id, kind, file_name}; pending_badges:
+                            {uploaded_by: [names]}; students_without_group: {added_this_week, courses: [names]}.'
+                        href:
+                          type: string
+                          example: /school/parents?filter[segment]=awaiting
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /portal/school/calendar:
+    get:
+      tags:
+      - School · Dashboard
+      summary: The school calendar (term, holidays, days off)
+      description: '«الأسبوع 12 من الفصل» = `current_term.current_week`. Until saved: terms from 1 Sep and 1 Feb, Friday +
+        Saturday off (`is_default: true`). Also drives the `this_term` report period and working days.'
+      operationId: schoolCalendar
+      parameters:
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/InstitutionId'
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      attributes:
+                        type: object
+                        properties:
+                          current_term:
+                            type:
+                            - object
+                            - 'null'
+                            properties:
+                              name:
+                                type: string
+                                example: الفصل الأول
+                              start_date:
+                                type: string
+                                format: date
+                              end_date:
+                                type: string
+                                format: date
+                              current_week:
+                                type:
+                                - integer
+                                - 'null'
+                                example: 12
+                              total_weeks:
+                                type: integer
+                              in_session:
+                                type: boolean
+                              is_default:
+                                type: boolean
+                          terms:
+                            type: array
+                            maxItems: 4
+                            description: '[] = back to the defaults. Terms may not overlap.'
+                            items:
+                              type: object
+                              required:
+                              - name
+                              - start_date
+                              - end_date
+                              properties:
+                                name:
+                                  type: string
+                                start_date:
+                                  type: string
+                                  format: date
+                                end_date:
+                                  type: string
+                                  format: date
+                          holidays:
+                            type: array
+                            items:
+                              type: object
+                              required:
+                              - name
+                              - start_date
+                              properties:
+                                name:
+                                  type: string
+                                start_date:
+                                  type: string
+                                  format: date
+                                end_date:
+                                  type:
+                                  - string
+                                  - 'null'
+                                  format: date
+                          weekend_days:
+                            type: array
+                            items:
+                              type: integer
+                              minimum: 0
+                              maximum: 6
+                            example:
+                            - 5
+                            - 6
+                            description: 0 = Sunday … 6 = Saturday.
+                          timezone:
+                            type: string
+                          is_default:
+                            type: boolean
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    patch:
+      tags:
+      - School · Dashboard
+      summary: Change the school calendar
+      description: Needs `settings.manage` (principal, full permissions, or the `school_settings` delegation). Audited.
+      operationId: schoolUpdateCalendar
+      parameters:
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/InstitutionId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                terms:
+                  type: array
+                  maxItems: 4
+                  description: '[] = back to the defaults. Terms may not overlap.'
+                  items:
+                    type: object
+                    required:
+                    - name
+                    - start_date
+                    - end_date
+                    properties:
+                      name:
+                        type: string
+                      start_date:
+                        type: string
+                        format: date
+                      end_date:
+                        type: string
+                        format: date
+                holidays:
+                  type: array
+                  items:
+                    type: object
+                    required:
+                    - name
+                    - start_date
+                    properties:
+                      name:
+                        type: string
+                      start_date:
+                        type: string
+                        format: date
+                      end_date:
+                        type:
+                        - string
+                        - 'null'
+                        format: date
+                weekend_days:
+                  type: array
+                  items:
+                    type: integer
+                    minimum: 0
+                    maximum: 6
+                  example:
+                  - 5
+                  - 6
+                  description: 0 = Sunday … 6 = Saturday.
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      attributes:
+                        type: object
+                        properties:
+                          current_term:
+                            type:
+                            - object
+                            - 'null'
+                            properties:
+                              name:
+                                type: string
+                                example: الفصل الأول
+                              start_date:
+                                type: string
+                                format: date
+                              end_date:
+                                type: string
+                                format: date
+                              current_week:
+                                type:
+                                - integer
+                                - 'null'
+                                example: 12
+                              total_weeks:
+                                type: integer
+                              in_session:
+                                type: boolean
+                              is_default:
+                                type: boolean
+                          terms:
+                            type: array
+                            maxItems: 4
+                            description: '[] = back to the defaults. Terms may not overlap.'
+                            items:
+                              type: object
+                              required:
+                              - name
+                              - start_date
+                              - end_date
+                              properties:
+                                name:
+                                  type: string
+                                start_date:
+                                  type: string
+                                  format: date
+                                end_date:
+                                  type: string
+                                  format: date
+                          holidays:
+                            type: array
+                            items:
+                              type: object
+                              required:
+                              - name
+                              - start_date
+                              properties:
+                                name:
+                                  type: string
+                                start_date:
+                                  type: string
+                                  format: date
+                                end_date:
+                                  type:
+                                  - string
+                                  - 'null'
+                                  format: date
+                          weekend_days:
+                            type: array
+                            items:
+                              type: integer
+                              minimum: 0
+                              maximum: 6
+                            example:
+                            - 5
+                            - 6
+                            description: 0 = Sunday … 6 = Saturday.
+                          timezone:
+                            type: string
+                          is_default:
+                            type: boolean
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /portal/school/students/import/{import}:
+    get:
+      tags:
+      - School · Students
+      summary: Import · resume a saved import
+      description: The saved import (mapping, report with errors, status) to continue it — e.g. from the dashboard card «ملف
+        استيراد فيه أخطاء».
+      operationId: schoolStudentsImportShow
+      parameters:
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/InstitutionId'
+      - name: import
+        in: path
+        required: true
+        schema:
+          type: integer
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/SchoolImportResource'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /portal/school/teachers/import/{import}:
+    get:
+      tags:
+      - School · Teachers
+      summary: Import · resume a saved import
+      description: The saved import (mapping, report with errors, status) to continue it — e.g. from the dashboard card «ملف
+        استيراد فيه أخطاء».
+      operationId: schoolTeachersImportShow
+      parameters:
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/InstitutionId'
+      - name: import
+        in: path
+        required: true
+        schema:
+          type: integer
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/SchoolImportResource'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /portal/school/staff/import/{import}:
+    get:
+      tags:
+      - School · Staff
+      summary: Import · resume a saved import
+      description: The saved import (mapping, report with errors, status) to continue it — e.g. from the dashboard card «ملف
+        استيراد فيه أخطاء».
+      operationId: schoolStaffImportShow
+      parameters:
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/InstitutionId'
+      - name: import
+        in: path
+        required: true
+        schema:
+          type: integer
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/SchoolImportResource'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /portal/school/parents/import/{import}:
+    get:
+      tags:
+      - School · Parents
+      summary: Import · resume a saved import
+      description: The saved import (mapping, report with errors, status) to continue it — e.g. from the dashboard card «ملف
+        استيراد فيه أخطاء».
+      operationId: schoolParentsImportShow
+      parameters:
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/InstitutionId'
+      - name: import
+        in: path
+        required: true
+        schema:
+          type: integer
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/SchoolImportResource'
+        '404':
+          $ref: '#/components/responses/NotFound'
         '401':
           $ref: '#/components/responses/Unauthenticated'
         '403':

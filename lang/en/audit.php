@@ -203,6 +203,7 @@ return [
     'school.certificate_revoked' => ':actor revoked the certificate of :target',
     'school.certificates_exported' => ':actor exported :target certificate(s)',
     'school.audit_exported' => ':actor exported the audit log (:target)',
+    'school.settings_calendar_changed' => ':actor changed the school calendar',
     'school.parents_imported' => ':actor imported parents from :target',
     'school.student_link_code_created' => ':actor made a link code for the student :target',
     'portal.email_verified' => ':actor confirmed the email :target',

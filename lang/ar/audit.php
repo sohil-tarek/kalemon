@@ -203,6 +203,7 @@ return [
     'school.certificate_revoked' => ':actor سحب شهادة :target',
     'school.certificates_exported' => ':actor صدّر :target شهادة',
     'school.audit_exported' => ':actor صدّر سجل التدقيق (:target)',
+    'school.settings_calendar_changed' => ':actor عدّل التقويم الدراسي',
     'school.parents_imported' => ':actor استورد أولياء أمور من :target',
     'school.student_link_code_created' => ':actor أنشأ كود ربط للطالب :target',
     'portal.email_verified' => ':actor أكّد بريده :target',

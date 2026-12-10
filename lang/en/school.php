@@ -102,6 +102,7 @@ return [
         'badges' => 'Manage and approve badges',
         'certificates' => 'Issue, approve and set up certificates',
         'audit_log' => 'View and export the audit log',
+        'school_settings' => 'School settings (calendar and holidays)',
         'approve_school_library' => 'Approve the school library',
         'schedule' => 'Schedule',
         'warnings' => 'Warnings',
@@ -147,4 +148,25 @@ return [
     'parent_link_status' => ['linked' => 'Linked', 'pending_email' => 'Waiting for email confirmation', 'invite_sent' => 'Invitation sent', 'disabled' => 'Disabled'],
     'parent_export_sheet' => 'Parents',
     'parent_export_columns' => ['Name', 'Email', 'Children', 'Link status', 'Last login', 'Date added', 'Source'],
+    'calendar' => [
+        'term_1' => 'First term',
+        'term_2' => 'Second term',
+        'attributes' => [
+            'terms' => 'terms',
+            'terms.*.name' => 'term name',
+            'terms.*.start_date' => 'term start',
+            'terms.*.end_date' => 'term end',
+            'holidays' => 'holidays',
+            'holidays.*.name' => 'holiday name',
+            'holidays.*.start_date' => 'holiday start',
+            'holidays.*.end_date' => 'holiday end',
+            'weekend_days' => 'weekly days off',
+        ],
+        'overlap' => 'The terms overlap.',
+    ],
+    'dashboard' => [
+        'attendance_note' => 'No attendance data yet — it appears once sessions are recorded.',
+        'grading_note' => 'Grading time appears once homework is graded on the platform.',
+        'second_grader_hint' => 'A second grading by a supervisor is advised',
+    ],
 ];

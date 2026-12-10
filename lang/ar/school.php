@@ -102,6 +102,7 @@ return [
         'badges' => 'إدارة الشارات واعتمادها',
         'certificates' => 'إصدار الشهادات واعتمادها وإعداداتها',
         'audit_log' => 'الاطلاع على سجل التدقيق وتصديره',
+        'school_settings' => 'إعدادات المدرسة (التقويم والعطل)',
         'approve_school_library' => 'اعتماد مكتبة المدرسة',
         'schedule' => 'الجدول',
         'warnings' => 'الإنذارات',
@@ -147,4 +148,25 @@ return [
     'parent_link_status' => ['linked' => 'مرتبط', 'pending_email' => 'بانتظار تأكيد البريد', 'invite_sent' => 'دعوة مُرسلة', 'disabled' => 'معطّل'],
     'parent_export_sheet' => 'أولياء الأمور',
     'parent_export_columns' => ['الاسم', 'البريد', 'الأبناء', 'حالة الربط', 'آخر دخول', 'تاريخ الإضافة', 'المصدر'],
+    'calendar' => [
+        'term_1' => 'الفصل الأول',
+        'term_2' => 'الفصل الثاني',
+        'attributes' => [
+            'terms' => 'الفصول الدراسية',
+            'terms.*.name' => 'اسم الفصل',
+            'terms.*.start_date' => 'بداية الفصل',
+            'terms.*.end_date' => 'نهاية الفصل',
+            'holidays' => 'العطل',
+            'holidays.*.name' => 'اسم العطلة',
+            'holidays.*.start_date' => 'بداية العطلة',
+            'holidays.*.end_date' => 'نهاية العطلة',
+            'weekend_days' => 'أيام الإجازة الأسبوعية',
+        ],
+        'overlap' => 'الفصول متداخلة في التواريخ.',
+    ],
+    'dashboard' => [
+        'attendance_note' => 'لا توجد بيانات حضور بعد — تظهر عند تسجيل الحصص.',
+        'grading_note' => 'زمن التصحيح يظهر عند بدء تصحيح الواجبات على المنصة.',
+        'second_grader_hint' => 'يُفضَّل تصحيح ثانٍ من مشرف',
+    ],
 ];

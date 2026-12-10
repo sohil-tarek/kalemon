@@ -7,6 +7,7 @@ use App\Models\Course;
 use App\Models\Institution;
 use App\Models\InstitutionMember;
 use App\Models\LearnerGroup;
+use App\Services\Portal\SchoolCalendar;
 use Illuminate\Support\Carbon;
 
 /**
@@ -67,9 +68,8 @@ class ReportFilters
 
         $from = match ($this->period) {
             'last_7_days' => $today->copy()->subDays(6),
-            'this_term' => $today->month >= 9 ? $today->copy()->setDate($today->year, 9, 1)
-                : ($today->month >= 2 ? $today->copy()->setDate($today->year, 2, 1) : $today->copy()->setDate($today->year - 1, 9, 1)),
-            'this_year' => $today->month >= 9 ? $today->copy()->setDate($today->year, 9, 1) : $today->copy()->setDate($today->year - 1, 9, 1),
+            'this_term' => SchoolCalendar::termStart($school)->min($today),
+            'this_year' => SchoolCalendar::yearStart($school)->min($today),
             default => $today->copy()->subDays(29),
         };
 

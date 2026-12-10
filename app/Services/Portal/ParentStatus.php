@@ -44,6 +44,9 @@ class ParentStatus
             'disabled' => $query->where(fn (Builder $q) => $q->where('institution_guardians.status', InstitutionGuardian::DISABLED)->orWhere('users.status', UserStatus::Suspended->value)),
             'invite_sent' => $query->where('institution_guardians.status', InstitutionGuardian::ACTIVE)->where('users.status', UserStatus::Invited->value),
             'pending_email' => $query->where('institution_guardians.status', InstitutionGuardian::ACTIVE)->where('users.status', UserStatus::Active->value)->whereNull('users.email_verified_at'),
+            // «طلبات ربط» on the dashboard: invited or waiting for the email confirmation.
+            'awaiting' => $query->where('institution_guardians.status', InstitutionGuardian::ACTIVE)
+                ->where(fn (Builder $q) => $q->where('users.status', UserStatus::Invited->value)->orWhere(fn (Builder $p) => $p->where('users.status', UserStatus::Active->value)->whereNull('users.email_verified_at'))),
             'linked' => $query->where('institution_guardians.status', InstitutionGuardian::ACTIVE)->where('users.status', UserStatus::Active->value)->whereNotNull('users.email_verified_at'),
             default => null,
         };

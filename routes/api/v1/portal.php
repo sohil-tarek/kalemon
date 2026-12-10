@@ -5,8 +5,10 @@ use App\Http\Controllers\Api\V1\Portal\Guardian\CertificateController as Guardia
 use App\Http\Controllers\Api\V1\Portal\Guardian\LinkChildController;
 use App\Http\Controllers\Api\V1\Portal\School\AuditController;
 use App\Http\Controllers\Api\V1\Portal\School\BadgeController;
+use App\Http\Controllers\Api\V1\Portal\School\CalendarController;
 use App\Http\Controllers\Api\V1\Portal\School\CertificateController as SchoolCertificateController;
 use App\Http\Controllers\Api\V1\Portal\School\CertificateSettingsController;
+use App\Http\Controllers\Api\V1\Portal\School\DashboardController;
 use App\Http\Controllers\Api\V1\Portal\School\GroupBulkController;
 use App\Http\Controllers\Api\V1\Portal\School\GroupController;
 use App\Http\Controllers\Api\V1\Portal\School\ParentBulkController;
@@ -84,6 +86,7 @@ Route::prefix('school')->name('school.')
 
             Route::prefix('import')->name('import.')->controller(StudentImportController::class)->middleware('school.can:'.P::STUDENTS_IMPORT)->group(function (): void {
                 Route::post('upload', 'upload')->name('upload');
+                Route::get('{import}', 'show')->name('show')->whereNumber('import');
                 Route::post('{import}/validate', 'validateFile')->name('validate')->whereNumber('import');
                 Route::post('{import}/commit', 'commit')->name('commit')->whereNumber('import');
             });
@@ -111,6 +114,7 @@ Route::prefix('school')->name('school.')
 
             Route::prefix('import')->name('import.')->controller(TeacherImportController::class)->middleware('school.can:'.P::TEACHERS_IMPORT)->group(function (): void {
                 Route::post('upload', 'upload')->name('upload');
+                Route::get('{import}', 'show')->name('show')->whereNumber('import');
                 Route::post('{import}/validate', 'validateFile')->name('validate')->whereNumber('import');
                 Route::post('{import}/commit', 'commit')->name('commit')->whereNumber('import');
             });
@@ -139,6 +143,7 @@ Route::prefix('school')->name('school.')
 
             Route::prefix('import')->name('import.')->controller(StaffImportController::class)->middleware('school.can:'.P::STAFF_IMPORT)->group(function (): void {
                 Route::post('upload', 'upload')->name('upload');
+                Route::get('{import}', 'show')->name('show')->whereNumber('import');
                 Route::post('{import}/validate', 'validateFile')->name('validate')->whereNumber('import');
                 Route::post('{import}/commit', 'commit')->name('commit')->whereNumber('import');
             });
@@ -175,6 +180,7 @@ Route::prefix('school')->name('school.')
 
             Route::prefix('import')->name('import.')->controller(ParentImportController::class)->middleware('school.can:'.P::PARENTS_IMPORT)->group(function (): void {
                 Route::post('upload', 'upload')->name('upload');
+                Route::get('{import}', 'show')->name('show')->whereNumber('import');
                 Route::post('{import}/validate', 'validateFile')->name('validate')->whereNumber('import');
                 Route::post('{import}/commit', 'commit')->name('commit')->whereNumber('import');
             });
@@ -270,6 +276,11 @@ Route::prefix('school')->name('school.')
             Route::get('actions', 'actions')->name('actions');
             Route::post('export', 'export')->name('export')->middleware('throttle:exports');
         });
+
+        Route::get('dashboard', [DashboardController::class, 'show'])->name('dashboard')->middleware('school.can:'.P::SCHOOL_VIEW);
+        Route::get('dashboard/pending', [DashboardController::class, 'pending'])->name('dashboard.pending')->middleware('school.can:'.P::SCHOOL_VIEW);
+        Route::get('calendar', [CalendarController::class, 'show'])->name('calendar')->middleware('school.can:'.P::SCHOOL_VIEW);
+        Route::patch('calendar', [CalendarController::class, 'update'])->name('calendar.update')->middleware('school.can:'.P::SETTINGS_MANAGE);
 
         Route::get('seats', [SchoolInfoController::class, 'seats'])->name('seats')->middleware('school.can:'.P::SCHOOL_VIEW);
         Route::get('courses', [SchoolInfoController::class, 'courses'])->name('courses')->middleware('school.can:'.P::SCHOOL_VIEW);

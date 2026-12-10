@@ -47,6 +47,15 @@ class StudentImportController extends Controller
         return $this->respond($this->importer->validate($this->find($import), $request->input('mapping')));
     }
 
+    /**
+     * A saved import, to resume it (the dashboard's «ملف استيراد فيه أخطاء» → «أكمل»): its
+     * mapping, the validation report with the errors, and its status.
+     */
+    public function show(string $import): JsonResponse
+    {
+        return $this->respond($this->find($import));
+    }
+
     public function commit(string $import): JsonResponse
     {
         $result = $this->importer->commit($this->find($import), app(SchoolContext::class)->school());

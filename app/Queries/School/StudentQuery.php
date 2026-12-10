@@ -5,14 +5,17 @@ namespace App\Queries\School;
 use App\Enums\TeachingMode;
 use App\Models\Institution;
 use App\Models\Learner;
+use App\Services\Portal\SchoolCalendar;
+use App\Services\Portal\SchoolContext;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Facades\DB;
 
 /**
  * The students of one school, with what the students page shows (no N+1), plus its counters.
  */
 class StudentQuery
 {
-    public const SEGMENTS = ['all', 'class', 'hybrid', 'self', 'no_group', 'no_parent', 'never'];
+    public const SEGMENTS = ['all', 'class', 'hybrid', 'self', 'no_group', 'no_parent', 'never', 'active_today', 'active_week'];
 
     /**
      * @return Builder<Learner>
@@ -54,6 +57,10 @@ class StudentQuery
             'no_group' => $query->whereDoesntHave('groups'),
             'no_parent' => $this->withoutParent($query),
             'never' => $query->where(fn (Builder $inner) => $inner->whereNull('user_id')->orWhereHas('user', fn (Builder $user) => $user->whereNull('last_active_at'))),
+            // From the dashboard cards: used the platform today / in the last 7 days (school timezone).
+            'active_today', 'active_week' => $query->whereIn('learners.id', DB::table('learner_activity_days')
+                ->where('day', '>=', SchoolCalendar::today(app(SchoolContext::class)->school())->subDays($segment === 'active_today' ? 0 : 6)->toDateString())
+                ->select('learner_id')),
             default => null,
         };
     }
