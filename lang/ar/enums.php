@@ -216,4 +216,5 @@ return [
     'staff_scope_type' => ['whole_school' => 'المدرسة كاملة', 'grades' => 'صفوف', 'stage' => 'مرحلة', 'courses' => 'كورسات'],
     'group_duration' => ['permanent' => 'دائمة', 'temporary' => 'مؤقتة'],
     'group_teacher_role' => ['lead' => 'المعلم المسؤول', 'assistant' => 'معلم مساعد'],
+    'guardian_source' => ['manual' => 'يدوي', 'link_invite' => 'دعوة ربط', 'import' => 'استيراد', 'link_code' => 'كود الربط'],
 ];

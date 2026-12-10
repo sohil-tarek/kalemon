@@ -9,6 +9,7 @@ use App\Enums\PortalRole;
 use App\Enums\UserStatus;
 use App\Enums\UserType;
 use App\Exceptions\BusinessRuleException;
+use App\Models\InstitutionGuardian;
 use App\Models\InstitutionMember;
 use App\Models\Learner;
 use App\Models\User;
@@ -150,11 +151,24 @@ class PortalAccess
      */
     private function guardianRole(User $user): array
     {
+        $schools = $user->guardianSchools()->get();
+
+        // A guardian added by a school confirms the email before seeing any child's data.
+        if ($schools->isNotEmpty() && $user->email_verified_at === null) {
+            throw BusinessRuleException::make('EMAIL_NOT_VERIFIED', 403, ['email' => $user->email]);
+        }
+
+        $disabledSchools = $schools->where('status', InstitutionGuardian::DISABLED)->pluck('institution_id')->all();
         $children = $user->guardedLearners()->with('institution:id,name')->get()
             ->merge($user->linkedLearners()->with('institution:id,name')->get())
             ->unique('id')
+            ->reject(fn (Learner $learner): bool => in_array($learner->institution_id, $disabledSchools, true))
             ->sortBy('name')
             ->values();
+
+        if ($children->isEmpty() && $disabledSchools !== [] && $schools->where('status', InstitutionGuardian::ACTIVE)->isEmpty() && ! $user->guardedLearners()->exists()) {
+            throw BusinessRuleException::make('ACCOUNT_SUSPENDED', 403);
+        }
 
         return [
             'role' => PortalRole::Guardian->value,

@@ -4,10 +4,12 @@ namespace App\Services\Portal;
 
 use App\Enums\AuditCategory;
 use App\Enums\GuardianLinkStatus;
+use App\Enums\GuardianSource;
 use App\Enums\InviteeType;
 use App\Enums\UserStatus;
 use App\Enums\UserType;
 use App\Models\Institution;
+use App\Models\InstitutionGuardian;
 use App\Models\Learner;
 use App\Models\LearnerGuardian;
 use App\Models\User;
@@ -59,6 +61,11 @@ class GuardianLinker
             'password' => null,
             'locale' => 'ar',
         ]);
+
+        InstitutionGuardian::query()->firstOrCreate(
+            ['institution_id' => $school->id, 'guardian_id' => $guardian->id],
+            ['source' => GuardianSource::LinkInvite, 'status' => InstitutionGuardian::ACTIVE, 'created_by' => request()->user()?->getKey()],
+        );
 
         if ($guardian->status === UserStatus::Active) {
             $link = $learner->guardianLinks()->create([

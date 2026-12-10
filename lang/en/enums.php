@@ -216,4 +216,5 @@ return [
     'staff_scope_type' => ['whole_school' => 'Whole school', 'grades' => 'Grades', 'stage' => 'Stage', 'courses' => 'Courses'],
     'group_duration' => ['permanent' => 'Permanent', 'temporary' => 'Temporary'],
     'group_teacher_role' => ['lead' => 'Lead teacher', 'assistant' => 'Assistant teacher'],
+    'guardian_source' => ['manual' => 'Manual', 'link_invite' => 'Link invitation', 'import' => 'Import', 'link_code' => 'Link code'],
 ];

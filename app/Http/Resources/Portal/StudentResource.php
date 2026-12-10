@@ -4,6 +4,8 @@ namespace App\Http\Resources\Portal;
 
 use App\Enums\GuardianLinkStatus;
 use App\Enums\LearnerStatus;
+use App\Enums\UserStatus;
+use App\Models\InstitutionGuardian;
 use App\Models\Learner;
 use App\Models\LearnerGroup;
 use App\Models\LearnerGuardian;
@@ -45,6 +47,7 @@ class StudentResource extends JsonApiResource
                 'learning_mode' => $group->teaching_mode->portalValue(),
             ])->values()->all(),
             'parent' => $this->parent(),
+            'parents' => $this->parents(),
             'last_login_at' => $this->user?->last_active_at?->toIso8601String(),
             'created_at' => $this->created_at?->toIso8601String(),
             'source' => $this->source->value,
@@ -75,25 +78,51 @@ class StudentResource extends JsonApiResource
     }
 
     /**
+     * The guardian to show in the table: the best-placed one (linked, then pending_email, then
+     * invited, then disabled). All of them are in `parents`.
+     *
      * @return array{status: string, name: string|null, contact: string|null}
      */
     private function parent(): array
     {
-        /** @var LearnerGuardian|null $linked */
-        $linked = $this->guardianLinks->first(fn (LearnerGuardian $link): bool => $link->status === GuardianLinkStatus::Linked);
+        $parents = $this->parents();
 
-        if ($linked !== null) {
-            return ['status' => 'linked', 'name' => $linked->guardian?->name, 'contact' => $linked->contact];
+        if ($parents === []) {
+            return ['status' => 'none', 'name' => null, 'contact' => null];
         }
 
-        if ($this->guardian_id !== null) {
-            return ['status' => 'linked', 'name' => $this->guardian?->name, 'contact' => null];
+        $rank = ['linked' => 0, 'pending_email' => 1, 'invited' => 2, 'disabled' => 3];
+        usort($parents, fn (array $a, array $b): int => $rank[$a['status']] <=> $rank[$b['status']]);
+
+        return $parents[0];
+    }
+
+    /**
+     * Every guardian of the student: linked, pending_email (account made, email not confirmed),
+     * invited (invitation not accepted, or a phone number), disabled (turned off by this school).
+     *
+     * @return list<array{status: string, name: string|null, contact: string|null}>
+     */
+    private function parents(): array
+    {
+        $parents = $this->guardianLinks->map(function (LearnerGuardian $link): array {
+            $guardian = $link->guardian;
+            $row = $guardian?->guardianSchools->firstWhere('institution_id', $this->institution_id);
+
+            $status = match (true) {
+                $guardian === null, $link->status === GuardianLinkStatus::Invited, $guardian->status === UserStatus::Invited => 'invited',
+                $row?->status === InstitutionGuardian::DISABLED, $guardian->status === UserStatus::Suspended => 'disabled',
+                $row !== null && $guardian->email_verified_at === null => 'pending_email',
+                default => 'linked',
+            };
+
+            return ['status' => $status, 'name' => $guardian?->name, 'contact' => $link->contact];
+        })->values()->all();
+
+        if ($this->guardian_id !== null && ! $this->guardianLinks->contains('guardian_id', $this->guardian_id)) {
+            $parents[] = ['status' => 'linked', 'name' => $this->guardian?->name, 'contact' => null];
         }
 
-        $invited = $this->guardianLinks->first();
-
-        return $invited === null
-            ? ['status' => 'none', 'name' => null, 'contact' => null]
-            : ['status' => 'invited', 'name' => $invited->guardian?->name, 'contact' => $invited->contact];
+        return $parents;
     }
 }

@@ -23,11 +23,13 @@ use App\Models\InstitutionMember;
 use App\Models\Invitation;
 use App\Models\Learner;
 use App\Models\User;
+use App\Notifications\VerifyGuardianEmail;
 use App\Services\InvitationService;
 use App\Services\Portal\PortalAccess;
 use App\Support\Audit;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\DB;
@@ -195,6 +197,47 @@ class AuthController extends Controller
         }
 
         return $this->metaResponse(['message' => __('passwords.reset')]);
+    }
+
+    /**
+     * The link in the confirmation email (signed, valid 7 days): confirms the guardian's email and
+     * opens the portal login (`?email_verified=1`, or `?email_verified=0` for a bad link).
+     */
+    public function verifyEmail(Request $request, string $user, string $hash): RedirectResponse
+    {
+        $login = rtrim(config('kalemon.portal_frontend_url'), '/').'/login';
+        $account = User::query()->find((int) $user);
+
+        if (! $request->hasValidRelativeSignature() || $account === null || ! hash_equals(sha1(strtolower($account->email)), $hash)) {
+            return redirect()->away($login.'?email_verified=0');
+        }
+
+        if ($account->email_verified_at === null) {
+            $account->forceFill(['email_verified_at' => now()])->save();
+            Audit::record('portal.email_verified', AuditCategory::Access, $account, $account->email);
+        }
+
+        return redirect()->away($login.'?email_verified=1');
+    }
+
+    /**
+     * Sends the confirmation email again. Same answer whether the email exists or not.
+     */
+    public function resendVerification(ForgotPasswordRequest $request): JsonResponse
+    {
+        $user = User::query()
+            ->where('email', $request->string('email')->lower()->value())
+            ->where('type', UserType::Guardian)
+            ->where('status', UserStatus::Active)
+            ->whereNull('email_verified_at')
+            ->first();
+
+        if ($user !== null) {
+            $school = $user->guardianSchools()->with('institution:id,name')->first()?->institution;
+            $user->notify(new VerifyGuardianEmail($school?->name ?? config('app.name')));
+        }
+
+        return $this->metaResponse(['message' => __('passwords.verification_sent')], 202);
     }
 
     private function portalInvitation(string $token, InvitationService $invitations): Invitation

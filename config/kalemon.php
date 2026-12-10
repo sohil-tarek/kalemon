@@ -10,6 +10,12 @@ return [
     | URL of the school portal app (schools, teachers, guardians, students). Their invitation and
     | password-reset emails link here. Defaults to FRONTEND_URL.
     */
+    /*
+    | Version of the platform terms a guardian accepts when a school creates their account
+    | (recorded in the school's audit log).
+    */
+    'terms_version' => env('TERMS_VERSION', '2026-12'),
+
     'portal_frontend_url' => env('PORTAL_FRONTEND_URL', env('FRONTEND_URL', 'http://localhost:3000')),
 
     /*

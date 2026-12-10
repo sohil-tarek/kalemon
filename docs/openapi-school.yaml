@@ -35,6 +35,8 @@ servers:
 - url: /api/v1
   description: This server
 tags:
+- name: Guardian
+  description: The guardian's dashboard.
 - name: Portal · Auth
   description: Login, invitations, password reset and the account of the logged-in user.
 - name: School · Students
@@ -49,6 +51,12 @@ tags:
   description: الموظفون (/school/staff) — security-sensitive. Who has an account, their role and scope; permissions are only
     shown here (set by the roles page). The principal is managed by the Kalemon admin panel only. No escalation, no acting
     on yourself, always one active account with all permissions. Staff seats are set by Kalemon.
+- name: School · Parents
+  description: 'أولياء الأمور (/school/parents). A guardian may have several children and a student several guardians (same
+    rights). Link status is worked out, never stored: invite_sent → (accept) → linked, or for an account made with a password:
+    pending_email → (confirm email) → linked; disabled = turned off by this school (cut off at once). Delete only with no
+    children and no activity (has ever logged in) — unlink first. Families link more children themselves with a one-time code
+    per student.'
 - name: School · Groups
   description: 'المجموعات (/school/groups): one course, a lead teacher (+ at most one assistant who only follows the students),
     a learning mode. One group per course per student: adding a student moves them out of their other group of that course.
@@ -70,7 +78,8 @@ paths:
 
         A school account that is both an admin and a teacher logs in as `school_admin` (then `staff`, then `teacher`).
 
-        Refusals: `422 INVALID_CREDENTIALS`, `403 ACCOUNT_NOT_ACTIVATED` (invitation not accepted yet),
+        Refusals: `422 INVALID_CREDENTIALS`, `403 EMAIL_NOT_VERIFIED` (a guardian added by a school has not confirmed
+        the email yet — POST /portal/auth/resend-verification), `403 ACCOUNT_NOT_ACTIVATED` (invitation not accepted yet),
         `403 ACCOUNT_SUSPENDED`, `403 SCHOOL_SUSPENDED`, `403 PORTAL_NO_ACCESS` (no active school or learner),
         `403 USE_PLATFORM_LOGIN` (Kalemon team account). Rate limit: 5 per minute per email + IP.
       operationId: portalLogin
@@ -419,6 +428,129 @@ paths:
           description: Logged out.
         '401':
           $ref: '#/components/responses/Unauthenticated'
+  /portal/auth/verify-email/{user}/{hash}:
+    parameters:
+    - name: user
+      in: path
+      required: true
+      schema:
+        type: integer
+    - name: hash
+      in: path
+      required: true
+      schema:
+        type: string
+    - name: expires
+      in: query
+      required: true
+      schema:
+        type: integer
+    - name: signature
+      in: query
+      required: true
+      schema:
+        type: string
+    get:
+      tags:
+      - Portal · Auth
+      summary: Confirm a guardian's email (the link in the email)
+      description: Opened from the confirmation email (signed, 7 days). Confirms the email and redirects to `PORTAL_FRONTEND_URL/login?email_verified=1`
+        (or `=0` for a bad / expired link). The app only reads that flag.
+      operationId: portalVerifyEmail
+      security: []
+      responses:
+        '302':
+          description: Redirect to the portal login.
+  /portal/auth/resend-verification:
+    post:
+      tags:
+      - Portal · Auth
+      summary: Send the email confirmation link again
+      description: Always `202`, whether the email exists or not.
+      operationId: portalResendVerification
+      security: []
+      parameters:
+      - $ref: '#/components/parameters/AcceptLanguage'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - email
+              properties:
+                email:
+                  type: string
+                  format: email
+      responses:
+        '202':
+          $ref: '#/components/responses/MessageOnly'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /portal/guardian/link-child:
+    post:
+      tags:
+      - Guardian
+      summary: Link another child with the school's one-time code
+      description: 'The school makes a code for one student (POST /portal/school/students/{student}/link-code) and gives it
+        to the family. It works once, for 14 days. Wrong / used / expired: `422 LINK_CODE_INVALID`. Email not confirmed: `403
+        EMAIL_NOT_VERIFIED`. Disabled by that school: `403 ACCOUNT_SUSPENDED`. Rate-limited.'
+      operationId: guardianLinkChild
+      parameters:
+      - $ref: '#/components/parameters/AcceptLanguage'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - code
+              properties:
+                code:
+                  type: string
+                  example: K7QM-3XRP
+      responses:
+        '201':
+          description: Linked.
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      type:
+                        type: string
+                        example: children
+                      id:
+                        type: string
+                      attributes:
+                        type: object
+                        properties:
+                          learner_id:
+                            type: integer
+                          name:
+                            type: string
+                          institution:
+                            type: object
+                            properties:
+                              id:
+                                type: integer
+                              name:
+                                type: string
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
   /portal/school/students/stats:
     get:
       tags:
@@ -3071,6 +3203,906 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '422':
           $ref: '#/components/responses/UnprocessableEntity'
+  /portal/school/parents/stats:
+    get:
+      tags:
+      - School · Parents
+      summary: Parents page counters (KPIs)
+      description: '`oldest_pending_invite_days`: age of the oldest unanswered invitation (null when none) — a stale-invite
+        indicator.'
+      operationId: schoolParentStats
+      parameters:
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/InstitutionId'
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      type:
+                        type: string
+                        example: parent-stats
+                      id:
+                        type: string
+                      attributes:
+                        type: object
+                        properties:
+                          total:
+                            type: integer
+                            example: 8
+                          linked:
+                            type: integer
+                            example: 4
+                          linked_pct:
+                            type: integer
+                            example: 50
+                          pending_email:
+                            type: integer
+                            example: 2
+                          invite_sent:
+                            type: integer
+                            example: 2
+                          oldest_pending_invite_days:
+                            type:
+                            - integer
+                            - 'null'
+                            example: 7
+                          disabled:
+                            type: integer
+                            example: 0
+                          added_last_7_days:
+                            type: integer
+                            example: 4
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /portal/school/parents:
+    get:
+      tags:
+      - School · Parents
+      summary: List parents
+      description: |
+        | query | values |
+        |---|---|
+        | `filter[search]` | parent name / email or a child's name |
+        | `filter[segment]` | `all`, `linked`, `pending_email`, `invite_sent`, `disabled` |
+        | `filter[added]` | `any`, `week` |
+        | `sort` | `name`, `-created_at` (newest, default), `child_name` (first child alphabetically) |
+        | `page[number]`, `page[size]` | e.g. `page[size]=8` |
+
+        Each row has `meta.available_actions` — show only those buttons.
+      operationId: schoolListParents
+      parameters:
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/InstitutionId'
+      - name: filter[search]
+        in: query
+        schema:
+          type: string
+      - name: filter[segment]
+        in: query
+        schema:
+          type: string
+          enum:
+          - all
+          - linked
+          - pending_email
+          - invite_sent
+          - disabled
+      - name: filter[added]
+        in: query
+        schema:
+          type: string
+          enum:
+          - any
+          - week
+      - name: sort
+        in: query
+        schema:
+          type: string
+          enum:
+          - name
+          - -name
+          - created_at
+          - -created_at
+          - child_name
+          - -child_name
+      - $ref: '#/components/parameters/PageNumber'
+      - $ref: '#/components/parameters/PageSize'
+      responses:
+        '200':
+          description: A page of parents.
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/ParentResource'
+                  links:
+                    $ref: '#/components/schemas/PaginationLinks'
+                  meta:
+                    $ref: '#/components/schemas/PaginationMeta'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      tags:
+      - School · Parents
+      summary: Add a parent (linked to one student)
+      description: |
+        Creates the account with the password and links it to the student. A confirmation email goes out; the parent
+        starts as `pending_email` and cannot log in before confirming. The acceptance of the platform terms is recorded
+        in the school's audit log (`school.parent_terms_accepted`, with the terms version). The student may already
+        have a parent (father and mother) — the picker can warn with `GET /portal/school/students?minimal=1`.
+        The email must not be used by another account.
+      operationId: schoolCreateParent
+      parameters:
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/InstitutionId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - full_name
+              - email
+              - password
+              - student_id
+              properties:
+                full_name:
+                  type: string
+                  maxLength: 150
+                email:
+                  type: string
+                  format: email
+                password:
+                  type: string
+                  minLength: 8
+                  description: 'Suggestion: GET …/parents/generate-password'
+                student_id:
+                  type: integer
+            example:
+              full_name: خالد إبراهيم
+              email: khaled.i@gmail.com
+              password: Kalemon-3685
+              student_id: 41
+      responses:
+        '201':
+          description: Created.
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/ParentResource'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+  /portal/school/parents/generate-password:
+    get:
+      tags:
+      - School · Parents
+      summary: Suggest a password (Kalemon-3685)
+      operationId: schoolGenerateParentPassword
+      parameters:
+      - $ref: '#/components/parameters/InstitutionId'
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  meta:
+                    type: object
+                    properties:
+                      password:
+                        type: string
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /portal/school/parents/{parent}:
+    parameters:
+    - name: parent
+      in: path
+      required: true
+      schema:
+        type: integer
+      description: Id of the guardian on this school's list.
+    get:
+      tags:
+      - School · Parents
+      summary: Open a parent (side drawer)
+      description: With the children in this school.
+      operationId: schoolShowParent
+      parameters:
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/InstitutionId'
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/ParentResource'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    patch:
+      tags:
+      - School · Parents
+      summary: Change a parent (partial)
+      description: Name, email, password. A new email must be confirmed again (back to pending_email, a confirmation email
+        goes out).
+      operationId: schoolUpdateParent
+      parameters:
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/InstitutionId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                full_name:
+                  type: string
+                email:
+                  type: string
+                  format: email
+                password:
+                  type: string
+                  minLength: 8
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/ParentResource'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+    delete:
+      tags:
+      - School · Parents
+      summary: Delete a parent added by mistake
+      description: Only with **no children** in this school (`409 PARENT_HAS_CHILDREN`, `meta.suggested_action = unlink` —
+        unlink first) and **no activity** = has never logged in (`409 PARENT_HAS_ACTIVITY`, `suggested_action = disable`).
+      operationId: schoolDeleteParent
+      parameters:
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/InstitutionId'
+      responses:
+        '204':
+          description: Deleted.
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /portal/school/parents/{parent}/children:
+    parameters:
+    - name: parent
+      in: path
+      required: true
+      schema:
+        type: integer
+      description: Id of the guardian on this school's list.
+    get:
+      tags:
+      - School · Parents
+      summary: The parent's children in this school («عرض الطلاب»)
+      operationId: schoolParentChildren
+      parameters:
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/InstitutionId'
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        type:
+                          type: string
+                          example: children
+                        id:
+                          type: string
+                        attributes:
+                          $ref: '#/components/schemas/ParentChild'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    post:
+      tags:
+      - School · Parents
+      summary: Link another child
+      description: '{ student_id }. A student may have several parents (same rights). Audited.'
+      operationId: schoolLinkParentChild
+      parameters:
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/InstitutionId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - student_id
+              properties:
+                student_id:
+                  type: integer
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/ParentResource'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+  /portal/school/parents/{parent}/children/{student}:
+    parameters:
+    - name: parent
+      in: path
+      required: true
+      schema:
+        type: integer
+      description: Id of the guardian on this school's list.
+    - name: student
+      in: path
+      required: true
+      schema:
+        type: integer
+    delete:
+      tags:
+      - School · Parents
+      summary: Unlink a child («فك الربط»)
+      description: The parent stops seeing this child at once. Audited. Needed before deleting a parent.
+      operationId: schoolUnlinkParentChild
+      parameters:
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/InstitutionId'
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/ParentResource'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /portal/school/parents/{parent}/resend-invite:
+    parameters:
+    - name: parent
+      in: path
+      required: true
+      schema:
+        type: integer
+      description: Id of the guardian on this school's list.
+    post:
+      tags:
+      - School · Parents
+      summary: Resend the invitation / confirmation email
+      description: 'invite_sent → a fresh invitation (7 days); pending_email → a new confirmation email. Linked: `409 PARENT_ALREADY_LINKED`;
+        disabled: `409 PARENT_DISABLED`.'
+      operationId: schoolResendParentInvite
+      parameters:
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/InstitutionId'
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/ParentResource'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /portal/school/parents/{parent}/revoke-invite:
+    parameters:
+    - name: parent
+      in: path
+      required: true
+      schema:
+        type: integer
+      description: Id of the guardian on this school's list.
+    post:
+      tags:
+      - School · Parents
+      summary: Cancel an unanswered invitation
+      description: Only invite_sent (`409 PARENT_NOT_INVITED` otherwise). The invitation, the waiting links and the parent
+        row go.
+      operationId: schoolRevokeParentInvite
+      parameters:
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/InstitutionId'
+      responses:
+        '204':
+          description: Done.
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /portal/school/parents/{parent}/disable:
+    parameters:
+    - name: parent
+      in: path
+      required: true
+      schema:
+        type: integer
+      description: Id of the guardian on this school's list.
+    post:
+      tags:
+      - School · Parents
+      summary: Disable a parent
+      description: Cut off from this school’s students at once (logged out if nothing else is left). On the students page
+        the child shows the parent as `disabled`, not «بلا ولي أمر».
+      operationId: schoolDisableParent
+      parameters:
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/InstitutionId'
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/ParentResource'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /portal/school/parents/{parent}/enable:
+    parameters:
+    - name: parent
+      in: path
+      required: true
+      schema:
+        type: integer
+      description: Id of the guardian on this school's list.
+    post:
+      tags:
+      - School · Parents
+      summary: Enable a disabled parent
+      description: Back to its status before.
+      operationId: schoolEnableParent
+      parameters:
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/InstitutionId'
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/ParentResource'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /portal/school/students/{student}/link-code:
+    parameters:
+    - name: student
+      in: path
+      required: true
+      schema:
+        type: integer
+    post:
+      tags:
+      - School · Parents
+      summary: Make a one-time link code for a student's family
+      description: Shown once (only a hash is kept). Works once, for 14 days; a new code replaces the old one. The parent
+        enters it in their dashboard (POST /portal/guardian/link-child) to link this child — nobody can link a student whose
+        code they were not given.
+      operationId: schoolStudentLinkCode
+      parameters:
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/InstitutionId'
+      responses:
+        '201':
+          description: The code.
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  meta:
+                    type: object
+                    properties:
+                      code:
+                        type: string
+                        example: K7QM-3XRP
+                      expires_at:
+                        type: string
+                        format: date-time
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /portal/school/parents/bulk/link-student:
+    post:
+      tags:
+      - School · Parents
+      summary: Link selected parents to one student
+      description: e.g. the father and the mother of the same child.
+      operationId: schoolBulkLinkParents
+      parameters:
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/InstitutionId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - $ref: '#/components/schemas/ParentIds'
+              - type: object
+                required:
+                - student_id
+                properties:
+                  student_id:
+                    type: integer
+      responses:
+        '200':
+          $ref: '#/components/responses/BulkResult'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+  /portal/school/parents/bulk/resend-invite:
+    post:
+      tags:
+      - School · Parents
+      summary: Remind selected parents who are not linked yet
+      description: 'Failures: already_linked, disabled.'
+      operationId: schoolBulkResendParentInvites
+      parameters:
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/InstitutionId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ParentIds'
+      responses:
+        '200':
+          $ref: '#/components/responses/BulkResult'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+  /portal/school/parents/bulk/enable:
+    post:
+      tags:
+      - School · Parents
+      summary: Enable selected parents
+      description: Partial success.
+      operationId: schoolBulkEnableParents
+      parameters:
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/InstitutionId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ParentIds'
+      responses:
+        '200':
+          $ref: '#/components/responses/BulkResult'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+  /portal/school/parents/bulk/disable:
+    post:
+      tags:
+      - School · Parents
+      summary: Disable selected parents
+      description: Partial success.
+      operationId: schoolBulkDisableParents
+      parameters:
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/InstitutionId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ParentIds'
+      responses:
+        '200':
+          $ref: '#/components/responses/BulkResult'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+  /portal/school/parents/bulk/delete:
+    post:
+      tags:
+      - School · Parents
+      summary: Delete selected parents (partial success)
+      description: 'Failures: has_children, has_activity.'
+      operationId: schoolBulkDeleteParents
+      parameters:
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/InstitutionId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ParentIds'
+      responses:
+        '200':
+          $ref: '#/components/responses/BulkResult'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+  /portal/school/parents/bulk/export:
+    post:
+      tags:
+      - School · Parents
+      summary: Export selected parents (XLSX or CSV)
+      description: 'Visible columns only: name, email, children, link status, last login, date added, source.'
+      operationId: schoolBulkExportParents
+      parameters:
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/InstitutionId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - $ref: '#/components/schemas/ParentIds'
+              - type: object
+                properties:
+                  format:
+                    type: string
+                    enum:
+                    - xlsx
+                    - csv
+                    default: xlsx
+      responses:
+        '200':
+          description: The file.
+          content:
+            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
+              schema:
+                type: string
+                format: binary
+            text/csv:
+              schema:
+                type: string
+                format: binary
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+  /portal/school/parents/import/upload:
+    post:
+      tags:
+      - School · Parents
+      summary: Import · 1. Upload a file
+      description: 'Same flow as students. Fields: `full_name`, `email`, `student` (the student’s email or id in this school)
+        — required — and `password`. Each row links the parent to that student; parents confirm their email like ones added
+        by hand. Source `import`.'
+      operationId: schoolImportParentsUpload
+      parameters:
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/InstitutionId'
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required:
+              - file
+              properties:
+                file:
+                  type: string
+                  format: binary
+      responses:
+        '201':
+          description: OK.
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/SchoolImportResource'
+                  meta:
+                    type: object
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+  /portal/school/parents/import/{import}/validate:
+    parameters:
+    - name: import
+      in: path
+      required: true
+      schema:
+        type: integer
+    post:
+      tags:
+      - School · Parents
+      summary: Import · 2. Check row by row
+      description: 'Rows whose student is not in the school fail (`field: student`).'
+      operationId: schoolImportParentsValidate
+      parameters:
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/InstitutionId'
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/SchoolImportResource'
+                  meta:
+                    type: object
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /portal/school/parents/import/{import}/commit:
+    parameters:
+    - name: import
+      in: path
+      required: true
+      schema:
+        type: integer
+    post:
+      tags:
+      - School · Parents
+      summary: Import · 3. Create the parents
+      description: Valid rows are created, invalid ones skipped; generated passwords come back once in `meta.credentials`.
+      operationId: schoolImportParentsCommit
+      parameters:
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/InstitutionId'
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/SchoolImportResource'
+                  meta:
+                    type: object
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
 components:
   securitySchemes:
     bearerAuth:
@@ -3352,6 +4384,104 @@ components:
           type:
           - integer
           - 'null'
+    ParentChild:
+      type: object
+      properties:
+        student_id:
+          type: integer
+        student_name:
+          type: string
+          example: يوسف خالد
+        link_status:
+          type: string
+          enum:
+          - linked
+          - invited
+    ParentIds:
+      type: object
+      required:
+      - parent_ids
+      properties:
+        parent_ids:
+          type: array
+          items:
+            type: integer
+          minItems: 1
+          maxItems: 500
+    ParentResource:
+      type: object
+      properties:
+        type:
+          type: string
+          example: parents
+        id:
+          type: string
+          description: The guardian's row on this school's list (use it in /parents/{parent}).
+        attributes:
+          type: object
+          properties:
+            full_name:
+              type:
+              - string
+              - 'null'
+              example: خالد إبراهيم
+            email:
+              type: string
+              example: khaled.i@gmail.com
+            avatar_initial:
+              type: string
+              example: خ
+            children:
+              type: array
+              items:
+                $ref: '#/components/schemas/ParentChild'
+            children_count:
+              type: integer
+            link_status:
+              type: string
+              enum:
+              - linked
+              - pending_email
+              - invite_sent
+              - disabled
+            last_login_at:
+              type:
+              - string
+              - 'null'
+              format: date-time
+            has_activity:
+              type: boolean
+              description: Has ever logged in (blocks delete).
+            created_at:
+              type: string
+              format: date-time
+            source:
+              type: string
+              enum:
+              - manual
+              - link_invite
+              - import
+              - link_code
+            is_new:
+              type: boolean
+        meta:
+          type: object
+          properties:
+            available_actions:
+              type: array
+              description: The buttons to show for this row; the server refuses the others.
+              items:
+                type: string
+                enum:
+                - view
+                - edit
+                - link_student
+                - unlink_student
+                - resend_invite
+                - revoke_invite
+                - disable
+                - enable
+                - delete
     PlatformRole:
       type: string
       enum:
@@ -3503,6 +4633,7 @@ components:
               - students
               - teachers
               - staff
+              - parents
             original_name:
               type: string
             status:
@@ -3861,14 +4992,38 @@ components:
                     - class
                     - hybrid
                     - self
+            parents:
+              type: array
+              description: Every guardian of the student (father and mother may both be here).
+              items:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    enum:
+                    - linked
+                    - pending_email
+                    - invited
+                    - disabled
+                  name:
+                    type:
+                    - string
+                    - 'null'
+                  contact:
+                    type:
+                    - string
+                    - 'null'
             parent:
               type: object
+              description: The best-placed guardian, for the table column.
               properties:
                 status:
                   type: string
                   enum:
                   - linked
+                  - pending_email
                   - invited
+                  - disabled
                   - none
                 name:
                   type:
@@ -4158,6 +5313,9 @@ components:
                           - self
                           - last_full_permissions
                           - seats_exceeded
+                          - has_children
+                          - has_activity
+                          - already_linked
                         message:
                           type: string
     Conflict:

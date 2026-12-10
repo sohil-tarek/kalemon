@@ -25,7 +25,8 @@ class StudentQuery
                 'user:id,email,last_active_at,status',
                 'groups:id,name,course_id,teaching_mode',
                 'groups.course:id,name',
-                'guardianLinks.guardian:id,name',
+                'guardianLinks.guardian:id,name,status,email_verified_at',
+                'guardianLinks.guardian.guardianSchools:id,guardian_id,institution_id,status',
                 'guardian:id,name',
             ]);
     }

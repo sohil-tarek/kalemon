@@ -10,3 +10,7 @@ Artisan::command('inspire', function () {
 
 // Temporary class groups are archived the day after their end date (school portal · groups).
 Schedule::command('groups:archive-expired')->dailyAt('00:10');
+
+// Queued emails (invitations, email confirmations, credentials) are sent by the same cron that
+// runs the scheduler, so no separate queue worker is needed on the server.
+Schedule::command('queue:work --stop-when-empty --max-time=55 --tries=3')->everyMinute()->withoutOverlapping();

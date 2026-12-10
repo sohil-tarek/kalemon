@@ -57,8 +57,12 @@ class AcceptInvitation
                 $invitable->update(['status' => LearnerStatus::Active]);
             }
 
-            if ($invitable instanceof LearnerGuardian) {
-                $invitable->update(['status' => GuardianLinkStatus::Linked, 'guardian_id' => $user->id, 'linked_at' => now()]);
+            if ($invitable instanceof LearnerGuardian || $invitation->invitee_type === InviteeType::Guardian) {
+                // Every waiting link of this guardian (one per child) is confirmed by accepting.
+                LearnerGuardian::query()
+                    ->where(fn ($q) => $q->where('guardian_id', $user->id)->orWhere('contact', $user->email))
+                    ->where('status', GuardianLinkStatus::Invited)
+                    ->update(['status' => GuardianLinkStatus::Linked, 'guardian_id' => $user->id, 'linked_at' => now()]);
             }
 
             $invitation->forceFill(['status' => InvitationStatus::Accepted, 'accepted_at' => now()])->save();

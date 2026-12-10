@@ -2,6 +2,7 @@
 
 namespace Database\Seeders;
 
+use App\Enums\GuardianSource;
 use App\Enums\InstitutionRole;
 use App\Enums\InstitutionStatus;
 use App\Enums\LearnerStatus;
@@ -10,6 +11,7 @@ use App\Enums\UserStatus;
 use App\Enums\UserType;
 use App\Models\Course;
 use App\Models\Institution;
+use App\Models\InstitutionGuardian;
 use App\Models\Learner;
 use App\Models\User;
 use Illuminate\Database\Seeder;
@@ -104,6 +106,11 @@ class PortalDemoSchoolSeeder extends Seeder
             'country_code' => 'EG',
             'status' => LearnerStatus::Active,
         ]);
+
+        InstitutionGuardian::query()->firstOrCreate(
+            ['institution_id' => $school->id, 'guardian_id' => $guardian->id],
+            ['source' => GuardianSource::Manual, 'status' => InstitutionGuardian::ACTIVE],
+        );
 
         $sibling = Learner::query()->firstOrCreate(['guardian_id' => $guardian->id, 'name' => 'طالبة تجريبية'], [
             'institution_id' => $school->id,

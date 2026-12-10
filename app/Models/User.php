@@ -77,6 +77,26 @@ class User extends Authenticatable
     }
 
     /**
+     * The schools whose parents list this guardian is on (with the per-school status).
+     *
+     * @return HasMany<InstitutionGuardian, $this>
+     */
+    public function guardianSchools(): HasMany
+    {
+        return $this->hasMany(InstitutionGuardian::class, 'guardian_id');
+    }
+
+    /**
+     * Every guardian link (invited or linked).
+     *
+     * @return HasMany<LearnerGuardian, $this>
+     */
+    public function guardianLinks(): HasMany
+    {
+        return $this->hasMany(LearnerGuardian::class, 'guardian_id');
+    }
+
+    /**
      * Children this guardian account looks after.
      *
      * @return HasMany<Learner, $this>

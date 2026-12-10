@@ -60,6 +60,20 @@ class SchoolPermissions
 
     public const STAFF_EXPORT = 'staff.export';
 
+    public const PARENTS_VIEW = 'parents.view';
+
+    public const PARENTS_CREATE = 'parents.create';
+
+    public const PARENTS_UPDATE = 'parents.update';
+
+    public const PARENTS_DISABLE = 'parents.disable';
+
+    public const PARENTS_DELETE = 'parents.delete';
+
+    public const PARENTS_IMPORT = 'parents.import';
+
+    public const PARENTS_EXPORT = 'parents.export';
+
     public const GROUPS_VIEW = 'groups.view';
 
     public const GROUPS_ASSIGN = 'groups.assign';
@@ -79,7 +93,7 @@ class SchoolPermissions
     /**
      * What every staff member may do without any delegation (read-only).
      */
-    public const BASELINE = [self::STUDENTS_VIEW, self::TEACHERS_VIEW, self::STAFF_VIEW, self::GROUPS_VIEW, self::SCHOOL_VIEW];
+    public const BASELINE = [self::STUDENTS_VIEW, self::TEACHERS_VIEW, self::STAFF_VIEW, self::PARENTS_VIEW, self::GROUPS_VIEW, self::SCHOOL_VIEW];
 
     /**
      * Delegations the roles page can give (key → the permissions it opens). Keys are what the
@@ -89,7 +103,8 @@ class SchoolPermissions
         'manage_students' => [self::STUDENTS_CREATE, self::STUDENTS_UPDATE, self::STUDENTS_DISABLE, self::STUDENTS_DELETE, self::STUDENTS_EXPORT],
         'manage_teachers' => [self::TEACHERS_CREATE, self::TEACHERS_UPDATE, self::TEACHERS_DISABLE, self::TEACHERS_DELETE, self::TEACHERS_EXPORT],
         'manage_staff' => [self::STAFF_CREATE, self::STAFF_UPDATE, self::STAFF_DISABLE, self::STAFF_DELETE, self::STAFF_EXPORT],
-        'imports' => [self::STUDENTS_IMPORT, self::TEACHERS_IMPORT, self::STAFF_IMPORT],
+        'manage_parents' => [self::PARENTS_CREATE, self::PARENTS_UPDATE, self::PARENTS_DISABLE, self::PARENTS_DELETE, self::PARENTS_EXPORT],
+        'imports' => [self::STUDENTS_IMPORT, self::TEACHERS_IMPORT, self::STAFF_IMPORT, self::PARENTS_IMPORT],
         'groups' => [self::GROUPS_ASSIGN, self::GROUPS_CREATE, self::GROUPS_UPDATE, self::GROUPS_ARCHIVE, self::GROUPS_DELETE, self::GROUPS_EXPORT],
         'approve_school_library' => [],
         'schedule' => [],

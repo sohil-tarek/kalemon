@@ -1,8 +1,12 @@
 <?php
 
 use App\Http\Controllers\Api\V1\Portal\AuthController;
+use App\Http\Controllers\Api\V1\Portal\Guardian\LinkChildController;
 use App\Http\Controllers\Api\V1\Portal\School\GroupBulkController;
 use App\Http\Controllers\Api\V1\Portal\School\GroupController;
+use App\Http\Controllers\Api\V1\Portal\School\ParentBulkController;
+use App\Http\Controllers\Api\V1\Portal\School\ParentController;
+use App\Http\Controllers\Api\V1\Portal\School\ParentImportController;
 use App\Http\Controllers\Api\V1\Portal\School\SchoolInfoController;
 use App\Http\Controllers\Api\V1\Portal\School\StaffBulkController;
 use App\Http\Controllers\Api\V1\Portal\School\StaffController;
@@ -28,6 +32,8 @@ Route::prefix('auth')->name('auth.')->controller(AuthController::class)->group(f
         Route::post('invitations/{token}/accept', 'acceptInvitation')->name('invitations.accept');
         Route::post('forgot-password', 'forgotPassword')->name('password.forgot');
         Route::post('reset-password', 'resetPassword')->name('password.reset');
+        Route::post('resend-verification', 'resendVerification')->name('resend-verification');
+        Route::get('verify-email/{user}/{hash}', 'verifyEmail')->name('verify-email');
     });
 
     Route::middleware(['auth:sanctum', 'ability:school,learner', 'active', 'portal.role'])->group(function (): void {
@@ -128,6 +134,42 @@ Route::prefix('school')->name('school.')
             });
         });
 
+        Route::post('students/{student}/link-code', [ParentController::class, 'linkCode'])->name('students.link-code')->whereNumber('student')->middleware('school.can:'.P::PARENTS_UPDATE);
+
+        Route::prefix('parents')->name('parents.')->group(function (): void {
+            Route::controller(ParentController::class)->group(function (): void {
+                Route::get('/', 'index')->name('index')->middleware('school.can:'.P::PARENTS_VIEW);
+                Route::get('stats', 'stats')->name('stats')->middleware('school.can:'.P::PARENTS_VIEW);
+                Route::get('generate-password', 'generatePassword')->name('generate-password')->middleware('school.can:'.P::PARENTS_CREATE);
+                Route::post('/', 'store')->name('store')->middleware('school.can:'.P::PARENTS_CREATE);
+                Route::get('{parent}', 'show')->name('show')->whereNumber('parent')->middleware('school.can:'.P::PARENTS_VIEW);
+                Route::patch('{parent}', 'update')->name('update')->whereNumber('parent')->middleware('school.can:'.P::PARENTS_UPDATE);
+                Route::delete('{parent}', 'destroy')->name('destroy')->whereNumber('parent')->middleware('school.can:'.P::PARENTS_DELETE);
+                Route::get('{parent}/children', 'children')->name('children')->whereNumber('parent')->middleware('school.can:'.P::PARENTS_VIEW);
+                Route::post('{parent}/children', 'link')->name('children.link')->whereNumber('parent')->middleware('school.can:'.P::PARENTS_UPDATE);
+                Route::delete('{parent}/children/{student}', 'unlink')->name('children.unlink')->whereNumber(['parent', 'student'])->middleware('school.can:'.P::PARENTS_UPDATE);
+                Route::post('{parent}/resend-invite', 'resendInvite')->name('resend-invite')->whereNumber('parent')->middleware('school.can:'.P::PARENTS_UPDATE);
+                Route::post('{parent}/revoke-invite', 'revokeInvite')->name('revoke-invite')->whereNumber('parent')->middleware('school.can:'.P::PARENTS_UPDATE);
+                Route::post('{parent}/disable', 'disable')->name('disable')->whereNumber('parent')->middleware('school.can:'.P::PARENTS_DISABLE);
+                Route::post('{parent}/enable', 'enable')->name('enable')->whereNumber('parent')->middleware('school.can:'.P::PARENTS_DISABLE);
+            });
+
+            Route::prefix('bulk')->name('bulk.')->controller(ParentBulkController::class)->group(function (): void {
+                Route::post('link-student', 'linkStudent')->name('link-student')->middleware('school.can:'.P::PARENTS_UPDATE);
+                Route::post('resend-invite', 'resendInvite')->name('resend-invite')->middleware('school.can:'.P::PARENTS_UPDATE);
+                Route::post('enable', 'enable')->name('enable')->middleware('school.can:'.P::PARENTS_DISABLE);
+                Route::post('disable', 'disable')->name('disable')->middleware('school.can:'.P::PARENTS_DISABLE);
+                Route::post('delete', 'delete')->name('delete')->middleware('school.can:'.P::PARENTS_DELETE);
+                Route::post('export', 'export')->name('export')->middleware('school.can:'.P::PARENTS_EXPORT);
+            });
+
+            Route::prefix('import')->name('import.')->controller(ParentImportController::class)->middleware('school.can:'.P::PARENTS_IMPORT)->group(function (): void {
+                Route::post('upload', 'upload')->name('upload');
+                Route::post('{import}/validate', 'validateFile')->name('validate')->whereNumber('import');
+                Route::post('{import}/commit', 'commit')->name('commit')->whereNumber('import');
+            });
+        });
+
         Route::prefix('groups')->name('groups.')->group(function (): void {
             Route::controller(GroupController::class)->group(function (): void {
                 Route::get('/', 'index')->name('index')->middleware('school.can:'.P::GROUPS_VIEW);
@@ -150,4 +192,13 @@ Route::prefix('school')->name('school.')
         });
         Route::get('seats', [SchoolInfoController::class, 'seats'])->name('seats')->middleware('school.can:'.P::SCHOOL_VIEW);
         Route::get('courses', [SchoolInfoController::class, 'courses'])->name('courses')->middleware('school.can:'.P::SCHOOL_VIEW);
+    });
+
+/*
+| /api/v1/portal/guardian — the guardian's dashboard.
+*/
+Route::prefix('guardian')->name('guardian.')
+    ->middleware(['auth:sanctum', 'abilities:learner', 'active', 'portal.role:guardian'])
+    ->group(function (): void {
+        Route::post('link-child', LinkChildController::class)->name('link-child')->middleware('throttle:auth');
     });
