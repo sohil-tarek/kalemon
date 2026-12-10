@@ -147,6 +147,22 @@ class PortalAccess
     }
 
     /**
+     * Ids of the children a guardian follows now (own + linked, minus schools that disabled them).
+     *
+     * @return list<int>
+     */
+    public function guardianChildIds(User $user): array
+    {
+        $disabled = $user->guardianSchools()->where('status', InstitutionGuardian::DISABLED)->pluck('institution_id')->all();
+
+        $ids = $user->guardedLearners()->pluck('id')->merge($user->linkedLearners()->pluck('learners.id'))->unique()->all();
+
+        return Learner::query()->whereIn('id', $ids)
+            ->where(fn ($q) => $q->whereNull('institution_id')->orWhereNotIn('institution_id', $disabled ?: [0]))
+            ->pluck('id')->map(fn ($id) => (int) $id)->values()->all();
+    }
+
+    /**
      * @return array<string, mixed>
      */
     private function guardianRole(User $user): array

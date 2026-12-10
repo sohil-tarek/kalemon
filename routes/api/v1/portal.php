@@ -1,7 +1,11 @@
 <?php
 
 use App\Http\Controllers\Api\V1\Portal\AuthController;
+use App\Http\Controllers\Api\V1\Portal\Guardian\CertificateController as GuardianCertificateController;
 use App\Http\Controllers\Api\V1\Portal\Guardian\LinkChildController;
+use App\Http\Controllers\Api\V1\Portal\School\BadgeController;
+use App\Http\Controllers\Api\V1\Portal\School\CertificateController as SchoolCertificateController;
+use App\Http\Controllers\Api\V1\Portal\School\CertificateSettingsController;
 use App\Http\Controllers\Api\V1\Portal\School\GroupBulkController;
 use App\Http\Controllers\Api\V1\Portal\School\GroupController;
 use App\Http\Controllers\Api\V1\Portal\School\ParentBulkController;
@@ -19,6 +23,9 @@ use App\Http\Controllers\Api\V1\Portal\School\StudentImportController;
 use App\Http\Controllers\Api\V1\Portal\School\TeacherBulkController;
 use App\Http\Controllers\Api\V1\Portal\School\TeacherController;
 use App\Http\Controllers\Api\V1\Portal\School\TeacherImportController;
+use App\Http\Controllers\Api\V1\Portal\SharedCertificateController;
+use App\Http\Controllers\Api\V1\Portal\Teacher\BadgeController as TeacherBadgeController;
+use App\Http\Controllers\Api\V1\Portal\Teacher\CertificateController as TeacherCertificateController;
 use App\Services\Portal\SchoolPermissions as P;
 use Illuminate\Support\Facades\Route;
 
@@ -211,6 +218,49 @@ Route::prefix('school')->name('school.')
             });
         });
 
+        Route::prefix('badges')->name('badges.')->controller(BadgeController::class)->group(function (): void {
+            Route::get('summary', 'summary')->name('summary')->middleware('school.can:'.P::BADGES_VIEW);
+            Route::get('/', 'index')->name('index')->middleware('school.can:'.P::BADGES_VIEW);
+            Route::get('pending', 'pending')->name('pending')->middleware('school.can:'.P::BADGES_VIEW);
+            Route::get('policy', 'policy')->name('policy')->middleware('school.can:'.P::BADGES_VIEW);
+            Route::patch('policy', 'updatePolicy')->name('policy.update')->middleware('school.can:'.P::BADGES_MANAGE);
+            Route::post('upload-image', 'uploadImage')->name('upload-image')->middleware('school.can:'.P::BADGES_MANAGE);
+            Route::post('/', 'store')->name('store')->middleware('school.can:'.P::BADGES_MANAGE);
+            Route::patch('{badge}', 'update')->name('update')->where('badge', '[ps]\\d+')->middleware('school.can:'.P::BADGES_MANAGE);
+            Route::delete('{badge}', 'destroy')->name('destroy')->where('badge', '[ps]\\d+')->middleware('school.can:'.P::BADGES_MANAGE);
+            Route::post('{badge}/stop', 'stop')->name('stop')->where('badge', '[ps]\\d+')->middleware('school.can:'.P::BADGES_MANAGE);
+            Route::post('{badge}/resume', 'resume')->name('resume')->where('badge', '[ps]\\d+')->middleware('school.can:'.P::BADGES_MANAGE);
+            Route::post('{badge}/approve', 'approve')->name('approve')->where('badge', '[ps]\\d+')->middleware('school.can:'.P::BADGES_APPROVE);
+            Route::post('{badge}/reject', 'reject')->name('reject')->where('badge', '[ps]\\d+')->middleware('school.can:'.P::BADGES_APPROVE);
+        });
+
+        Route::prefix('certificates')->name('certificates.')->group(function (): void {
+            Route::controller(CertificateSettingsController::class)->group(function (): void {
+                Route::get('types', 'types')->name('types')->middleware('school.can:'.P::CERTIFICATES_VIEW);
+                Route::patch('types', 'updateTypes')->name('types.update')->middleware('school.can:'.P::CERTIFICATES_MANAGE);
+                Route::get('policy', 'policy')->name('policy')->middleware('school.can:'.P::CERTIFICATES_VIEW);
+                Route::patch('policy', 'updatePolicy')->name('policy.update')->middleware('school.can:'.P::CERTIFICATES_MANAGE);
+                Route::get('template', 'template')->name('template')->middleware('school.can:'.P::CERTIFICATES_VIEW);
+                Route::patch('template', 'updateTemplate')->name('template.update')->middleware('school.can:'.P::CERTIFICATES_MANAGE);
+            });
+
+            Route::controller(SchoolCertificateController::class)->group(function (): void {
+                Route::get('stats', 'stats')->name('stats')->middleware('school.can:'.P::CERTIFICATES_VIEW);
+                Route::get('/', 'index')->name('index')->middleware('school.can:'.P::CERTIFICATES_VIEW);
+                Route::get('pending', 'pending')->name('pending')->middleware('school.can:'.P::CERTIFICATES_VIEW);
+                Route::post('/', 'store')->name('store')->middleware('school.can:'.P::CERTIFICATES_ISSUE);
+                Route::post('export', 'export')->name('export')->middleware(['school.can:'.P::CERTIFICATES_VIEW, 'throttle:exports']);
+                Route::get('{certificate}', 'show')->name('show')->whereNumber('certificate')->middleware('school.can:'.P::CERTIFICATES_VIEW);
+                Route::get('{certificate}/document', 'document')->name('document')->whereNumber('certificate')->middleware('school.can:'.P::CERTIFICATES_VIEW);
+                Route::get('{certificate}/pdf', 'pdf')->name('pdf')->whereNumber('certificate')->middleware('school.can:'.P::CERTIFICATES_VIEW);
+                Route::post('{certificate}/share', 'share')->name('share')->whereNumber('certificate')->middleware('school.can:'.P::CERTIFICATES_VIEW);
+                Route::delete('{certificate}/share', 'unshare')->name('unshare')->whereNumber('certificate')->middleware('school.can:'.P::CERTIFICATES_VIEW);
+                Route::post('{certificate}/revoke', 'revoke')->name('revoke')->whereNumber('certificate')->middleware('school.can:'.P::CERTIFICATES_MANAGE);
+                Route::post('{certificate}/approve', 'approve')->name('approve')->whereNumber('certificate')->middleware('school.can:'.P::CERTIFICATES_APPROVE);
+                Route::post('{certificate}/reject', 'reject')->name('reject')->whereNumber('certificate')->middleware('school.can:'.P::CERTIFICATES_APPROVE);
+            });
+        });
+
         Route::get('seats', [SchoolInfoController::class, 'seats'])->name('seats')->middleware('school.can:'.P::SCHOOL_VIEW);
         Route::get('courses', [SchoolInfoController::class, 'courses'])->name('courses')->middleware('school.can:'.P::SCHOOL_VIEW);
     });
@@ -222,4 +272,43 @@ Route::prefix('guardian')->name('guardian.')
     ->middleware(['auth:sanctum', 'abilities:learner', 'active', 'portal.role:guardian'])
     ->group(function (): void {
         Route::post('link-child', LinkChildController::class)->name('link-child')->middleware('throttle:auth');
+
+        Route::prefix('certificates')->name('certificates.')->controller(GuardianCertificateController::class)->group(function (): void {
+            Route::get('/', 'index')->name('index');
+            Route::get('{certificate}', 'show')->name('show')->whereNumber('certificate');
+            Route::get('{certificate}/document', 'document')->name('document')->whereNumber('certificate');
+            Route::get('{certificate}/pdf', 'pdf')->name('pdf')->whereNumber('certificate');
+            Route::post('{certificate}/share', 'share')->name('share')->whereNumber('certificate');
+            Route::delete('{certificate}/share', 'unshare')->name('unshare')->whereNumber('certificate');
+        });
+    });
+
+/*
+| /api/v1/portal/teacher — the teacher's dashboard (badges and certificates so far).
+*/
+Route::prefix('teacher')->name('teacher.')
+    ->middleware(['auth:sanctum', 'abilities:school', 'active', 'portal.role:teacher', 'portal.school'])
+    ->group(function (): void {
+        Route::prefix('badges')->name('badges.')->controller(TeacherBadgeController::class)->group(function (): void {
+            Route::get('/', 'index')->name('index');
+            Route::post('upload-image', 'uploadImage')->name('upload-image');
+            Route::post('/', 'store')->name('store');
+            Route::patch('{badge}', 'update')->name('update')->where('badge', 's\\d+');
+        });
+
+        Route::prefix('certificates')->name('certificates.')->controller(TeacherCertificateController::class)->group(function (): void {
+            Route::get('/', 'index')->name('index');
+            Route::post('/', 'store')->name('store');
+        });
+    });
+
+/*
+| /api/v1/portal/shared-certificates/{token} — the public page of a shared certificate (no login).
+*/
+Route::prefix('shared-certificates')->name('shared-certificates.')->controller(SharedCertificateController::class)
+    ->middleware('throttle:api')
+    ->group(function (): void {
+        Route::get('{token}', 'show')->name('show');
+        Route::get('{token}/document', 'document')->name('document');
+        Route::get('{token}/pdf', 'pdf')->name('pdf');
     });

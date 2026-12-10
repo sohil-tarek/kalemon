@@ -98,10 +98,24 @@ class SchoolPermissions
 
     public const REPORTS_SCHEDULE = 'reports.schedule';
 
+    public const BADGES_VIEW = 'badges.view';
+
+    public const BADGES_MANAGE = 'badges.manage';
+
+    public const BADGES_APPROVE = 'badges.approve';
+
+    public const CERTIFICATES_VIEW = 'certificates.view';
+
+    public const CERTIFICATES_ISSUE = 'certificates.issue';
+
+    public const CERTIFICATES_APPROVE = 'certificates.approve';
+
+    public const CERTIFICATES_MANAGE = 'certificates.manage';
+
     /**
      * What every staff member may do without any delegation (read-only).
      */
-    public const BASELINE = [self::STUDENTS_VIEW, self::TEACHERS_VIEW, self::STAFF_VIEW, self::PARENTS_VIEW, self::GROUPS_VIEW, self::SCHOOL_VIEW, self::REPORTS_VIEW];
+    public const BASELINE = [self::STUDENTS_VIEW, self::TEACHERS_VIEW, self::STAFF_VIEW, self::PARENTS_VIEW, self::GROUPS_VIEW, self::SCHOOL_VIEW, self::REPORTS_VIEW, self::BADGES_VIEW, self::CERTIFICATES_VIEW];
 
     /**
      * Delegations the roles page can give (key → the permissions it opens). Keys are what the
@@ -116,6 +130,8 @@ class SchoolPermissions
         'groups' => [self::GROUPS_ASSIGN, self::GROUPS_CREATE, self::GROUPS_UPDATE, self::GROUPS_ARCHIVE, self::GROUPS_DELETE, self::GROUPS_EXPORT],
         'reports_sensitive' => [self::REPORTS_TEACHERS, self::REPORTS_AUDIT],
         'report_schedules' => [self::REPORTS_SCHEDULE],
+        'badges' => [self::BADGES_MANAGE, self::BADGES_APPROVE],
+        'certificates' => [self::CERTIFICATES_ISSUE, self::CERTIFICATES_APPROVE, self::CERTIFICATES_MANAGE],
         'approve_school_library' => [],
         'schedule' => [],
         'warnings' => [],

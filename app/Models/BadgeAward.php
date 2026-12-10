@@ -9,7 +9,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 /**
  * A badge a learner earned. Kept when the badge is disabled.
  */
-#[Fillable(['badge_id', 'learner_id', 'awarded_by', 'awarded_at'])]
+#[Fillable(['badge_id', 'school_badge_id', 'learner_id', 'awarded_by', 'awarded_at'])]
 class BadgeAward extends Model
 {
     /**

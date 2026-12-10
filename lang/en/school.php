@@ -99,6 +99,8 @@ return [
         'groups' => 'Groups',
         'reports_sensitive' => 'Sensitive reports (teachers and audit log)',
         'report_schedules' => 'Schedule report emails',
+        'badges' => 'Manage and approve badges',
+        'certificates' => 'Issue, approve and set up certificates',
         'approve_school_library' => 'Approve the school library',
         'schedule' => 'Schedule',
         'warnings' => 'Warnings',

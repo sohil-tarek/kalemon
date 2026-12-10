@@ -61,6 +61,24 @@ tags:
   description: التقارير (/school/reports). Fixed reports R-30…R-36 (R-34 unused) with one shape (columns + rows), filters
     shared by all, export, and scheduled email delivery to staff. Rows are groups / teachers, never single students; `null`
     = «—». Supervisors see only their scope (courses / grades / stage via `grade_level` on groups).
+- name: School · Badges
+  description: 'الشارات (/school/badges, tab 1). Two origins: `p<id>` = Kalemon platform badge («بارق») — the school can only
+    stop / resume it for itself (403 PLATFORM_BADGE_READ_ONLY on edit / delete); `s<id>` = the school''s own badge. Teachers
+    upload under the school policy (none / with_approval / free). Stopping only prevents new awards: students keep what they
+    earned. Changing the policy to free leaves pending uploads pending. Images: PNG or SVG ≤ 500 KB; SVGs are cleaned server-side
+    (scripts, handlers, outside links removed; unknown elements refused).'
+- name: School · Certificates
+  description: 'الشهادات (/school/badges, tab 2). Types: level_completion & course_completion (automatic: every outcome of
+    the level ≥ the school threshold, 80% by default, checked hourly), excellence (by hand). Each type can be switched off.
+    Manual issue policy: teacher_free / teacher_with_approval (waits in «بانتظار اعتمادك») / admin_only. Every certificate
+    keeps a snapshot of the template it was issued with (later template changes never touch it). Status new → downloaded →
+    shared (a first share without download → shared). Share link: a 48-char token, permanent until turned off or the certificate
+    is revoked; the public page shows only what is printed. Revoking needs a reason.'
+- name: Teacher · Badges & Certificates
+  description: 'Teacher portal (token role teacher): the badges they can award, their uploads with the school''s decision,
+    uploading under the policy, and excellence certificates for students of their groups.'
+- name: Public · Certificates
+  description: The public share page of a certificate (no login), opened from `share_url` = PORTAL_FRONTEND_URL/c/{token}.
 - name: School · Groups
   description: 'المجموعات (/school/groups): one course, a lead teacher (+ at most one assistant who only follows the students),
     a learning mode. One group per course per student: adding a student moves them out of their other group of that course.
@@ -4736,6 +4754,1742 @@ paths:
           $ref: '#/components/responses/NotFound'
         '409':
           $ref: '#/components/responses/Conflict'
+  /portal/school/badges/summary:
+    get:
+      tags:
+      - School · Badges
+      summary: Header chips and sidebar count
+      operationId: schoolBadgesSummary
+      parameters:
+      - &id001
+        $ref: '#/components/parameters/AcceptLanguage'
+      - &id002
+        $ref: '#/components/parameters/InstitutionId'
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      type:
+                        type: string
+                        example: badges-summary
+                      id:
+                        type: string
+                      attributes:
+                        type: object
+                        properties:
+                          certificates_last_30_days:
+                            type: integer
+                            example: 48
+                          pending_badges:
+                            type: integer
+                            example: 2
+                          pending_certificates:
+                            type: integer
+                            example: 0
+                          pending_total:
+                            type: integer
+                            example: 2
+                            description: The sidebar badge.
+                          available_badges:
+                            type: integer
+                            example: 4
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /portal/school/badges:
+    get:
+      tags:
+      - School · Badges
+      summary: Badge library
+      description: Approved school badges first, then the active platform badges. Not paged (a library is small). `meta.counts`
+        for the filter chips.
+      operationId: schoolListBadges
+      parameters:
+      - *id001
+      - *id002
+      - name: filter[status]
+        in: query
+        schema:
+          type: string
+          enum:
+          - all
+          - available
+          - stopped
+      - name: filter[search]
+        in: query
+        schema:
+          type: string
+      - name: filter[origin]
+        in: query
+        schema:
+          type: string
+          enum:
+          - platform
+          - school
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/SchoolBadgeResource'
+                  meta:
+                    type: object
+                    properties:
+                      counts:
+                        type: object
+                        properties:
+                          all:
+                            type: integer
+                          available:
+                            type: integer
+                          stopped:
+                            type: integer
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      tags:
+      - School · Badges
+      summary: Add a badge (administration)
+      description: Approved at once (approval is for teachers' uploads only). Needs `badges.manage`. Audited.
+      operationId: schoolCreateBadge
+      parameters:
+      - *id001
+      - *id002
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - $ref: '#/components/schemas/SchoolBadgeInput'
+              - required:
+                - name
+      responses:
+        '201':
+          description: Created.
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/SchoolBadgeResource'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+  /portal/school/badges/pending:
+    get:
+      tags:
+      - School · Badges
+      summary: «بانتظار اعتمادك» — teachers' uploads
+      description: Hidden from students until approved. Each row has `uploaded_by` («رفعتها أ. هدى سالم») and `criteria`.
+      operationId: schoolPendingBadges
+      parameters:
+      - *id001
+      - *id002
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/SchoolBadgeResource'
+                  meta:
+                    type: object
+                    properties:
+                      count:
+                        type: integer
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /portal/school/badges/policy:
+    get:
+      tags:
+      - School · Badges
+      summary: Teacher upload policy
+      operationId: schoolBadgePolicy
+      parameters:
+      - *id001
+      - *id002
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      attributes:
+                        type: object
+                        properties:
+                          teacher_upload:
+                            type: string
+                            enum:
+                            - none
+                            - with_approval
+                            - free
+                          options:
+                            type: array
+                            items:
+                              type: object
+                              properties:
+                                value:
+                                  type: string
+                                label:
+                                  type: string
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    patch:
+      tags:
+      - School · Badges
+      summary: Change the teacher upload policy
+      description: none → teachers' uploads 403 BADGE_UPLOAD_DISABLED; with_approval → pending; free → approved at once. Pending
+        uploads stay pending when switching to free. Audited.
+      operationId: schoolUpdateBadgePolicy
+      parameters:
+      - *id001
+      - *id002
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - teacher_upload
+              properties:
+                teacher_upload:
+                  type: string
+                  enum:
+                  - none
+                  - with_approval
+                  - free
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+  /portal/school/badges/upload-image:
+    post:
+      tags:
+      - School · Badges
+      summary: Upload a badge image
+      description: PNG or SVG up to 500 KB, checked on the server. SVGs are cleaned (scripts, event handlers, outside links
+        removed); one with an element outside the safe list → 422 BADGE_IMAGE_UNSAFE. Returns `image_url` for create / edit.
+      operationId: schoolUploadBadgeImage
+      parameters:
+      - *id001
+      - *id002
+      responses:
+        '201': &id005
+          description: Created.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      image_url:
+                        type: string
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+      requestBody: &id006
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required:
+              - file
+              properties:
+                file:
+                  type: string
+                  format: binary
+                  description: PNG or SVG, ≤ 500 KB.
+  /portal/school/badges/{badge}:
+    patch:
+      tags:
+      - School · Badges
+      summary: Edit a school badge
+      description: School badges only (`s<id>`); platform badges → 403 PLATFORM_BADGE_READ_ONLY.
+      operationId: schoolUpdateBadge
+      parameters:
+      - *id001
+      - *id002
+      - name: badge
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[ps]\d+$
+          example: s5
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SchoolBadgeInput'
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/SchoolBadgeResource'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+    delete:
+      tags:
+      - School · Badges
+      summary: Delete a school badge
+      description: Only if never awarded; otherwise 409 BADGE_HAS_AWARDS (stop it instead). Platform badges → 403.
+      operationId: schoolDeleteBadge
+      parameters:
+      - *id001
+      - *id002
+      - name: badge
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[ps]\d+$
+          example: s5
+      responses:
+        '204':
+          description: Deleted.
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /portal/school/badges/{badge}/stop:
+    post:
+      tags:
+      - School · Badges
+      summary: Stop a badge
+      description: 'Platform badge: stopped for this school only («ما توقفه منها لا يظهر لمعلمي مدرستك»). Students who earned
+        it keep it. Audited.'
+      operationId: schoolStopBadge
+      parameters:
+      - *id001
+      - *id002
+      - name: badge
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[ps]\d+$
+          example: s5
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/SchoolBadgeResource'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /portal/school/badges/{badge}/resume:
+    post:
+      tags:
+      - School · Badges
+      summary: Resume a badge
+      description: Makes it available again. Audited.
+      operationId: schoolResumeBadge
+      parameters:
+      - *id001
+      - *id002
+      - name: badge
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[ps]\d+$
+          example: s5
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/SchoolBadgeResource'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /portal/school/badges/{badge}/approve:
+    post:
+      tags:
+      - School · Badges
+      summary: Approve a teacher's badge
+      description: Needs `badges.approve`. The teacher gets an in-app notification. 409 BADGE_NOT_PENDING.
+      operationId: schoolApproveBadge
+      parameters:
+      - *id001
+      - *id002
+      - name: badge
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^s\d+$
+          example: s5
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/SchoolBadgeResource'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /portal/school/badges/{badge}/reject:
+    post:
+      tags:
+      - School · Badges
+      summary: Send a badge back with a note
+      description: 'Not a deletion: stays `rejected` with the note; the teacher edits and resubmits. The note is required.
+        Notifies the teacher.'
+      operationId: schoolRejectBadge
+      parameters:
+      - *id001
+      - *id002
+      - name: badge
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^s\d+$
+          example: s5
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - note
+              properties:
+                note:
+                  type: string
+                  minLength: 3
+                  maxLength: 500
+                  example: غيّر الصورة لأنها فيها وجه طفل
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/SchoolBadgeResource'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+  /portal/school/certificates/types:
+    get:
+      tags:
+      - School · Certificates
+      summary: Certificate types (on / off)
+      operationId: schoolCertificateTypes
+      parameters:
+      - *id001
+      - *id002
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        type:
+                          type: string
+                          enum:
+                          - level_completion
+                          - course_completion
+                          - excellence
+                        enabled:
+                          type: boolean
+                        label:
+                          type: string
+                        trigger:
+                          type: string
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    patch:
+      tags:
+      - School · Certificates
+      summary: Switch certificate types on / off
+      description: Audited. A switched-off automatic type is simply not issued; excellence → 409 CERTIFICATE_TYPE_DISABLED.
+      operationId: schoolUpdateCertificateTypes
+      parameters:
+      - *id001
+      - *id002
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - types
+              properties:
+                types:
+                  type: array
+                  items:
+                    type: object
+                    properties:
+                      type:
+                        type: string
+                      enabled:
+                        type: boolean
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+  /portal/school/certificates/policy:
+    get:
+      tags:
+      - School · Certificates
+      summary: Who issues by hand
+      description: Separate from the badges policy.
+      operationId: schoolCertificatePolicy
+      parameters:
+      - *id001
+      - *id002
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      attributes:
+                        type: object
+                        properties:
+                          issue_by:
+                            type: string
+                            enum:
+                            - teacher_free
+                            - teacher_with_approval
+                            - admin_only
+                          options:
+                            type: array
+                            items:
+                              type: object
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    patch:
+      tags:
+      - School · Certificates
+      summary: Change who issues by hand
+      description: Audited.
+      operationId: schoolUpdateCertificatePolicy
+      parameters:
+      - *id001
+      - *id002
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - issue_by
+              properties:
+                issue_by:
+                  type: string
+                  enum:
+                  - teacher_free
+                  - teacher_with_approval
+                  - admin_only
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+  /portal/school/certificates/template:
+    get:
+      tags:
+      - School · Certificates
+      summary: Certificate template
+      operationId: schoolCertificateTemplate
+      parameters:
+      - *id001
+      - *id002
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/vnd.api+json:
+              schema: &id003
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      attributes:
+                        allOf:
+                        - $ref: '#/components/schemas/CertificateTemplate'
+                        - type: object
+                          properties:
+                            color_schemes:
+                              type: array
+                              items:
+                                type: object
+                                properties:
+                                  value:
+                                    type: string
+                                  label:
+                                    type: string
+                                  colors:
+                                    type: object
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    patch:
+      tags:
+      - School · Certificates
+      summary: Edit the certificate template
+      description: Only certificates issued afterwards use it (each certificate keeps its own snapshot). Audited.
+      operationId: schoolUpdateCertificateTemplate
+      parameters:
+      - *id001
+      - *id002
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CertificateTemplate'
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/vnd.api+json:
+              schema: *id003
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+  /portal/school/certificates/stats:
+    get:
+      tags:
+      - School · Certificates
+      summary: Certificates KPIs
+      operationId: schoolCertificateStats
+      parameters:
+      - *id001
+      - *id002
+      - name: period
+        in: query
+        schema:
+          type: string
+          enum:
+          - 7d
+          - 30d
+          - 90d
+          - 365d
+          - all
+          default: 30d
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      attributes:
+                        type: object
+                        properties:
+                          period:
+                            type: string
+                          issued:
+                            type: integer
+                            example: 48
+                          by_type:
+                            type: object
+                            properties:
+                              level:
+                                type: integer
+                                example: 38
+                              course:
+                                type: integer
+                                example: 4
+                              excellence:
+                                type: integer
+                                example: 6
+                          downloaded:
+                            type: integer
+                            example: 31
+                            description: Issued in the period and downloaded at least once.
+                          shared:
+                            type: integer
+                            example: 13
+                          shared_by_guardians:
+                            type: integer
+                            example: 11
+                            description: «من أولياء الأمور غالباً».
+                          pending_approval:
+                            type: integer
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /portal/school/certificates:
+    get:
+      tags:
+      - School · Certificates
+      summary: Issued certificates
+      description: Newest first, paged («يعرض 6 من 48» = `meta.page.total`). `meta.counts` (for the chips) follow every filter
+        except the type.
+      operationId: schoolListCertificates
+      parameters:
+      - *id001
+      - *id002
+      - name: filter[type]
+        in: query
+        schema:
+          type: string
+          enum:
+          - level
+          - course
+          - excellence
+      - name: filter[search]
+        in: query
+        schema:
+          type: string
+        description: Student or group name.
+      - name: filter[period]
+        in: query
+        schema:
+          type: string
+          enum:
+          - 7d
+          - 30d
+          - 90d
+          - 365d
+          - all
+          default: 30d
+      - name: filter[status]
+        in: query
+        schema:
+          type: string
+          enum:
+          - new
+          - downloaded
+          - shared
+          - revoked
+        description: revoked shows only revoked ones; otherwise revoked are hidden.
+      - name: filter[student]
+        in: query
+        schema:
+          type: integer
+        description: For the student profile.
+      - name: page[number]
+        in: query
+        schema:
+          type: integer
+      - name: page[size]
+        in: query
+        schema:
+          type: integer
+          maximum: 100
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/CertificateResource'
+                  meta:
+                    type: object
+                    properties:
+                      page:
+                        type: object
+                      counts:
+                        type: object
+                        properties:
+                          all:
+                            type: integer
+                          level:
+                            type: integer
+                          course:
+                            type: integer
+                          excellence:
+                            type: integer
+                      period:
+                        type: string
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      tags:
+      - School · Certificates
+      summary: Issue an excellence certificate
+      description: Always type excellence, with the school template. Issued at once by the administration (needs `certificates.issue`).
+        Audited.
+      operationId: schoolIssueCertificate
+      parameters:
+      - *id001
+      - *id002
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - student_id
+              - reason
+              properties:
+                student_id:
+                  type: integer
+                reason:
+                  type: string
+                  maxLength: 480
+                  example: أظهر تميّزًا في القراءة الجهرية
+      responses:
+        '201':
+          description: Created.
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/CertificateResource'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+  /portal/school/certificates/pending:
+    get:
+      tags:
+      - School · Certificates
+      summary: «شهادات بانتظار اعتمادك»
+      description: Excellence certificates teachers issued under teacher_with_approval; the student does not see them before
+        your decision.
+      operationId: schoolPendingCertificates
+      parameters:
+      - *id001
+      - *id002
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/CertificateResource'
+                  meta:
+                    type: object
+                    properties:
+                      count:
+                        type: integer
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /portal/school/certificates/export:
+    post:
+      tags:
+      - School · Certificates
+      summary: Export certificates (Excel)
+      description: Same filters as the list. Audited.
+      operationId: schoolExportCertificates
+      parameters:
+      - *id001
+      - *id002
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                filters:
+                  type: object
+                  properties:
+                    type:
+                      type: string
+                    search:
+                      type: string
+                    period:
+                      type: string
+                    status:
+                      type: string
+      responses:
+        '200':
+          description: XLSX file.
+          content:
+            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
+              schema:
+                type: string
+                format: binary
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /portal/school/certificates/{certificate}:
+    get:
+      tags:
+      - School · Certificates
+      summary: Certificate preview
+      description: With `template` (the snapshot) for the side panel.
+      operationId: schoolShowCertificate
+      parameters:
+      - *id001
+      - *id002
+      - &id004
+        name: certificate
+        in: path
+        required: true
+        schema:
+          type: integer
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/CertificateResource'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /portal/school/certificates/{certificate}/document:
+    get:
+      tags:
+      - School · Certificates
+      summary: Certificate as a printable page (HTML)
+      operationId: schoolCertificateDocument
+      parameters:
+      - *id001
+      - *id002
+      - *id004
+      responses:
+        '200':
+          description: text/html
+          content:
+            text/html:
+              schema:
+                type: string
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /portal/school/certificates/{certificate}/pdf:
+    get:
+      tags:
+      - School · Certificates
+      summary: Download the PDF
+      description: Records a `downloaded` event. 503 PDF_NOT_AVAILABLE until the server has the PDF library.
+      operationId: schoolCertificatePdf
+      parameters:
+      - *id001
+      - *id002
+      - *id004
+      responses:
+        '200':
+          description: PDF.
+          content:
+            application/pdf:
+              schema:
+                type: string
+                format: binary
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '503':
+          description: PDF_NOT_AVAILABLE.
+  /portal/school/certificates/{certificate}/share:
+    post:
+      tags:
+      - School · Certificates
+      summary: Share (turn the link on)
+      description: Creates the 48-char token if needed (permanent until turned off) and records a `shared` event; `share_url`
+        in the response.
+      operationId: schoolShareCertificate
+      parameters:
+      - *id001
+      - *id002
+      - *id004
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/CertificateResource'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+    delete:
+      tags:
+      - School · Certificates
+      summary: Turn the share link off
+      description: The old link stops working; sharing again makes a new one.
+      operationId: schoolUnshareCertificate
+      parameters:
+      - *id001
+      - *id002
+      - *id004
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/CertificateResource'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /portal/school/certificates/{certificate}/revoke:
+    post:
+      tags:
+      - School · Certificates
+      summary: Revoke a certificate
+      description: Needs `certificates.manage` and a reason. Hidden from student and guardians, share link dead, status `revoked`.
+        Audited.
+      operationId: schoolRevokeCertificate
+      parameters:
+      - *id001
+      - *id002
+      - *id004
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - reason
+              properties:
+                reason:
+                  type: string
+                  maxLength: 500
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/CertificateResource'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+  /portal/school/certificates/{certificate}/approve:
+    post:
+      tags:
+      - School · Certificates
+      summary: Approve a teacher's certificate
+      description: Issued now; the teacher is notified.
+      operationId: schoolApproveCertificate
+      parameters:
+      - *id001
+      - *id002
+      - *id004
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/CertificateResource'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /portal/school/certificates/{certificate}/reject:
+    post:
+      tags:
+      - School · Certificates
+      summary: Send a certificate back
+      description: Note required; the teacher is notified.
+      operationId: schoolRejectCertificate
+      parameters:
+      - *id001
+      - *id002
+      - *id004
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - note
+              properties:
+                note:
+                  type: string
+                  maxLength: 500
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/CertificateResource'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+  /portal/teacher/badges:
+    get:
+      tags:
+      - Teacher · Badges & Certificates
+      summary: Badges for a teacher
+      description: '`data` = badges they can award (available). `meta.my_uploads` = their uploads with approval status and
+        note.'
+      operationId: teacherListBadges
+      parameters:
+      - *id001
+      - *id002
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/SchoolBadgeResource'
+                  meta:
+                    type: object
+                    properties:
+                      my_uploads:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/SchoolBadgeResource'
+                      upload_policy:
+                        type: string
+                        enum:
+                        - none
+                        - with_approval
+                        - free
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      tags:
+      - Teacher · Badges & Certificates
+      summary: Upload a badge
+      description: 'Per the school policy: pending (with_approval) or approved (free); none → 403. `no_real_faces_pledge`
+        must be true (the reviewer checks it).'
+      operationId: teacherCreateBadge
+      parameters:
+      - *id001
+      - *id002
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - $ref: '#/components/schemas/SchoolBadgeInput'
+              - type: object
+                required:
+                - name
+                - no_real_faces_pledge
+                properties:
+                  no_real_faces_pledge:
+                    type: boolean
+      responses:
+        '201':
+          description: Created.
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/SchoolBadgeResource'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+  /portal/teacher/badges/upload-image:
+    post:
+      tags:
+      - Teacher · Badges & Certificates
+      summary: Upload a badge image
+      description: Same rules as the school upload. 403 BADGE_UPLOAD_DISABLED when the policy is none.
+      operationId: teacherUploadBadgeImage
+      parameters:
+      - *id001
+      - *id002
+      responses:
+        '201': *id005
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+      requestBody: *id006
+  /portal/teacher/badges/{badge}:
+    patch:
+      tags:
+      - Teacher · Badges & Certificates
+      summary: Edit / resubmit an own badge
+      description: Goes back to pending (with_approval) — also how a rejected badge is resubmitted.
+      operationId: teacherUpdateBadge
+      parameters:
+      - *id001
+      - *id002
+      - name: badge
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^s\d+$
+          example: s5
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SchoolBadgeInput'
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/SchoolBadgeResource'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+  /portal/teacher/certificates:
+    get:
+      tags:
+      - Teacher · Badges & Certificates
+      summary: Certificates the teacher issued
+      operationId: teacherListCertificates
+      parameters:
+      - *id001
+      - *id002
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/CertificateResource'
+                  meta:
+                    type: object
+                    properties:
+                      issue_policy:
+                        type: string
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      tags:
+      - Teacher · Badges & Certificates
+      summary: Issue an excellence certificate
+      description: Students of their groups only (403 NOT_YOUR_STUDENT). teacher_free → issued; teacher_with_approval → pending;
+        admin_only → 403 CERTIFICATE_ISSUE_ADMIN_ONLY.
+      operationId: teacherIssueCertificate
+      parameters:
+      - *id001
+      - *id002
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - student_id
+              - reason
+              properties:
+                student_id:
+                  type: integer
+                reason:
+                  type: string
+                  maxLength: 480
+      responses:
+        '201':
+          description: Created.
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/CertificateResource'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+  /portal/guardian/certificates:
+    get:
+      tags:
+      - Guardian
+      summary: My children's certificates
+      description: Issued, not revoked.
+      operationId: guardianListCertificates
+      parameters:
+      - *id001
+      - name: child
+        in: query
+        schema:
+          type: integer
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/CertificateResource'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /portal/guardian/certificates/{certificate}:
+    get:
+      tags:
+      - Guardian
+      summary: A certificate
+      operationId: guardianShowCertificate
+      parameters:
+      - *id001
+      - *id004
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/CertificateResource'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /portal/guardian/certificates/{certificate}/document:
+    get:
+      tags:
+      - Guardian
+      summary: Printable page (HTML)
+      operationId: guardianCertificateDocument
+      parameters:
+      - *id001
+      - *id004
+      responses:
+        '200':
+          description: text/html
+          content:
+            text/html:
+              schema:
+                type: string
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /portal/guardian/certificates/{certificate}/pdf:
+    get:
+      tags:
+      - Guardian
+      summary: Download the PDF
+      description: Records a download.
+      operationId: guardianCertificatePdf
+      parameters:
+      - *id001
+      - *id004
+      responses:
+        '200':
+          description: PDF.
+          content:
+            application/pdf:
+              schema:
+                type: string
+                format: binary
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '503':
+          description: PDF_NOT_AVAILABLE.
+  /portal/guardian/certificates/{certificate}/share:
+    post:
+      tags:
+      - Guardian
+      summary: Share a certificate
+      description: Records a share by a guardian.
+      operationId: guardianShareCertificate
+      parameters:
+      - *id001
+      - *id004
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/CertificateResource'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    delete:
+      tags:
+      - Guardian
+      summary: Turn the share link off
+      operationId: guardianUnshareCertificate
+      parameters:
+      - *id001
+      - *id004
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/CertificateResource'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /portal/shared-certificates/{token}:
+    get:
+      tags:
+      - Public · Certificates
+      summary: A shared certificate
+      description: Only what is printed on the certificate.
+      operationId: publicShowCertificate
+      parameters:
+      - *id001
+      - &id007
+        name: token
+        in: path
+        required: true
+        schema:
+          type: string
+          minLength: 48
+          maxLength: 48
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      type:
+                        type: string
+                      id:
+                        type: string
+                      attributes:
+                        type: object
+                        properties:
+                          type:
+                            type: string
+                          type_label:
+                            type: string
+                          title:
+                            type: string
+                          description:
+                            type: string
+                          student_name:
+                            type: string
+                          issued_at:
+                            type: string
+                            format: date-time
+                          template:
+                            $ref: '#/components/schemas/CertificateSnapshot'
+        '404':
+          description: CERTIFICATE_LINK_INVALID (turned off or revoked).
+      security: []
+  /portal/shared-certificates/{token}/document:
+    get:
+      tags:
+      - Public · Certificates
+      summary: Shared certificate (HTML)
+      operationId: publicCertificateDocument
+      parameters:
+      - *id001
+      - *id007
+      responses:
+        '200':
+          description: text/html
+          content:
+            text/html:
+              schema:
+                type: string
+        '404':
+          description: CERTIFICATE_LINK_INVALID.
+      security: []
+  /portal/shared-certificates/{token}/pdf:
+    get:
+      tags:
+      - Public · Certificates
+      summary: Shared certificate (PDF)
+      operationId: publicCertificatePdf
+      parameters:
+      - *id001
+      - *id007
+      responses:
+        '200':
+          description: PDF.
+          content:
+            application/pdf:
+              schema:
+                type: string
+                format: binary
+        '404':
+          description: CERTIFICATE_LINK_INVALID.
+        '503':
+          description: PDF_NOT_AVAILABLE.
+      security: []
 components:
   securitySchemes:
     bearerAuth:
@@ -4777,6 +6531,195 @@ components:
         minimum: 1
         default: 1
   schemas:
+    CertificateResource:
+      type: object
+      properties:
+        type:
+          type: string
+          example: certificates
+        id:
+          type: string
+          example: '41'
+        attributes:
+          type: object
+          properties:
+            type:
+              type: string
+              enum:
+              - level_completion
+              - course_completion
+              - excellence
+            type_label:
+              type: string
+              example: إتمام مستوى
+            title:
+              type: string
+              example: شهادة إتمام مستوى
+            description:
+              type: string
+              example: أتمّ منهج بارق · المستوى الأول بإتقان
+            student_name:
+              type: string
+              example: مارتا يوسف
+            issued_at:
+              type:
+              - string
+              - 'null'
+              format: date-time
+              description: null while pending.
+            template:
+              $ref: '#/components/schemas/CertificateSnapshot'
+            student:
+              type: object
+              properties:
+                id:
+                  type: integer
+                name:
+                  type: string
+            group:
+              type:
+              - object
+              - 'null'
+              properties:
+                id:
+                  type:
+                  - integer
+                  - 'null'
+                name:
+                  type: string
+                  example: بارق L1-أ
+            course_id:
+              type:
+              - integer
+              - 'null'
+            status:
+              type: string
+              enum:
+              - new
+              - downloaded
+              - shared
+              - revoked
+            issued_by:
+              type: string
+              enum:
+              - system
+              - teacher
+              - admin
+            issuer_name:
+              type:
+              - string
+              - 'null'
+            approval_status:
+              type: string
+              enum:
+              - pending
+              - approved
+              - rejected
+            rejection_note:
+              type:
+              - string
+              - 'null'
+            revoked_at:
+              type:
+              - string
+              - 'null'
+              format: date-time
+            revoke_reason:
+              type:
+              - string
+              - 'null'
+            share_url:
+              type:
+              - string
+              - 'null'
+              example: https://school.kalemon.app/c/aB3…
+              description: null until shared or after the link is turned off.
+            pdf_available:
+              type: boolean
+              description: false → the PDF button gives 503 PDF_NOT_AVAILABLE; use /document (HTML) to preview / print.
+            created_at:
+              type: string
+              format: date-time
+    CertificateSignatory:
+      type: object
+      properties:
+        title:
+          type: string
+          maxLength: 60
+          example: مديرة المدرسة
+        name:
+          type:
+          - string
+          - 'null'
+          maxLength: 100
+          example: منى الشريف
+        source:
+          type: string
+          enum:
+          - custom
+          - group_teacher
+          description: group_teacher = the lead teacher of the student's group, filled in at issue time (default for signatory_2).
+    CertificateSnapshot:
+      type:
+      - object
+      - 'null'
+      description: The template frozen at issue time (only in the preview / detail responses).
+      properties:
+        color_scheme:
+          type: string
+          enum:
+          - navy_gold
+          - bariq
+          - school
+        colors:
+          type: object
+          properties:
+            primary:
+              type: string
+            accent:
+              type: string
+            background:
+              type: string
+        school_display_name:
+          type: string
+          example: مدرسة الرواد الدولية
+        attestation:
+          type: string
+          example: تشهد مدرسة الرواد الدولية بأن
+        signatories:
+          type: array
+          items:
+            type: object
+            properties:
+              title:
+                type: string
+                example: مديرة المدرسة
+              name:
+                type:
+                - string
+                - 'null'
+                example: منى الشريف
+        course_logo:
+          type:
+          - string
+          - 'null'
+    CertificateTemplate:
+      type: object
+      properties:
+        color_scheme:
+          type: string
+          enum:
+          - navy_gold
+          - bariq
+          - school
+          description: school = the school's colors (from settings; navy & gold until settings exist).
+        school_display_name:
+          type: string
+          maxLength: 150
+        signatory_1:
+          $ref: '#/components/schemas/CertificateSignatory'
+        signatory_2:
+          $ref: '#/components/schemas/CertificateSignatory'
     Error:
       type: object
       properties:
@@ -5410,6 +7353,102 @@ components:
           description: false = the defaults (last 30 days, whole scope).
         filters:
           $ref: '#/components/schemas/ReportFilterValues'
+    SchoolBadgeInput:
+      type: object
+      properties:
+        name:
+          type: string
+          maxLength: 60
+          example: قارئ جيد
+        criteria:
+          type:
+          - string
+          - 'null'
+          maxLength: 300
+        color:
+          type:
+          - string
+          - 'null'
+          pattern: ^#[0-9A-Fa-f]{6}$
+        image_url:
+          type:
+          - string
+          - 'null'
+          description: From POST …/badges/upload-image (only URLs of this school's uploads are accepted).
+    SchoolBadgeResource:
+      type: object
+      properties:
+        type:
+          type: string
+          example: badges
+        id:
+          type: string
+          example: s5
+          description: '`s<id>` school badge, `p<id>` platform badge.'
+        attributes:
+          type: object
+          properties:
+            origin:
+              type: string
+              enum:
+              - platform
+              - school
+              description: platform → «بارق», school → «المدرسة».
+            name:
+              type: string
+              example: مثابر
+            criteria:
+              type:
+              - string
+              - 'null'
+              example: حضر كل حصص الأسبوع
+              description: «متى تُمنح؟»
+            color:
+              type:
+              - string
+              - 'null'
+              example: '#22AA66'
+            image_url:
+              type:
+              - string
+              - 'null'
+            status:
+              type: string
+              enum:
+              - available
+              - stopped
+            approval_status:
+              type: string
+              enum:
+              - pending
+              - approved
+              - rejected
+            rejection_note:
+              type:
+              - string
+              - 'null'
+            awarded_count:
+              type: integer
+              example: 14
+              description: In this school («منحها 14 مرات»).
+            uploaded_by:
+              type:
+              - object
+              - 'null'
+              properties:
+                id:
+                  type: integer
+                name:
+                  type: string
+                  example: هدى سالم
+            created_at:
+              type: string
+              format: date-time
+            can_edit:
+              type: boolean
+              description: false for platform badges.
+            can_delete:
+              type: boolean
     SchoolImportResource:
       type: object
       properties:

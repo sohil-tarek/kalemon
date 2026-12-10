@@ -13,7 +13,8 @@ use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
- * School portal (`/portal/school/*`): picks the school the admin or staff member works on, from
+ * School portal (`/portal/school/*`, `/portal/teacher/*`): picks the school the admin, staff member or
+ * teacher works on, from
  * the memberships of the token's role. One school: that one. Several: the `X-Institution-Id`
  * header chooses, otherwise the first. Suspended schools and inactive memberships are refused.
  */
@@ -22,7 +23,11 @@ class ResolveSchool
     public function handle(Request $request, Closure $next): Response
     {
         $memberships = $request->user()->institutionMemberships()
-            ->whereIn('role', $request->attributes->get('portal_role') === PortalRole::Staff ? InstitutionRole::assignableStaff() : [InstitutionRole::SchoolAdmin])
+            ->whereIn('role', match ($request->attributes->get('portal_role')) {
+                PortalRole::Staff => InstitutionRole::assignableStaff(),
+                PortalRole::Teacher => [InstitutionRole::Teacher],
+                default => [InstitutionRole::SchoolAdmin],
+            })
             ->where('status', UserStatus::Active)
             ->whereHas('institution', fn ($query) => $query->where('status', '!=', InstitutionStatus::Suspended))
             ->with('institution')

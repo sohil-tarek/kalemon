@@ -18,3 +18,6 @@ Schedule::command('queue:work --stop-when-empty --max-time=55 --tries=3')->every
 // School reports: the daily progress rollup, and the scheduled report emails.
 Schedule::command('reports:snapshot-progress')->dailyAt('00:30');
 Schedule::command('reports:send-scheduled')->everyFiveMinutes()->withoutOverlapping();
+
+// Certificates of level / course completion (mastery ≥ the school threshold), hourly.
+Schedule::command('certificates:issue-auto')->hourlyAt(20)->withoutOverlapping();
