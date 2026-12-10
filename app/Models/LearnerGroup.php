@@ -2,9 +2,13 @@
 
 namespace App\Models;
 
+use App\Enums\GroupDuration;
+use App\Enums\GroupTeacherRole;
 use App\Enums\TeachingMode;
 use Database\Factories\LearnerGroupFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Attributes\Scope;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -13,7 +17,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 /**
  * A class group inside a school (المجموعة).
  */
-#[Fillable(['institution_id', 'course_id', 'name', 'teaching_mode'])]
+#[Fillable(['institution_id', 'course_id', 'name', 'teaching_mode', 'duration_type', 'expires_at', 'archived_at', 'created_by'])]
 class LearnerGroup extends Model
 {
     /** @use HasFactory<LearnerGroupFactory> */
@@ -26,7 +30,43 @@ class LearnerGroup extends Model
     {
         return [
             'teaching_mode' => TeachingMode::class,
+            'duration_type' => GroupDuration::class,
+            'expires_at' => 'date',
+            'archived_at' => 'datetime',
         ];
+    }
+
+    /**
+     * Not archived.
+     *
+     * @param  Builder<self>  $query
+     */
+    #[Scope]
+    protected function open(Builder $query): void
+    {
+        $query->whereNull('learner_groups.archived_at');
+    }
+
+    /**
+     * active | needs_teacher | archived. needs_teacher is worked out (no lead teacher), never stored.
+     */
+    public function status(): string
+    {
+        if ($this->archived_at !== null) {
+            return 'archived';
+        }
+
+        return $this->leadTeacher() === null ? 'needs_teacher' : 'active';
+    }
+
+    public function leadTeacher(): ?InstitutionMember
+    {
+        return $this->teachers->first(fn (InstitutionMember $t): bool => $t->pivot->role === GroupTeacherRole::Lead->value);
+    }
+
+    public function assistantTeacher(): ?InstitutionMember
+    {
+        return $this->teachers->first(fn (InstitutionMember $t): bool => $t->pivot->role === GroupTeacherRole::Assistant->value);
     }
 
     /**
@@ -58,6 +98,6 @@ class LearnerGroup extends Model
      */
     public function teachers(): BelongsToMany
     {
-        return $this->belongsToMany(InstitutionMember::class, 'learner_group_teacher');
+        return $this->belongsToMany(InstitutionMember::class, 'learner_group_teacher')->withPivot('role');
     }
 }

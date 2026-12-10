@@ -34,7 +34,7 @@ class StudentRequest extends FormRequest
             'password' => $creating ? ['required', 'string', 'min:8', 'max:100'] : ['sometimes', 'nullable', 'string', 'min:8', 'max:100'],
             'age' => [...$presence, 'integer', 'between:6,20'],
             'group_ids' => ['sometimes', 'array', 'max:20'],
-            'group_ids.*' => ['integer', 'distinct', Rule::exists('learner_groups', 'id')->where('institution_id', $this->schoolId())],
+            'group_ids.*' => ['integer', 'distinct', Rule::exists('learner_groups', 'id')->where('institution_id', $this->schoolId())->whereNull('archived_at')],
             'parent_contact' => ['sometimes', 'nullable', 'string', 'max:190', function (string $attribute, mixed $value, \Closure $fail): void {
                 if (! is_string($value) || $value === '') {
                     return;

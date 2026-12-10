@@ -64,6 +64,16 @@ class SchoolPermissions
 
     public const GROUPS_ASSIGN = 'groups.assign';
 
+    public const GROUPS_CREATE = 'groups.create';
+
+    public const GROUPS_UPDATE = 'groups.update';
+
+    public const GROUPS_ARCHIVE = 'groups.archive';
+
+    public const GROUPS_DELETE = 'groups.delete';
+
+    public const GROUPS_EXPORT = 'groups.export';
+
     public const SCHOOL_VIEW = 'school.view';
 
     /**
@@ -80,7 +90,7 @@ class SchoolPermissions
         'manage_teachers' => [self::TEACHERS_CREATE, self::TEACHERS_UPDATE, self::TEACHERS_DISABLE, self::TEACHERS_DELETE, self::TEACHERS_EXPORT],
         'manage_staff' => [self::STAFF_CREATE, self::STAFF_UPDATE, self::STAFF_DISABLE, self::STAFF_DELETE, self::STAFF_EXPORT],
         'imports' => [self::STUDENTS_IMPORT, self::TEACHERS_IMPORT, self::STAFF_IMPORT],
-        'groups' => [self::GROUPS_ASSIGN],
+        'groups' => [self::GROUPS_ASSIGN, self::GROUPS_CREATE, self::GROUPS_UPDATE, self::GROUPS_ARCHIVE, self::GROUPS_DELETE, self::GROUPS_EXPORT],
         'approve_school_library' => [],
         'schedule' => [],
         'warnings' => [],

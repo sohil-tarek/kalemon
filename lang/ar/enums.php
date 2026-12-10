@@ -214,4 +214,6 @@ return [
     'student_import_status' => ['uploaded' => 'مرفوع', 'validated' => 'جاهز للاستيراد', 'failed_validation' => 'فيه أخطاء', 'imported' => 'تم الاستيراد'],
     'member_source' => ['manual' => 'يدوي', 'invite' => 'دعوة', 'csv_import' => 'استيراد CSV', 'platform_panel' => 'من لوحة المنصة'],
     'staff_scope_type' => ['whole_school' => 'المدرسة كاملة', 'grades' => 'صفوف', 'stage' => 'مرحلة', 'courses' => 'كورسات'],
+    'group_duration' => ['permanent' => 'دائمة', 'temporary' => 'مؤقتة'],
+    'group_teacher_role' => ['lead' => 'المعلم المسؤول', 'assistant' => 'معلم مساعد'],
 ];

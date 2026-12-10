@@ -214,4 +214,6 @@ return [
     'student_import_status' => ['uploaded' => 'Uploaded', 'validated' => 'Ready to import', 'failed_validation' => 'Has errors', 'imported' => 'Imported'],
     'member_source' => ['manual' => 'Manual', 'invite' => 'Invitation', 'csv_import' => 'CSV import', 'platform_panel' => 'Kalemon admin panel'],
     'staff_scope_type' => ['whole_school' => 'Whole school', 'grades' => 'Grades', 'stage' => 'Stage', 'courses' => 'Courses'],
+    'group_duration' => ['permanent' => 'Permanent', 'temporary' => 'Temporary'],
+    'group_teacher_role' => ['lead' => 'Lead teacher', 'assistant' => 'Assistant teacher'],
 ];

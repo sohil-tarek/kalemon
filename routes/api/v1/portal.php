@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Api\V1\Portal\AuthController;
+use App\Http\Controllers\Api\V1\Portal\School\GroupBulkController;
 use App\Http\Controllers\Api\V1\Portal\School\GroupController;
 use App\Http\Controllers\Api\V1\Portal\School\SchoolInfoController;
 use App\Http\Controllers\Api\V1\Portal\School\StaffBulkController;
@@ -127,7 +128,26 @@ Route::prefix('school')->name('school.')
             });
         });
 
-        Route::get('groups', [GroupController::class, 'index'])->name('groups.index')->middleware('school.can:'.P::GROUPS_VIEW);
+        Route::prefix('groups')->name('groups.')->group(function (): void {
+            Route::controller(GroupController::class)->group(function (): void {
+                Route::get('/', 'index')->name('index')->middleware('school.can:'.P::GROUPS_VIEW);
+                Route::get('stats', 'stats')->name('stats')->middleware('school.can:'.P::GROUPS_VIEW);
+                Route::post('/', 'store')->name('store')->middleware('school.can:'.P::GROUPS_CREATE);
+                Route::get('{group}', 'show')->name('show')->whereNumber('group')->middleware('school.can:'.P::GROUPS_VIEW);
+                Route::get('{group}/students', 'students')->name('students')->whereNumber('group')->middleware('school.can:'.P::GROUPS_VIEW);
+                Route::patch('{group}', 'update')->name('update')->whereNumber('group')->middleware('school.can:'.P::GROUPS_UPDATE);
+                Route::post('{group}/archive', 'archive')->name('archive')->whereNumber('group')->middleware('school.can:'.P::GROUPS_ARCHIVE);
+                Route::post('{group}/unarchive', 'unarchive')->name('unarchive')->whereNumber('group')->middleware('school.can:'.P::GROUPS_ARCHIVE);
+                Route::delete('{group}', 'destroy')->name('destroy')->whereNumber('group')->middleware('school.can:'.P::GROUPS_DELETE);
+            });
+
+            Route::prefix('bulk')->name('bulk.')->controller(GroupBulkController::class)->group(function (): void {
+                Route::post('assign-teacher', 'assignTeacher')->name('assign-teacher')->middleware('school.can:'.P::GROUPS_ASSIGN);
+                Route::post('archive', 'archive')->name('archive')->middleware('school.can:'.P::GROUPS_ARCHIVE);
+                Route::post('delete', 'delete')->name('delete')->middleware('school.can:'.P::GROUPS_DELETE);
+                Route::post('export', 'export')->name('export')->middleware('school.can:'.P::GROUPS_EXPORT);
+            });
+        });
         Route::get('seats', [SchoolInfoController::class, 'seats'])->name('seats')->middleware('school.can:'.P::SCHOOL_VIEW);
         Route::get('courses', [SchoolInfoController::class, 'courses'])->name('courses')->middleware('school.can:'.P::SCHOOL_VIEW);
     });

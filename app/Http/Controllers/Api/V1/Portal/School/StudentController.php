@@ -39,8 +39,12 @@ class StudentController extends Controller
      * self, no_group, no_parent, never), filter[added] (any, week). Sorts: name, created_at
      * (default: newest first). Pages: page[number], page[size].
      */
-    public function index(Request $request): AnonymousResourceCollection
+    public function index(Request $request): AnonymousResourceCollection|JsonResponse
     {
+        if ($request->boolean('minimal')) {
+            return $this->minimal($request);
+        }
+
         $query = QueryBuilder::for($this->students->base($this->context()->school()))
             ->allowedFilters(
                 AllowedFilter::callback('search', fn (Builder $query, mixed $value) => $this->students->search($query, is_array($value) ? implode(',', $value) : (string) $value)),
@@ -55,6 +59,39 @@ class StudentController extends Controller
             ->defaultSort('-created_at', '-id');
 
         return StudentResource::collection(JsonApiPagination::paginate($query, $request));
+    }
+
+    /**
+     * `?minimal=1&course=<id>`: students for the group form's picker — name, email, their groups
+     * and `current_group_in_course` (to warn «يُنقل من مجموعته»). filter[search] and pages work.
+     */
+    private function minimal(Request $request): JsonResponse
+    {
+        $course = $request->integer('course') ?: null;
+        $query = Learner::query()
+            ->where('institution_id', $this->context()->schoolId())
+            ->with(['user:id,email', 'groups:id,name,course_id'])
+            ->orderBy('learners.name');
+
+        if (filled($request->input('filter.search'))) {
+            $this->students->search($query, (string) $request->input('filter.search'));
+        }
+
+        $page = JsonApiPagination::paginate($query, $request);
+
+        return new JsonResponse([
+            'data' => collect($page->items())->map(fn (Learner $s): array => [
+                'type' => 'students',
+                'id' => (string) $s->id,
+                'attributes' => [
+                    'full_name' => $s->name,
+                    'email' => $s->user?->email,
+                    'groups' => $s->groups->map(fn ($g): array => ['id' => $g->id, 'name' => $g->name, 'course_id' => $g->course_id])->values()->all(),
+                    'current_group_in_course' => $course === null ? null : (fn ($g) => $g === null ? null : ['id' => $g->id, 'name' => $g->name])($s->groups->firstWhere('course_id', $course)),
+                ],
+            ])->all(),
+            'meta' => ['total' => $page->total(), 'current_page' => $page->currentPage(), 'last_page' => $page->lastPage(), 'per_page' => $page->perPage()],
+        ], 200, ['Content-Type' => 'application/vnd.api+json']);
     }
 
     public function stats(): JsonResponse

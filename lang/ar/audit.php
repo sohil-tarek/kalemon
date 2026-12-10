@@ -157,4 +157,12 @@ return [
     'school.staff_exported' => ':actor صدّر بيانات :target موظف',
     'school.staff_import_uploaded' => ':actor رفع ملف موظفين :target',
     'school.staff_imported' => ':actor استورد موظفين من :target',
+    'school.group_created' => ':actor أنشأ المجموعة :target',
+    'school.group_updated' => ':actor عدّل المجموعة :target',
+    'school.group_teacher_changed' => ':actor غيّر معلم المجموعة :target',
+    'school.group_students_added' => ':actor أضاف طلابًا للمجموعة :target',
+    'school.group_archived' => ':actor أرشف المجموعة :target',
+    'school.group_unarchived' => ':actor ألغى أرشفة المجموعة :target',
+    'school.group_deleted' => ':actor حذف المجموعة :target',
+    'school.groups_exported' => ':actor صدّر بيانات :target مجموعة',
 ];

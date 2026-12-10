@@ -157,4 +157,12 @@ return [
     'school.staff_exported' => ':actor exported :target staff members',
     'school.staff_import_uploaded' => ':actor uploaded the staff file :target',
     'school.staff_imported' => ':actor imported staff from :target',
+    'school.group_created' => ':actor created the group :target',
+    'school.group_updated' => ':actor changed the group :target',
+    'school.group_teacher_changed' => ':actor changed the teacher of :target',
+    'school.group_students_added' => ':actor added students to the group :target',
+    'school.group_archived' => ':actor archived the group :target',
+    'school.group_unarchived' => ':actor unarchived the group :target',
+    'school.group_deleted' => ':actor deleted the group :target',
+    'school.groups_exported' => ':actor exported :target groups',
 ];

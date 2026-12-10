@@ -70,11 +70,15 @@ class InstitutionMember extends Model
     }
 
     /**
+     * The open (not archived) groups this teacher leads or assists.
+     *
      * @return BelongsToMany<LearnerGroup, $this>
      */
     public function groups(): BelongsToMany
     {
-        return $this->belongsToMany(LearnerGroup::class, 'learner_group_teacher');
+        return $this->belongsToMany(LearnerGroup::class, 'learner_group_teacher')
+            ->withPivot('role')
+            ->whereNull('learner_groups.archived_at');
     }
 
     /**

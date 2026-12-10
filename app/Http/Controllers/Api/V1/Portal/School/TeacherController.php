@@ -31,8 +31,12 @@ class TeacherController extends Controller
      * pending_grading), filter[added] (any, week). Sorts: name, created_at, pending_grading_count
      * (`-` = descending; default newest first).
      */
-    public function index(Request $request): AnonymousResourceCollection
+    public function index(Request $request): AnonymousResourceCollection|JsonResponse
     {
+        if ($request->boolean('minimal')) {
+            return $this->minimal();
+        }
+
         $query = QueryBuilder::for($this->teachers->base($this->context()->school()))
             ->allowedFilters(
                 AllowedFilter::callback('search', fn (Builder $query, mixed $value) => $this->teachers->search($query, is_array($value) ? implode(',', $value) : (string) $value)),
@@ -51,6 +55,28 @@ class TeacherController extends Controller
             ->defaultSort('-created_at', '-id');
 
         return TeacherResource::collection(JsonApiPagination::paginate($query, $request));
+    }
+
+    /**
+     * `?minimal=1`: every teacher of the school (with or without groups), names and ids only —
+     * for the teacher filter and pickers on the groups page. Disabled teachers come last.
+     */
+    private function minimal(): JsonResponse
+    {
+        $teachers = $this->teachers->base($this->context()->school())->get()
+            ->sortBy(fn (InstitutionMember $t): string => ($t->status->value === 'suspended' ? '1' : '0').$t->user?->name)
+            ->values();
+
+        return new JsonResponse(['data' => $teachers->map(fn (InstitutionMember $t): array => [
+            'type' => 'teachers',
+            'id' => (string) $t->id,
+            'attributes' => [
+                'full_name' => $t->user?->name,
+                'status' => $t->status->value === 'suspended' ? 'disabled' : 'active',
+                'last_login_at' => $t->user?->last_active_at?->toIso8601String(),
+                'groups_count' => (int) $t->groups_count,
+            ],
+        ])->all()], 200, ['Content-Type' => 'application/vnd.api+json']);
     }
 
     public function stats(): JsonResponse

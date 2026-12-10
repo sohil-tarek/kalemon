@@ -73,7 +73,7 @@ class StudentImporter extends SchoolFileImporter
 
     protected function checkRows(SchoolImport $import, array $rows, \Closure $cell): array
     {
-        $groups = LearnerGroup::query()->where('institution_id', $import->institution_id)->get(['id', 'name', 'course_id'])
+        $groups = LearnerGroup::query()->open()->where('institution_id', $import->institution_id)->get(['id', 'name', 'course_id'])
             ->keyBy(fn (LearnerGroup $group): string => mb_strtolower(trim($group->name)));
         $taken = ImportChecks::takenEmails(array_map(fn (array $row): string => $cell($row['cells'], 'email'), $rows));
         $seen = [];

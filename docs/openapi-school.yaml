@@ -50,7 +50,10 @@ tags:
     shown here (set by the roles page). The principal is managed by the Kalemon admin panel only. No escalation, no acting
     on yourself, always one active account with all permissions. Staff seats are set by Kalemon.
 - name: School · Groups
-  description: The school's class groups (المجموعات).
+  description: 'المجموعات (/school/groups): one course, a lead teacher (+ at most one assistant who only follows the students),
+    a learning mode. One group per course per student: adding a student moves them out of their other group of that course.
+    Archiving or deleting a group takes its students out («بلا مجموعة» in that course, progress kept). Temporary groups are
+    archived automatically after their end date. Archived groups do not block disabling a teacher.'
 - name: School · Info
   description: 'Read-only school facts: seats, enabled courses.'
 security:
@@ -553,6 +556,17 @@ paths:
           - -name
           - created_at
           - -created_at
+      - name: minimal
+        in: query
+        schema:
+          type: boolean
+        description: '`minimal=1` (+ optional `course=<id>`): short rows for the group form''s student picker — `full_name`,
+          `email`, `groups` and `current_group_in_course` (to warn «يُنقل من مجموعته»). filter[search] and pages still work.'
+      - name: course
+        in: query
+        schema:
+          type: integer
+        description: With `minimal=1`.
       - $ref: '#/components/parameters/PageNumber'
       - $ref: '#/components/parameters/PageSize'
       responses:
@@ -1097,67 +1111,6 @@ paths:
           $ref: '#/components/responses/Conflict'
         '422':
           $ref: '#/components/responses/UnprocessableEntity'
-  /portal/school/groups:
-    get:
-      tags:
-      - School · Groups
-      summary: The school's class groups
-      description: 'For the add-student form (`?for=student-assign` is accepted and gives the same list): name, course, learning
-        mode, teacher (null = «بدون معلم»), students count.'
-      operationId: schoolListGroups
-      parameters:
-      - $ref: '#/components/parameters/AcceptLanguage'
-      - $ref: '#/components/parameters/InstitutionId'
-      - name: for
-        in: query
-        schema:
-          type: string
-          example: student-assign
-      responses:
-        '200':
-          description: OK.
-          content:
-            application/vnd.api+json:
-              schema:
-                type: object
-                properties:
-                  data:
-                    type: array
-                    items:
-                      type: object
-                      properties:
-                        type:
-                          type: string
-                          example: groups
-                        id:
-                          type: string
-                        attributes:
-                          type: object
-                          properties:
-                            name:
-                              type: string
-                              example: نور · الصف الخامس
-                            course_id:
-                              type: integer
-                            course_name:
-                              type: string
-                              example: نور
-                            learning_mode:
-                              type: string
-                              enum:
-                              - class
-                              - hybrid
-                              - self
-                            teacher_name:
-                              type:
-                              - string
-                              - 'null'
-                            students_count:
-                              type: integer
-        '401':
-          $ref: '#/components/responses/Unauthenticated'
-        '403':
-          $ref: '#/components/responses/Forbidden'
   /portal/school/teachers/stats:
     get:
       tags:
@@ -1265,6 +1218,12 @@ paths:
           - -created_at
           - pending_grading_count
           - -pending_grading_count
+      - name: minimal
+        in: query
+        schema:
+          type: boolean
+        description: '`minimal=1`: every teacher (with or without groups), no pages — `full_name`, `status`, `last_login_at`,
+          `groups_count` — for the groups page''s teacher filter and pickers.'
       - $ref: '#/components/parameters/PageNumber'
       - $ref: '#/components/parameters/PageSize'
       responses:
@@ -1527,8 +1486,9 @@ paths:
       tags:
       - School · Teachers
       summary: Assign selected teachers to a group
-      description: Same service as the groups page. The group's course joins each teacher's courses. Disabled teachers fail
-        with reason `disabled`.
+      description: 'Same service as the groups page. `role`: `lead` (default) or `assistant`; a group has one of each, so
+        only the first selected teacher gets it (others fail with `one_per_role`). The group''s course joins the teacher''s
+        courses. Disabled teachers fail with `disabled`; an archived group gives 409 GROUP_ARCHIVED.'
       operationId: schoolBulkAssignTeachers
       parameters:
       - $ref: '#/components/parameters/AcceptLanguage'
@@ -1546,6 +1506,12 @@ paths:
                 properties:
                   group_id:
                     type: integer
+                  role:
+                    type: string
+                    enum:
+                    - lead
+                    - assistant
+                    default: lead
       responses:
         '200':
           $ref: '#/components/responses/BulkResult'
@@ -2532,6 +2498,579 @@ paths:
           $ref: '#/components/responses/Conflict'
         '422':
           $ref: '#/components/responses/UnprocessableEntity'
+  /portal/school/groups/stats:
+    get:
+      tags:
+      - School · Groups
+      summary: Groups page counters (KPIs)
+      description: '`active` = not archived; `students_total` = distinct students in open groups; `needs_teacher.sample_names`:
+        up to 3.'
+      operationId: schoolGroupStats
+      parameters:
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/InstitutionId'
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      type:
+                        type: string
+                        example: group-stats
+                      id:
+                        type: string
+                      attributes:
+                        type: object
+                        properties:
+                          active:
+                            type: integer
+                            example: 6
+                          temporary:
+                            type: integer
+                            example: 1
+                          students_total:
+                            type: integer
+                            example: 116
+                          students_avg_per_group:
+                            type: integer
+                            example: 19
+                          needs_teacher:
+                            type: object
+                            properties:
+                              count:
+                                type: integer
+                                example: 1
+                              sample_names:
+                                type: array
+                                items:
+                                  type: string
+                                example:
+                                - نور ذاتي · مجموعة أ
+                          archived:
+                            type: integer
+                            example: 1
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /portal/school/groups:
+    get:
+      tags:
+      - School · Groups
+      summary: List groups
+      description: |
+        Archived groups are hidden unless `filter[status]=archived`.
+
+        | query | values |
+        |---|---|
+        | `filter[search]` | group, course or teacher name |
+        | `filter[status]` | `all` (open, default), `active`, `needs_teacher`, `temporary`, `archived` |
+        | `filter[course]` | course id (GET /portal/school/courses) |
+        | `filter[teacher]` | `none` (no lead teacher) or a teacher id (GET /portal/school/teachers?minimal=1) |
+        | `filter[mode]` | `class`, `self`, `hybrid` |
+        | `sort` | `name` (default), `-students_count` |
+        | `page[number]`, `page[size]` | |
+
+        `?for=student-assign` returns every open group without pages (for forms).
+      operationId: schoolListGroups
+      parameters:
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/InstitutionId'
+      - name: filter[search]
+        in: query
+        schema:
+          type: string
+      - name: filter[status]
+        in: query
+        schema:
+          type: string
+          enum:
+          - all
+          - active
+          - needs_teacher
+          - temporary
+          - archived
+      - name: filter[course]
+        in: query
+        schema:
+          type: integer
+      - name: filter[teacher]
+        in: query
+        schema:
+          type: string
+          example: none
+      - name: filter[mode]
+        in: query
+        schema:
+          type: string
+          enum:
+          - class
+          - self
+          - hybrid
+      - name: sort
+        in: query
+        schema:
+          type: string
+          enum:
+          - name
+          - -name
+          - students_count
+          - -students_count
+      - name: for
+        in: query
+        schema:
+          type: string
+          example: student-assign
+      - $ref: '#/components/parameters/PageNumber'
+      - $ref: '#/components/parameters/PageSize'
+      responses:
+        '200':
+          description: A page of groups.
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/GroupResource'
+                  links:
+                    $ref: '#/components/schemas/PaginationLinks'
+                  meta:
+                    $ref: '#/components/schemas/PaginationMeta'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      tags:
+      - School · Groups
+      summary: Create a group
+      description: |
+        Required: course (switched on for the school), name (unique among open groups), learning mode, **lead teacher**
+        (a teacher of the school, not disabled — one who never logged in is fine). Optional: one assistant teacher,
+        students, `duration_type: temporary` with `expires_at` (archived automatically after that date).
+
+        Students already in another group of **the same course** are moved (one transaction, audited); a group of
+        another course is kept. The answer's `meta` says what happened: `added`, `moved` [{student_id, from_group_id}].
+      operationId: schoolCreateGroup
+      parameters:
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/InstitutionId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - $ref: '#/components/schemas/GroupInput'
+              - type: object
+                required:
+                - course_id
+                - name
+                - learning_mode
+                - lead_teacher_id
+            example:
+              course_id: 2
+              name: بارق L2-ج
+              learning_mode: class
+              lead_teacher_id: 7
+              assistant_teacher_id: null
+              student_ids:
+              - 41
+              - 42
+              duration_type: permanent
+      responses:
+        '201':
+          description: Created.
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/GroupResource'
+                  meta:
+                    $ref: '#/components/schemas/GroupStudentsSummary'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+  /portal/school/groups/{group}:
+    parameters:
+    - name: group
+      in: path
+      required: true
+      schema:
+        type: integer
+    get:
+      tags:
+      - School · Groups
+      summary: Open a group (side drawer)
+      description: The group plus its students in `meta.students` [{id, full_name, email}].
+      operationId: schoolShowGroup
+      parameters:
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/InstitutionId'
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/GroupResource'
+                  meta:
+                    type: object
+                    properties:
+                      students:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            id:
+                              type: integer
+                            full_name:
+                              type: string
+                            email:
+                              type: string
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    patch:
+      tags:
+      - School · Groups
+      summary: Change a group (partial)
+      description: |
+        `lead_teacher_id: null` removes the lead teacher — the group stays with its students and shows `needs_teacher`
+        (this is how a teacher is freed before being disabled). `assistant_teacher_id: null` removes the assistant.
+        `student_ids` replaces the students (added ones are moved from their other group of the course; `meta` has the
+        summary). The course of a group with students is locked (409 GROUP_COURSE_LOCKED). Archived: 409 GROUP_ARCHIVED.
+      operationId: schoolUpdateGroup
+      parameters:
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/InstitutionId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GroupInput'
+            example:
+              lead_teacher_id: null
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/GroupResource'
+                  meta:
+                    $ref: '#/components/schemas/GroupStudentsSummary'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+    delete:
+      tags:
+      - School · Groups
+      summary: Delete a group (ask for confirmation first)
+      description: Its students become «بلا مجموعة» in that course; their course progress is kept.
+      operationId: schoolDeleteGroup
+      parameters:
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/InstitutionId'
+      responses:
+        '204':
+          description: Deleted.
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /portal/school/groups/{group}/students:
+    parameters:
+    - name: group
+      in: path
+      required: true
+      schema:
+        type: integer
+    get:
+      tags:
+      - School · Groups
+      summary: The group's students («عرض الطلاب»), paged
+      operationId: schoolGroupStudents
+      parameters:
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/InstitutionId'
+      - $ref: '#/components/parameters/PageNumber'
+      - $ref: '#/components/parameters/PageSize'
+      responses:
+        '200':
+          description: A page of students.
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/StudentResource'
+                  links:
+                    $ref: '#/components/schemas/PaginationLinks'
+                  meta:
+                    $ref: '#/components/schemas/PaginationMeta'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /portal/school/groups/{group}/archive:
+    parameters:
+    - name: group
+      in: path
+      required: true
+      schema:
+        type: integer
+    post:
+      tags:
+      - School · Groups
+      summary: Archive a group
+      description: Hidden from the default list and read-only. Its students leave the group («بلا مجموعة» in that course,
+        progress kept) and can join another group of the course. Teachers stay on it for the record; it no longer blocks disabling
+        them.
+      operationId: schoolArchiveGroup
+      parameters:
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/InstitutionId'
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/GroupResource'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /portal/school/groups/{group}/unarchive:
+    parameters:
+    - name: group
+      in: path
+      required: true
+      schema:
+        type: integer
+    post:
+      tags:
+      - School · Groups
+      summary: Unarchive a group
+      description: 'Back in the list, without students. An expired temporary group needs `expires_at` in the future or `duration_type:
+        permanent` (409 GROUP_EXPIRED).'
+      operationId: schoolUnarchiveGroup
+      parameters:
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/InstitutionId'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                duration_type:
+                  type: string
+                  enum:
+                  - permanent
+                  - temporary
+                expires_at:
+                  type: string
+                  format: date
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/GroupResource'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+  /portal/school/groups/bulk/assign-teacher:
+    post:
+      tags:
+      - School · Groups
+      summary: Set the teacher of selected groups
+      description: 'Same service as the teachers page''s bulk assign. `role`: `lead` (default, replaces the current lead)
+        or `assistant`. Archived groups fail with `archived`.'
+      operationId: schoolBulkAssignGroupTeacher
+      parameters:
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/InstitutionId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - $ref: '#/components/schemas/GroupIds'
+              - type: object
+                required:
+                - teacher_id
+                properties:
+                  teacher_id:
+                    type: integer
+                  role:
+                    type: string
+                    enum:
+                    - lead
+                    - assistant
+                    default: lead
+      responses:
+        '200':
+          $ref: '#/components/responses/BulkResult'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+  /portal/school/groups/bulk/archive:
+    post:
+      tags:
+      - School · Groups
+      summary: Archive selected groups
+      description: Students of each group leave it («بلا مجموعة»).
+      operationId: schoolBulkArchiveGroups
+      parameters:
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/InstitutionId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GroupIds'
+      responses:
+        '200':
+          $ref: '#/components/responses/BulkResult'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+  /portal/school/groups/bulk/delete:
+    post:
+      tags:
+      - School · Groups
+      summary: Delete selected groups (confirm first)
+      description: Students of each group become «بلا مجموعة» in its course (progress kept).
+      operationId: schoolBulkDeleteGroups
+      parameters:
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/InstitutionId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GroupIds'
+      responses:
+        '200':
+          $ref: '#/components/responses/BulkResult'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+  /portal/school/groups/bulk/export:
+    post:
+      tags:
+      - School · Groups
+      summary: Export selected groups (XLSX or CSV)
+      description: 'Visible columns only: group, course, teacher, learning mode, students, status.'
+      operationId: schoolBulkExportGroups
+      parameters:
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/InstitutionId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - $ref: '#/components/schemas/GroupIds'
+              - type: object
+                properties:
+                  format:
+                    type: string
+                    enum:
+                    - xlsx
+                    - csv
+                    default: xlsx
+      responses:
+        '200':
+          description: The file.
+          content:
+            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
+              schema:
+                type: string
+                format: binary
+            text/csv:
+              schema:
+                type: string
+                format: binary
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
 components:
   securitySchemes:
     bearerAuth:
@@ -2604,6 +3143,173 @@ components:
         meta:
           type: object
           description: Extra details for some errors (e.g. failed publish checks).
+    GroupIds:
+      type: object
+      required:
+      - group_ids
+      properties:
+        group_ids:
+          type: array
+          items:
+            type: integer
+          minItems: 1
+          maxItems: 500
+    GroupInput:
+      type: object
+      properties:
+        course_id:
+          type: integer
+          description: One course, switched on for the school (GET /portal/school/courses).
+        name:
+          type: string
+          maxLength: 150
+          description: Unique among the school's open groups.
+        learning_mode:
+          type: string
+          enum:
+          - class
+          - self
+          - hybrid
+          description: class = the teacher opens elements as the class goes; self = the student goes alone, the lead teacher
+            follows; hybrid = both. In every mode the student takes the whole course from their placement.
+        lead_teacher_id:
+          type:
+          - integer
+          - 'null'
+          description: Required when creating; null later = needs_teacher.
+        assistant_teacher_id:
+          type:
+          - integer
+          - 'null'
+          description: At most one; follows the students only.
+        student_ids:
+          type: array
+          items:
+            type: integer
+        duration_type:
+          type: string
+          enum:
+          - permanent
+          - temporary
+          default: permanent
+        expires_at:
+          type:
+          - string
+          - 'null'
+          format: date
+          description: Required when temporary; after today.
+    GroupResource:
+      type: object
+      properties:
+        type:
+          type: string
+          example: groups
+        id:
+          type: string
+        attributes:
+          type: object
+          properties:
+            name:
+              type: string
+              example: بارق L1-ب
+            course:
+              type: object
+              properties:
+                id:
+                  type: integer
+                code:
+                  type: string
+                name:
+                  type: string
+                  example: بارق
+            course_id:
+              type: integer
+            course_name:
+              type: string
+            learning_mode:
+              type: string
+              enum:
+              - class
+              - self
+              - hybrid
+            lead_teacher:
+              type:
+              - object
+              - 'null'
+              properties:
+                id:
+                  type: integer
+                name:
+                  type: string
+                  example: أ. سامي درويش
+            assistant_teacher:
+              type:
+              - object
+              - 'null'
+              properties:
+                id:
+                  type: integer
+                name:
+                  type: string
+            teacher_name:
+              type:
+              - string
+              - 'null'
+              description: Same as lead_teacher.name (kept for the add-student form).
+            students_count:
+              type: integer
+              example: 17
+            duration_type:
+              type: string
+              enum:
+              - permanent
+              - temporary
+            expires_at:
+              type:
+              - string
+              - 'null'
+              format: date
+              example: '2026-12-15'
+            status:
+              type: string
+              enum:
+              - active
+              - needs_teacher
+              - archived
+              description: needs_teacher is worked out (no lead teacher), never stored.
+            created_at:
+              type: string
+              format: date-time
+        meta:
+          type: object
+          properties:
+            can:
+              type: object
+              properties:
+                update:
+                  type: boolean
+                archive:
+                  type: boolean
+                unarchive:
+                  type: boolean
+                delete:
+                  type: boolean
+    GroupStudentsSummary:
+      type: object
+      properties:
+        added:
+          type: integer
+          example: 2
+        moved:
+          type: array
+          items:
+            type: object
+            properties:
+              student_id:
+                type: integer
+              from_group_id:
+                type: integer
+          description: Students moved out of their other group of the same course.
     PaginationLinks:
       type: object
       properties:
@@ -3445,6 +4151,8 @@ components:
                           - has_logged_in
                           - has_groups
                           - disabled
+                          - one_per_role
+                          - archived
                           - managed_by_platform
                           - role_escalation
                           - self

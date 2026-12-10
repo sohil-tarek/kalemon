@@ -203,24 +203,14 @@ class ManageStudents
     }
 
     /**
-     * Puts each student in the group, leaving any other group of the same course
-     * (one group per course).
+     * Puts each student in the group, leaving any other group of the same course (one group per
+     * course) — the same rule and code as the groups page (ManageGroups::addStudents).
      *
      * @param  Collection<int, Learner>  $learners
      */
     public function moveToGroup(Collection $learners, LearnerGroup $group, Institution $school): void
     {
-        DB::transaction(function () use ($learners, $group, $school): void {
-            foreach ($learners as $learner) {
-                $sameCourse = $learner->groups()->where('course_id', $group->course_id)->where('learner_groups.id', '!=', $group->id)->pluck('learner_groups.id');
-                $learner->groups()->detach($sameCourse);
-                $learner->groups()->syncWithoutDetaching([$group->id]);
-            }
-
-            Audit::record('school.students_moved', AuditCategory::Institutions, $group, $group->name, [
-                'student_ids' => $learners->pluck('id')->all(),
-            ], $school->id);
-        });
+        DB::transaction(fn () => app(ManageGroups::class)->addStudents($group, $learners->pluck('id')->all(), $school));
     }
 
     /**

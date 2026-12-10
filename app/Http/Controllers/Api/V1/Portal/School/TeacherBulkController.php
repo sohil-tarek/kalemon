@@ -5,6 +5,8 @@ namespace App\Http\Controllers\Api\V1\Portal\School;
 use App\Actions\School\ManageGroups;
 use App\Actions\School\ManageTeachers;
 use App\Enums\AuditCategory;
+use App\Enums\GroupTeacherRole;
+use App\Enums\UserStatus;
 use App\Exceptions\BusinessRuleException;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Portal\School\BulkStudentsRequest;
@@ -28,15 +30,30 @@ class TeacherBulkController extends Controller
     public function __construct(private TeacherQuery $teachers) {}
 
     /**
-     * Same service as the groups page (ManageGroups::assignTeachers).
+     * Same service as the groups page (ManageGroups::assignTeacher). `role`: lead (default) or
+     * assistant — a group has one of each, so only the first selected teacher gets it; the others
+     * fail with `one_per_role`. Disabled teachers fail with `disabled`.
      */
     public function assignGroup(BulkStudentsRequest $request, ManageGroups $groups): JsonResponse
     {
+        $request->validate(['role' => ['sometimes', 'in:lead,assistant']]);
         [$found, $failed] = $this->select($request->ids());
         $group = LearnerGroup::query()->findOrFail($request->integer('group_id'));
-        $result = $groups->assignTeachers($group, $found, $this->context()->school());
+        $role = GroupTeacherRole::from($request->input('role', 'lead'));
+        $done = [];
 
-        return $this->result($result['assigned'], [...$failed, ...$result['failed']]);
+        foreach ($found as $teacher) {
+            if ($teacher->status === UserStatus::Suspended) {
+                $failed[] = ['id' => $teacher->id, 'reason' => 'disabled'];
+            } elseif ($done !== []) {
+                $failed[] = ['id' => $teacher->id, 'reason' => 'one_per_role'];
+            } else {
+                $groups->assignTeacher($group, $teacher, $role, $this->context()->school());
+                $done[] = $teacher->id;
+            }
+        }
+
+        return $this->result($done, $failed);
     }
 
     public function disable(BulkStudentsRequest $request, ManageTeachers $manage): JsonResponse
