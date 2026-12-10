@@ -35,6 +35,7 @@ class StaffResource extends JsonApiResource
         return [
             'full_name' => $name,
             'email' => $this->user?->email,
+            'gender' => $this->user?->gender,
             'avatar_initial' => mb_substr(trim(preg_replace('/^(أ\.|د\.|م\.)\s*/u', '', $name)), 0, 1),
             'role' => $this->role->staffValue(),
             'role_label' => $this->role->label(),

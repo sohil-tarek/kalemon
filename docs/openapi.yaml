@@ -5842,6 +5842,7 @@ components:
           properties:
             name: { type: [string, 'null'], example: سارة }
             email: { type: string, example: sara@kalemon.app }
+            gender: { type: [string, 'null'], enum: [m, f, null], description: "Optional (school portal users); used to conjugate sentences." }
             account_type: { type: string, enum: [platform, school, learner, guardian] }
             account_type_label: { type: string, example: منصة }
             platform_role: { oneOf: [{ $ref: '#/components/schemas/PlatformRole' }, { type: 'null' }] }

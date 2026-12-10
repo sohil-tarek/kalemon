@@ -16,6 +16,13 @@ return [
     */
     'terms_version' => env('TERMS_VERSION', '2026-12'),
 
+    /*
+    | Audit log retention, decided by Kalemon (never by a school). Empty = keep forever. With a
+    | number of years, `audit:purge` (monthly) archives older rows to a CSV on the private disk,
+    | then deletes them through the database's purge window.
+    */
+    'audit_retention_years' => env('AUDIT_RETENTION_YEARS') !== null && env('AUDIT_RETENTION_YEARS') !== '' ? (int) env('AUDIT_RETENTION_YEARS') : null,
+
     'portal_frontend_url' => env('PORTAL_FRONTEND_URL', env('FRONTEND_URL', 'http://localhost:3000')),
 
     /*

@@ -24,6 +24,7 @@ class TeacherRequest extends FormRequest
 
         return [
             'full_name' => [...$presence, 'string', 'max:150'],
+            'gender' => ['sometimes', 'nullable', 'in:m,f'],
             'email' => [...$presence, 'string', 'email', 'max:190', Rule::unique('users', 'email')->ignore($teacher?->user_id)],
             'password' => $creating ? ['required', 'string', 'min:8', 'max:100'] : ['sometimes', 'nullable', 'string', 'min:8', 'max:100'],
             'course_ids' => ['sometimes', 'array', 'max:20'],
@@ -45,7 +46,7 @@ class TeacherRequest extends FormRequest
      */
     public function teacherData(): array
     {
-        $data = $this->safe()->only(['full_name', 'email', 'password', 'course_ids', 'is_supervisor']);
+        $data = $this->safe()->only(['full_name', 'gender', 'email', 'password', 'course_ids', 'is_supervisor']);
 
         if (isset($data['course_ids'])) {
             $data['course_ids'] = array_map('intval', $data['course_ids']);

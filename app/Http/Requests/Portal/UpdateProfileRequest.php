@@ -14,6 +14,7 @@ class UpdateProfileRequest extends FormRequest
     {
         return [
             'name' => ['sometimes', 'required', 'string', 'max:150'],
+            'gender' => ['sometimes', 'nullable', 'in:m,f'],
             'locale' => ['sometimes', 'required', Rule::in(['ar', 'en'])],
         ];
     }

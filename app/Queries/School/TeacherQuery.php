@@ -21,7 +21,7 @@ class TeacherQuery
         return InstitutionMember::query()
             ->where('institution_members.institution_id', $school->id)
             ->where('institution_members.role', InstitutionRole::Teacher)
-            ->with(['user:id,name,email,last_active_at', 'courses:id,name', 'groups:id,name'])
+            ->with(['user:id,name,gender,email,last_active_at', 'courses:id,name', 'groups:id,name'])
             ->withCount('groups');
     }
 

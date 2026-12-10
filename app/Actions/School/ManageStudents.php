@@ -39,6 +39,7 @@ class ManageStudents
             $user = User::query()->create([
                 'type' => UserType::Learner,
                 'name' => $data['full_name'],
+                'gender' => $data['gender'] ?? null,
                 'email' => strtolower($data['email']),
                 'password' => $data['password'],
                 'status' => UserStatus::Active,
@@ -93,6 +94,9 @@ class ManageStudents
             if (array_key_exists('full_name', $data)) {
                 $learner->name = $data['full_name'];
                 $user?->forceFill(['name' => $data['full_name']]);
+            }
+            if (array_key_exists('gender', $data)) {
+                $user?->forceFill(['gender' => $data['gender']]);
             }
 
             if (array_key_exists('age', $data)) {

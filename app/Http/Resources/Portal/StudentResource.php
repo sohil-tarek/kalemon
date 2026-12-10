@@ -36,6 +36,7 @@ class StudentResource extends JsonApiResource
         return [
             'full_name' => $this->name,
             'email' => $this->user?->email,
+            'gender' => $this->user?->gender,
             'avatar_initial' => mb_substr(trim($this->name), 0, 1),
             'age' => $age,
             'is_minor' => $age === null ? ! $this->is_adult : $age < 18,

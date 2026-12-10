@@ -22,7 +22,7 @@ class StaffQuery
         return InstitutionMember::query()
             ->where('institution_members.institution_id', $school->id)
             ->whereIn('institution_members.role', InstitutionRole::staff())
-            ->with('user:id,name,email,last_active_at');
+            ->with('user:id,name,gender,email,last_active_at');
     }
 
     /**

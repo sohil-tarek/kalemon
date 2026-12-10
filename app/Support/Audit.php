@@ -27,13 +27,15 @@ class Audit
         ?int $institutionId = null,
     ): AuditLog {
         $request = request();
+        $actorId = $request->user()?->getKey();
 
         return AuditLog::query()->create([
             'occurred_at' => now(),
-            'actor_id' => $request->user()?->getKey(),
+            'actor_id' => $actorId,
             'institution_id' => $institutionId,
             'action' => $action,
             'category' => $category,
+            'school_category' => $institutionId === null ? null : SchoolAuditCategory::for($action, $actorId === null ? null : (int) $actorId),
             'target_type' => $target?->getMorphClass(),
             'target_id' => $target?->getKey(),
             'target_label' => $label,

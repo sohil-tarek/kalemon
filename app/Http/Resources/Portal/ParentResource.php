@@ -34,6 +34,7 @@ class ParentResource extends JsonApiResource
         return [
             'full_name' => $user->name,
             'email' => $user->email,
+            'gender' => $user->gender,
             'avatar_initial' => mb_substr(trim((string) ($user->name ?? $user->email)), 0, 1),
             'children' => $children,
             'children_count' => count($children),

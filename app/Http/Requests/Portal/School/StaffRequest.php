@@ -32,6 +32,7 @@ class StaffRequest extends FormRequest
 
         return [
             'full_name' => [...$presence, 'string', 'max:150'],
+            'gender' => ['sometimes', 'nullable', 'in:m,f'],
             'email' => [...$presence, 'string', 'email', 'max:190', Rule::unique('users', 'email')->ignore($member?->user_id)],
             'password' => $creating ? ['required', 'string', 'min:8', 'max:100'] : ['sometimes', 'nullable', 'string', 'min:8', 'max:100'],
             'role' => [...$presence, 'string', Rule::in(array_map(fn (InstitutionRole $r): string => $r->staffValue(), InstitutionRole::staff()))],
@@ -87,7 +88,7 @@ class StaffRequest extends FormRequest
      */
     public function staffData(): array
     {
-        $data = $this->safe()->only(['full_name', 'email', 'password']);
+        $data = $this->safe()->only(['full_name', 'gender', 'email', 'password']);
 
         foreach (['full_name', 'email'] as $key) {
             if (isset($data[$key])) {

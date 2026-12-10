@@ -79,6 +79,12 @@ tags:
     uploading under the policy, and excellence certificates for students of their groups.'
 - name: Public · Certificates
   description: The public share page of a certificate (no login), opened from `share_url` = PORTAL_FRONTEND_URL/c/{token}.
+- name: School · Audit
+  description: 'سجل التدقيق (/school/audit). Append-only: no route changes an event and the database refuses UPDATE / DELETE;
+    retention is Kalemon''s decision (AUDIT_RETENTION_YEARS, empty = forever). Events are sent as `action_key` + `params`
+    + `actor.gender` so the client conjugates the Arabic sentence («غيّرت منى» / «استورد طارق»); `gender` (m | f | null) is
+    an optional field on people (profile, teachers, staff, parents, students). Categories: policy_settings, users_import,
+    groups_learning, system (no person behind it).'
 - name: School · Groups
   description: 'المجموعات (/school/groups): one course, a lead teacher (+ at most one assistant who only follows the students),
     a learning mode. One group per course per student: adding a student moves them out of their other group of that course.
@@ -369,7 +375,7 @@ paths:
     patch:
       tags:
       - Portal · Auth
-      summary: Change my name or language
+      summary: Change my name, gender or language
       operationId: portalUpdateMe
       parameters:
       - $ref: '#/components/parameters/AcceptLanguage'
@@ -383,6 +389,15 @@ paths:
                 name:
                   type: string
                   maxLength: 150
+                gender:
+                  type:
+                  - string
+                  - 'null'
+                  enum:
+                  - m
+                  - f
+                  - null
+                  description: Optional; used to conjugate sentences (audit log).
                 locale:
                   type: string
                   enum:
@@ -3389,6 +3404,15 @@ paths:
                 full_name:
                   type: string
                   maxLength: 150
+                gender:
+                  type:
+                  - string
+                  - 'null'
+                  enum:
+                  - m
+                  - f
+                  - null
+                  description: Optional; used to conjugate sentences (audit log). null = neutral wording.
                 email:
                   type: string
                   format: email
@@ -3496,6 +3520,14 @@ paths:
               properties:
                 full_name:
                   type: string
+                gender:
+                  type:
+                  - string
+                  - 'null'
+                  enum:
+                  - m
+                  - f
+                  - null
                 email:
                   type: string
                   format: email
@@ -4761,10 +4793,8 @@ paths:
       summary: Header chips and sidebar count
       operationId: schoolBadgesSummary
       parameters:
-      - &id001
-        $ref: '#/components/parameters/AcceptLanguage'
-      - &id002
-        $ref: '#/components/parameters/InstitutionId'
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/InstitutionId'
       responses:
         '200':
           description: OK.
@@ -4813,8 +4843,8 @@ paths:
         for the filter chips.
       operationId: schoolListBadges
       parameters:
-      - *id001
-      - *id002
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/InstitutionId'
       - name: filter[status]
         in: query
         schema:
@@ -4869,8 +4899,8 @@ paths:
       description: Approved at once (approval is for teachers' uploads only). Needs `badges.manage`. Audited.
       operationId: schoolCreateBadge
       parameters:
-      - *id001
-      - *id002
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/InstitutionId'
       requestBody:
         required: true
         content:
@@ -4904,8 +4934,8 @@ paths:
       description: Hidden from students until approved. Each row has `uploaded_by` («رفعتها أ. هدى سالم») and `criteria`.
       operationId: schoolPendingBadges
       parameters:
-      - *id001
-      - *id002
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/InstitutionId'
       responses:
         '200':
           description: OK.
@@ -4934,8 +4964,8 @@ paths:
       summary: Teacher upload policy
       operationId: schoolBadgePolicy
       parameters:
-      - *id001
-      - *id002
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/InstitutionId'
       responses:
         '200':
           description: OK.
@@ -4977,8 +5007,8 @@ paths:
         uploads stay pending when switching to free. Audited.
       operationId: schoolUpdateBadgePolicy
       parameters:
-      - *id001
-      - *id002
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/InstitutionId'
       requestBody:
         required: true
         content:
@@ -5016,10 +5046,10 @@ paths:
         removed); one with an element outside the safe list → 422 BADGE_IMAGE_UNSAFE. Returns `image_url` for create / edit.
       operationId: schoolUploadBadgeImage
       parameters:
-      - *id001
-      - *id002
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/InstitutionId'
       responses:
-        '201': &id005
+        '201':
           description: Created.
           content:
             application/json:
@@ -5037,7 +5067,7 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '422':
           $ref: '#/components/responses/UnprocessableEntity'
-      requestBody: &id006
+      requestBody:
         required: true
         content:
           multipart/form-data:
@@ -5058,8 +5088,8 @@ paths:
       description: School badges only (`s<id>`); platform badges → 403 PLATFORM_BADGE_READ_ONLY.
       operationId: schoolUpdateBadge
       parameters:
-      - *id001
-      - *id002
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/InstitutionId'
       - name: badge
         in: path
         required: true
@@ -5098,8 +5128,8 @@ paths:
       description: Only if never awarded; otherwise 409 BADGE_HAS_AWARDS (stop it instead). Platform badges → 403.
       operationId: schoolDeleteBadge
       parameters:
-      - *id001
-      - *id002
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/InstitutionId'
       - name: badge
         in: path
         required: true
@@ -5127,8 +5157,8 @@ paths:
         it keep it. Audited.'
       operationId: schoolStopBadge
       parameters:
-      - *id001
-      - *id002
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/InstitutionId'
       - name: badge
         in: path
         required: true
@@ -5162,8 +5192,8 @@ paths:
       description: Makes it available again. Audited.
       operationId: schoolResumeBadge
       parameters:
-      - *id001
-      - *id002
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/InstitutionId'
       - name: badge
         in: path
         required: true
@@ -5197,8 +5227,8 @@ paths:
       description: Needs `badges.approve`. The teacher gets an in-app notification. 409 BADGE_NOT_PENDING.
       operationId: schoolApproveBadge
       parameters:
-      - *id001
-      - *id002
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/InstitutionId'
       - name: badge
         in: path
         required: true
@@ -5233,8 +5263,8 @@ paths:
         Notifies the teacher.'
       operationId: schoolRejectBadge
       parameters:
-      - *id001
-      - *id002
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/InstitutionId'
       - name: badge
         in: path
         required: true
@@ -5283,8 +5313,8 @@ paths:
       summary: Certificate types (on / off)
       operationId: schoolCertificateTypes
       parameters:
-      - *id001
-      - *id002
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/InstitutionId'
       responses:
         '200':
           description: OK.
@@ -5321,8 +5351,8 @@ paths:
       description: Audited. A switched-off automatic type is simply not issued; excellence → 409 CERTIFICATE_TYPE_DISABLED.
       operationId: schoolUpdateCertificateTypes
       parameters:
-      - *id001
-      - *id002
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/InstitutionId'
       requestBody:
         required: true
         content:
@@ -5362,8 +5392,8 @@ paths:
       description: Separate from the badges policy.
       operationId: schoolCertificatePolicy
       parameters:
-      - *id001
-      - *id002
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/InstitutionId'
       responses:
         '200':
           description: OK.
@@ -5399,8 +5429,8 @@ paths:
       description: Audited.
       operationId: schoolUpdateCertificatePolicy
       parameters:
-      - *id001
-      - *id002
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/InstitutionId'
       requestBody:
         required: true
         content:
@@ -5436,14 +5466,14 @@ paths:
       summary: Certificate template
       operationId: schoolCertificateTemplate
       parameters:
-      - *id001
-      - *id002
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/InstitutionId'
       responses:
         '200':
           description: OK.
           content:
             application/vnd.api+json:
-              schema: &id003
+              schema:
                 type: object
                 properties:
                   data:
@@ -5476,8 +5506,8 @@ paths:
       description: Only certificates issued afterwards use it (each certificate keeps its own snapshot). Audited.
       operationId: schoolUpdateCertificateTemplate
       parameters:
-      - *id001
-      - *id002
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/InstitutionId'
       requestBody:
         required: true
         content:
@@ -5489,7 +5519,28 @@ paths:
           description: OK.
           content:
             application/vnd.api+json:
-              schema: *id003
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      attributes:
+                        allOf:
+                        - $ref: '#/components/schemas/CertificateTemplate'
+                        - type: object
+                          properties:
+                            color_schemes:
+                              type: array
+                              items:
+                                type: object
+                                properties:
+                                  value:
+                                    type: string
+                                  label:
+                                    type: string
+                                  colors:
+                                    type: object
         '401':
           $ref: '#/components/responses/Unauthenticated'
         '403':
@@ -5503,8 +5554,8 @@ paths:
       summary: Certificates KPIs
       operationId: schoolCertificateStats
       parameters:
-      - *id001
-      - *id002
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/InstitutionId'
       - name: period
         in: query
         schema:
@@ -5573,8 +5624,8 @@ paths:
         except the type.
       operationId: schoolListCertificates
       parameters:
-      - *id001
-      - *id002
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/InstitutionId'
       - name: filter[type]
         in: query
         schema:
@@ -5665,8 +5716,8 @@ paths:
         Audited.
       operationId: schoolIssueCertificate
       parameters:
-      - *id001
-      - *id002
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/InstitutionId'
       requestBody:
         required: true
         content:
@@ -5710,8 +5761,8 @@ paths:
         your decision.
       operationId: schoolPendingCertificates
       parameters:
-      - *id001
-      - *id002
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/InstitutionId'
       responses:
         '200':
           description: OK.
@@ -5741,8 +5792,8 @@ paths:
       description: Same filters as the list. Audited.
       operationId: schoolExportCertificates
       parameters:
-      - *id001
-      - *id002
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/InstitutionId'
       requestBody:
         required: true
         content:
@@ -5783,10 +5834,9 @@ paths:
       description: With `template` (the snapshot) for the side panel.
       operationId: schoolShowCertificate
       parameters:
-      - *id001
-      - *id002
-      - &id004
-        name: certificate
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/InstitutionId'
+      - name: certificate
         in: path
         required: true
         schema:
@@ -5814,9 +5864,13 @@ paths:
       summary: Certificate as a printable page (HTML)
       operationId: schoolCertificateDocument
       parameters:
-      - *id001
-      - *id002
-      - *id004
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/InstitutionId'
+      - name: certificate
+        in: path
+        required: true
+        schema:
+          type: integer
       responses:
         '200':
           description: text/html
@@ -5838,9 +5892,13 @@ paths:
       description: Records a `downloaded` event. 503 PDF_NOT_AVAILABLE until the server has the PDF library.
       operationId: schoolCertificatePdf
       parameters:
-      - *id001
-      - *id002
-      - *id004
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/InstitutionId'
+      - name: certificate
+        in: path
+        required: true
+        schema:
+          type: integer
       responses:
         '200':
           description: PDF.
@@ -5868,9 +5926,13 @@ paths:
         in the response.
       operationId: schoolShareCertificate
       parameters:
-      - *id001
-      - *id002
-      - *id004
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/InstitutionId'
+      - name: certificate
+        in: path
+        required: true
+        schema:
+          type: integer
       responses:
         '200':
           description: OK.
@@ -5896,9 +5958,13 @@ paths:
       description: The old link stops working; sharing again makes a new one.
       operationId: schoolUnshareCertificate
       parameters:
-      - *id001
-      - *id002
-      - *id004
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/InstitutionId'
+      - name: certificate
+        in: path
+        required: true
+        schema:
+          type: integer
       responses:
         '200':
           description: OK.
@@ -5924,9 +5990,13 @@ paths:
         Audited.
       operationId: schoolRevokeCertificate
       parameters:
-      - *id001
-      - *id002
-      - *id004
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/InstitutionId'
+      - name: certificate
+        in: path
+        required: true
+        schema:
+          type: integer
       requestBody:
         required: true
         content:
@@ -5967,9 +6037,13 @@ paths:
       description: Issued now; the teacher is notified.
       operationId: schoolApproveCertificate
       parameters:
-      - *id001
-      - *id002
-      - *id004
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/InstitutionId'
+      - name: certificate
+        in: path
+        required: true
+        schema:
+          type: integer
       responses:
         '200':
           description: OK.
@@ -5996,9 +6070,13 @@ paths:
       description: Note required; the teacher is notified.
       operationId: schoolRejectCertificate
       parameters:
-      - *id001
-      - *id002
-      - *id004
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/InstitutionId'
+      - name: certificate
+        in: path
+        required: true
+        schema:
+          type: integer
       requestBody:
         required: true
         content:
@@ -6040,8 +6118,8 @@ paths:
         note.'
       operationId: teacherListBadges
       parameters:
-      - *id001
-      - *id002
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/InstitutionId'
       responses:
         '200':
           description: OK.
@@ -6079,8 +6157,8 @@ paths:
         must be true (the reviewer checks it).'
       operationId: teacherCreateBadge
       parameters:
-      - *id001
-      - *id002
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/InstitutionId'
       requestBody:
         required: true
         content:
@@ -6119,17 +6197,40 @@ paths:
       description: Same rules as the school upload. 403 BADGE_UPLOAD_DISABLED when the policy is none.
       operationId: teacherUploadBadgeImage
       parameters:
-      - *id001
-      - *id002
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/InstitutionId'
       responses:
-        '201': *id005
+        '201':
+          description: Created.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      image_url:
+                        type: string
         '401':
           $ref: '#/components/responses/Unauthenticated'
         '403':
           $ref: '#/components/responses/Forbidden'
         '422':
           $ref: '#/components/responses/UnprocessableEntity'
-      requestBody: *id006
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required:
+              - file
+              properties:
+                file:
+                  type: string
+                  format: binary
+                  description: PNG or SVG, ≤ 500 KB.
   /portal/teacher/badges/{badge}:
     patch:
       tags:
@@ -6138,8 +6239,8 @@ paths:
       description: Goes back to pending (with_approval) — also how a rejected badge is resubmitted.
       operationId: teacherUpdateBadge
       parameters:
-      - *id001
-      - *id002
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/InstitutionId'
       - name: badge
         in: path
         required: true
@@ -6178,8 +6279,8 @@ paths:
       summary: Certificates the teacher issued
       operationId: teacherListCertificates
       parameters:
-      - *id001
-      - *id002
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/InstitutionId'
       responses:
         '200':
           description: OK.
@@ -6209,8 +6310,8 @@ paths:
         admin_only → 403 CERTIFICATE_ISSUE_ADMIN_ONLY.
       operationId: teacherIssueCertificate
       parameters:
-      - *id001
-      - *id002
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/InstitutionId'
       requestBody:
         required: true
         content:
@@ -6252,7 +6353,7 @@ paths:
       description: Issued, not revoked.
       operationId: guardianListCertificates
       parameters:
-      - *id001
+      - $ref: '#/components/parameters/AcceptLanguage'
       - name: child
         in: query
         schema:
@@ -6280,8 +6381,12 @@ paths:
       summary: A certificate
       operationId: guardianShowCertificate
       parameters:
-      - *id001
-      - *id004
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - name: certificate
+        in: path
+        required: true
+        schema:
+          type: integer
       responses:
         '200':
           description: OK.
@@ -6305,8 +6410,12 @@ paths:
       summary: Printable page (HTML)
       operationId: guardianCertificateDocument
       parameters:
-      - *id001
-      - *id004
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - name: certificate
+        in: path
+        required: true
+        schema:
+          type: integer
       responses:
         '200':
           description: text/html
@@ -6328,8 +6437,12 @@ paths:
       description: Records a download.
       operationId: guardianCertificatePdf
       parameters:
-      - *id001
-      - *id004
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - name: certificate
+        in: path
+        required: true
+        schema:
+          type: integer
       responses:
         '200':
           description: PDF.
@@ -6354,8 +6467,12 @@ paths:
       description: Records a share by a guardian.
       operationId: guardianShareCertificate
       parameters:
-      - *id001
-      - *id004
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - name: certificate
+        in: path
+        required: true
+        schema:
+          type: integer
       responses:
         '200':
           description: OK.
@@ -6378,8 +6495,12 @@ paths:
       summary: Turn the share link off
       operationId: guardianUnshareCertificate
       parameters:
-      - *id001
-      - *id004
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - name: certificate
+        in: path
+        required: true
+        schema:
+          type: integer
       responses:
         '200':
           description: OK.
@@ -6404,9 +6525,8 @@ paths:
       description: Only what is printed on the certificate.
       operationId: publicShowCertificate
       parameters:
-      - *id001
-      - &id007
-        name: token
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - name: token
         in: path
         required: true
         schema:
@@ -6456,8 +6576,14 @@ paths:
       summary: Shared certificate (HTML)
       operationId: publicCertificateDocument
       parameters:
-      - *id001
-      - *id007
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - name: token
+        in: path
+        required: true
+        schema:
+          type: string
+          minLength: 48
+          maxLength: 48
       responses:
         '200':
           description: text/html
@@ -6475,8 +6601,14 @@ paths:
       summary: Shared certificate (PDF)
       operationId: publicCertificatePdf
       parameters:
-      - *id001
-      - *id007
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - name: token
+        in: path
+        required: true
+        schema:
+          type: string
+          minLength: 48
+          maxLength: 48
       responses:
         '200':
           description: PDF.
@@ -6490,6 +6622,394 @@ paths:
         '503':
           description: PDF_NOT_AVAILABLE.
       security: []
+  /portal/school/audit:
+    get:
+      tags:
+      - School · Audit
+      summary: Audit events
+      description: |-
+        Newest first. Cursor pages (fast on long periods): `page[size]` (default 25, max 100) and `page[cursor]` = `meta.page.next_cursor`. `meta.total` for «عرض 1–6 من 6 إجراء».
+
+        **Append-only:** no route edits or deletes an event, for any role (the principal included); the database itself refuses UPDATE / DELETE. Rows have no actions column.
+
+        **Who sees what:** needs `audit.view` (principal / full permissions, or the `audit_log` delegation). A staff member with a limited scope sees their own actions plus events about groups, students, teachers and certificates inside their scope — not school-wide settings.
+      operationId: schoolListAudit
+      parameters:
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/InstitutionId'
+      - name: filter[search]
+        in: query
+        schema:
+          type: string
+        description: Person name, file / subject name, or words of the action.
+      - name: filter[category]
+        in: query
+        schema:
+          type: string
+          enum:
+          - all
+          - policy_settings
+          - users_import
+          - groups_learning
+          - system
+      - name: filter[period]
+        in: query
+        schema:
+          type: string
+          enum:
+          - today
+          - 7d
+          - 30d
+          - all
+          default: 7d
+      - name: filter[from]
+        in: query
+        schema:
+          type: string
+          format: date
+        description: Custom range (school timezone). from or to → period becomes `custom` and wins over filter[period].
+      - name: filter[to]
+        in: query
+        schema:
+          type: string
+          format: date
+      - name: filter[actor]
+        in: query
+        schema:
+          type: string
+          example: system
+        description: A user id (GET /audit/actors) or `system`.
+      - name: page[size]
+        in: query
+        schema:
+          type: integer
+          default: 25
+          maximum: 100
+      - name: page[cursor]
+        in: query
+        schema:
+          type: string
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        type:
+                          type: string
+                          example: audit-events
+                        id:
+                          type: string
+                        attributes:
+                          type: object
+                          properties:
+                            occurred_at:
+                              type: string
+                              format: date-time
+                              example: '2026-12-10T08:14:00.123+00:00'
+                            actor:
+                              type: object
+                              properties:
+                                type:
+                                  type: string
+                                  enum:
+                                  - user
+                                  - system
+                                id:
+                                  type:
+                                  - integer
+                                  - 'null'
+                                name:
+                                  type: string
+                                  example: منى الشريف
+                                gender:
+                                  type:
+                                  - string
+                                  - 'null'
+                                  enum:
+                                  - m
+                                  - f
+                                  - null
+                                avatar_initial:
+                                  type:
+                                  - string
+                                  - 'null'
+                                  example: م
+                            category:
+                              type: string
+                              enum:
+                              - policy_settings
+                              - users_import
+                              - groups_learning
+                              - system
+                            action_key:
+                              type: string
+                              example: school.badge_policy_changed
+                            params:
+                              type: object
+                              additionalProperties: true
+                              example:
+                                target: مدرسة الرواد
+                                from: بلا اعتماد
+                                to: باعتمادي
+                              description: '`target` = the subject''s name (file, group, student…); other plain values of
+                                the event (e.g. `created: 45`); `from` / `to` labels for policy changes.'
+                            entity:
+                              type:
+                              - object
+                              - 'null'
+                              properties:
+                                type:
+                                  type: string
+                                  example: learner_group
+                                id:
+                                  type: integer
+                                label:
+                                  type: string
+                            before:
+                              description: Structured value before (when the event has one).
+                            after:
+                              description: Structured value after.
+                            sentence:
+                              type: string
+                              example: منى الشريف غيّر سياسة رفع الشارات
+                              description: Neutral fallback only. Build the displayed sentence from action_key + params +
+                                actor.gender.
+                  meta:
+                    type: object
+                    properties:
+                      total:
+                        type: integer
+                        example: 6
+                      period:
+                        type: string
+                        enum:
+                        - today
+                        - 7d
+                        - 30d
+                        - all
+                        - custom
+                      page:
+                        type: object
+                        properties:
+                          size:
+                            type: integer
+                          next_cursor:
+                            type:
+                            - string
+                            - 'null'
+                          prev_cursor:
+                            type:
+                            - string
+                            - 'null'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /portal/school/audit/stats:
+    get:
+      tags:
+      - School · Audit
+      summary: Header chips
+      description: «6 إجراء (7 أيام) · 2 اليوم · 1 من النظام». `today` is always today (school timezone).
+      operationId: schoolAuditStats
+      parameters:
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/InstitutionId'
+      - name: period
+        in: query
+        schema:
+          type: string
+          enum:
+          - today
+          - 7d
+          - 30d
+          - all
+          default: 7d
+      - name: from
+        in: query
+        schema:
+          type: string
+          format: date
+      - name: to
+        in: query
+        schema:
+          type: string
+          format: date
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      attributes:
+                        type: object
+                        properties:
+                          period:
+                            type: string
+                          total:
+                            type: integer
+                            example: 6
+                          today:
+                            type: integer
+                            example: 2
+                          by_system:
+                            type: integer
+                            example: 1
+                          by_category:
+                            type: object
+                            additionalProperties:
+                              type: integer
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /portal/school/audit/actors:
+    get:
+      tags:
+      - School · Audit
+      summary: The «من» dropdown
+      description: 'Everyone with events the viewer may see, after «النظام» (`id: system`).'
+      operationId: schoolAuditActors
+      parameters:
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/InstitutionId'
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id:
+                          type:
+                          - integer
+                          - string
+                        type:
+                          type: string
+                        name:
+                          type: string
+                        gender:
+                          type:
+                          - string
+                          - 'null'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /portal/school/audit/actions:
+    get:
+      tags:
+      - School · Audit
+      summary: The action dictionary
+      description: Every school action key with its category and the neutral sentence (:actor / :target placeholders), for
+        building gendered sentences on the client, plus the category labels.
+      operationId: schoolAuditActions
+      parameters:
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/InstitutionId'
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      categories:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            value:
+                              type: string
+                            label:
+                              type: string
+                      actions:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            key:
+                              type: string
+                            category:
+                              type: string
+                            sentence:
+                              type: string
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /portal/school/audit/export:
+    post:
+      tags:
+      - School · Audit
+      summary: Export (CSV)
+      description: One button, current filters. CSV (UTF-8 with BOM, opens in Excel), up to 50,000 rows. The export is recorded
+        in the log itself («صدّر سجل التدقيق»). 10 per minute.
+      operationId: schoolExportAudit
+      parameters:
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/InstitutionId'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                filters:
+                  type: object
+                  properties:
+                    search:
+                      type: string
+                    category:
+                      type: string
+                    period:
+                      type: string
+                    from:
+                      type: string
+                      format: date
+                    to:
+                      type: string
+                      format: date
+                    actor:
+                      type: string
+      responses:
+        '200':
+          description: CSV file.
+          content:
+            text/csv:
+              schema:
+                type: string
+                format: binary
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
 components:
   securitySchemes:
     bearerAuth:
@@ -7012,6 +7532,14 @@ components:
             email:
               type: string
               example: khaled.i@gmail.com
+            gender:
+              type:
+              - string
+              - 'null'
+              enum:
+              - m
+              - f
+              - null
             avatar_initial:
               type: string
               example: خ
@@ -7587,6 +8115,15 @@ components:
         full_name:
           type: string
           maxLength: 150
+        gender:
+          type:
+          - string
+          - 'null'
+          enum:
+          - m
+          - f
+          - null
+          description: Optional; used to conjugate sentences (audit log). null = neutral wording.
         email:
           type: string
           format: email
@@ -7622,6 +8159,14 @@ components:
             email:
               type: string
               example: adel.n@alrowad.edu
+            gender:
+              type:
+              - string
+              - 'null'
+              enum:
+              - m
+              - f
+              - null
             avatar_initial:
               type: string
               example: ع
@@ -7752,6 +8297,15 @@ components:
         full_name:
           type: string
           maxLength: 150
+        gender:
+          type:
+          - string
+          - 'null'
+          enum:
+          - m
+          - f
+          - null
+          description: Optional; used to conjugate sentences (audit log). null = neutral wording.
         email:
           type: string
           format: email
@@ -7795,6 +8349,14 @@ components:
             email:
               type: string
               example: omar.t@alrowad.edu
+            gender:
+              type:
+              - string
+              - 'null'
+              enum:
+              - m
+              - f
+              - null
             avatar_initial:
               type: string
               example: ع
@@ -7922,6 +8484,15 @@ components:
         full_name:
           type: string
           maxLength: 150
+        gender:
+          type:
+          - string
+          - 'null'
+          enum:
+          - m
+          - f
+          - null
+          description: Optional; used to conjugate sentences (audit log). null = neutral wording.
         email:
           type: string
           format: email
@@ -7956,6 +8527,14 @@ components:
             email:
               type: string
               example: khaled.m@alrowad.edu
+            gender:
+              type:
+              - string
+              - 'null'
+              enum:
+              - m
+              - f
+              - null
             avatar_initial:
               type: string
               example: خ
@@ -8045,6 +8624,15 @@ components:
             email:
               type: string
               example: sara@kalemon.app
+            gender:
+              type:
+              - string
+              - 'null'
+              enum:
+              - m
+              - f
+              - null
+              description: Optional (school portal users); used to conjugate sentences.
             account_type:
               type: string
               enum:

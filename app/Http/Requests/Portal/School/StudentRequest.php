@@ -30,6 +30,7 @@ class StudentRequest extends FormRequest
 
         return [
             'full_name' => [...$presence, 'string', 'max:150'],
+            'gender' => ['sometimes', 'nullable', 'in:m,f'],
             'email' => [...$presence, 'string', 'email', 'max:190', Rule::unique('users', 'email')->ignore($student?->user_id)],
             'password' => $creating ? ['required', 'string', 'min:8', 'max:100'] : ['sometimes', 'nullable', 'string', 'min:8', 'max:100'],
             'age' => [...$presence, 'integer', 'between:6,20'],
@@ -96,7 +97,7 @@ class StudentRequest extends FormRequest
      */
     public function studentData(): array
     {
-        $data = $this->safe()->only(['full_name', 'email', 'password', 'age', 'group_ids', 'parent_contact', 'send_credentials_to_parent']);
+        $data = $this->safe()->only(['full_name', 'gender', 'email', 'password', 'age', 'group_ids', 'parent_contact', 'send_credentials_to_parent']);
 
         if (isset($data['group_ids'])) {
             $data['group_ids'] = array_map('intval', $data['group_ids']);

@@ -101,6 +101,7 @@ return [
         'report_schedules' => 'Schedule report emails',
         'badges' => 'Manage and approve badges',
         'certificates' => 'Issue, approve and set up certificates',
+        'audit_log' => 'View and export the audit log',
         'approve_school_library' => 'Approve the school library',
         'schedule' => 'Schedule',
         'warnings' => 'Warnings',

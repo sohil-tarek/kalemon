@@ -112,6 +112,8 @@ class SchoolPermissions
 
     public const CERTIFICATES_MANAGE = 'certificates.manage';
 
+    public const AUDIT_VIEW = 'audit.view';
+
     /**
      * What every staff member may do without any delegation (read-only).
      */
@@ -132,6 +134,7 @@ class SchoolPermissions
         'report_schedules' => [self::REPORTS_SCHEDULE],
         'badges' => [self::BADGES_MANAGE, self::BADGES_APPROVE],
         'certificates' => [self::CERTIFICATES_ISSUE, self::CERTIFICATES_APPROVE, self::CERTIFICATES_MANAGE],
+        'audit_log' => [self::AUDIT_VIEW],
         'approve_school_library' => [],
         'schedule' => [],
         'warnings' => [],

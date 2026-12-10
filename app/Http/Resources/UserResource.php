@@ -21,6 +21,7 @@ class UserResource extends JsonApiResource
         return [
             'name' => $this->name,
             'email' => $this->email,
+            'gender' => $this->gender,
             'account_type' => $this->type->value,
             'account_type_label' => $this->type->label(),
             'platform_role' => $this->platform_role?->value,

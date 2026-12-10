@@ -33,6 +33,7 @@ class TeacherResource extends JsonApiResource
         return [
             'full_name' => $name,
             'email' => $this->user?->email,
+            'gender' => $this->user?->gender,
             'avatar_initial' => mb_substr(trim(preg_replace('/^(أ\.|د\.|م\.)\s*/u', '', $name)), 0, 1),
             'courses' => $this->courses->map(fn (Course $course): array => ['id' => $course->id, 'name' => $course->name])->values()->all(),
             'is_supervisor' => $this->is_supervisor,

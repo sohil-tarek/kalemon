@@ -46,6 +46,7 @@ class ManageStaff
             $user = User::query()->create([
                 'type' => UserType::School,
                 'name' => $data['full_name'],
+                'gender' => $data['gender'] ?? null,
                 'email' => strtolower($data['email']),
                 'password' => $data['password'],
                 'status' => UserStatus::Active,
@@ -97,6 +98,9 @@ class ManageStaff
 
             if (array_key_exists('full_name', $data)) {
                 $user->name = $data['full_name'];
+            }
+            if (array_key_exists('gender', $data)) {
+                $user->gender = $data['gender'];
             }
             if (array_key_exists('email', $data)) {
                 $user->email = strtolower($data['email']);

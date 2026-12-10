@@ -43,6 +43,7 @@ class ManageParents
             $user = User::query()->create([
                 'type' => UserType::Guardian,
                 'name' => $data['full_name'],
+                'gender' => $data['gender'] ?? null,
                 'email' => strtolower($data['email']),
                 'password' => $data['password'],
                 'status' => UserStatus::Active,
@@ -91,6 +92,9 @@ class ManageParents
         DB::transaction(function () use ($user, $data, $emailChanged, $school): void {
             if (array_key_exists('full_name', $data)) {
                 $user->name = $data['full_name'];
+            }
+            if (array_key_exists('gender', $data)) {
+                $user->gender = $data['gender'];
             }
             if ($emailChanged) {
                 $user->email = strtolower($data['email']);

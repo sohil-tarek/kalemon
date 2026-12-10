@@ -24,6 +24,7 @@ class ParentRequest extends FormRequest
 
         return [
             'full_name' => [...$presence, 'string', 'max:150'],
+            'gender' => ['sometimes', 'nullable', 'in:m,f'],
             'email' => [...$presence, 'string', 'email', 'max:190', Rule::unique('users', 'email')->ignore($row?->guardian_id)],
             'password' => $creating ? ['required', 'string', 'min:8', 'max:100'] : ['sometimes', 'nullable', 'string', 'min:8', 'max:100'],
             'student_id' => $creating
@@ -45,7 +46,7 @@ class ParentRequest extends FormRequest
      */
     public function parentData(): array
     {
-        $data = $this->safe()->only(['full_name', 'email', 'password', 'student_id']);
+        $data = $this->safe()->only(['full_name', 'gender', 'email', 'password', 'student_id']);
 
         foreach (['full_name', 'email'] as $key) {
             if (isset($data[$key])) {

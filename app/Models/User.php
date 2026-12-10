@@ -20,7 +20,7 @@ use Laravel\Sanctum\HasApiTokens;
 /**
  * Every account that can log in: platform staff, school staff, learners and guardians.
  */
-#[Fillable(['type', 'name', 'email', 'password', 'platform_role', 'status', 'locale', 'last_active_at'])]
+#[Fillable(['type', 'name', 'email', 'password', 'platform_role', 'status', 'locale', 'last_active_at', 'gender'])]
 #[Hidden(['password', 'remember_token', 'two_factor_secret', 'two_factor_recovery_codes'])]
 class User extends Authenticatable
 {

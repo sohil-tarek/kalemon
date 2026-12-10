@@ -21,3 +21,6 @@ Schedule::command('reports:send-scheduled')->everyFiveMinutes()->withoutOverlapp
 
 // Certificates of level / course completion (mastery ≥ the school threshold), hourly.
 Schedule::command('certificates:issue-auto')->hourlyAt(20)->withoutOverlapping();
+
+// Audit log retention (Kalemon's decision; does nothing while AUDIT_RETENTION_YEARS is empty).
+Schedule::command('audit:purge')->monthlyOn(1, '03:10');

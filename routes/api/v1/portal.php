@@ -3,6 +3,7 @@
 use App\Http\Controllers\Api\V1\Portal\AuthController;
 use App\Http\Controllers\Api\V1\Portal\Guardian\CertificateController as GuardianCertificateController;
 use App\Http\Controllers\Api\V1\Portal\Guardian\LinkChildController;
+use App\Http\Controllers\Api\V1\Portal\School\AuditController;
 use App\Http\Controllers\Api\V1\Portal\School\BadgeController;
 use App\Http\Controllers\Api\V1\Portal\School\CertificateController as SchoolCertificateController;
 use App\Http\Controllers\Api\V1\Portal\School\CertificateSettingsController;
@@ -259,6 +260,15 @@ Route::prefix('school')->name('school.')
                 Route::post('{certificate}/approve', 'approve')->name('approve')->whereNumber('certificate')->middleware('school.can:'.P::CERTIFICATES_APPROVE);
                 Route::post('{certificate}/reject', 'reject')->name('reject')->whereNumber('certificate')->middleware('school.can:'.P::CERTIFICATES_APPROVE);
             });
+        });
+
+        // Read-only on purpose: no route edits or deletes an audit event, for any role.
+        Route::prefix('audit')->name('audit.')->controller(AuditController::class)->middleware('school.can:'.P::AUDIT_VIEW)->group(function (): void {
+            Route::get('/', 'index')->name('index');
+            Route::get('stats', 'stats')->name('stats');
+            Route::get('actors', 'actors')->name('actors');
+            Route::get('actions', 'actions')->name('actions');
+            Route::post('export', 'export')->name('export')->middleware('throttle:exports');
         });
 
         Route::get('seats', [SchoolInfoController::class, 'seats'])->name('seats')->middleware('school.can:'.P::SCHOOL_VIEW);
