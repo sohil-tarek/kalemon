@@ -29,7 +29,7 @@ class TeacherController extends Controller
     /**
      * Filters: filter[search] (name or email), filter[segment] (all, no_groups, supervisors,
      * pending_grading), filter[added] (any, week). Sorts: name, created_at, pending_grading_count
-     * (`-` = descending; default newest first).
+     * (`-` = descending; default newest first). Pages: page[number], page[size] (default 10).
      */
     public function index(Request $request): AnonymousResourceCollection|JsonResponse
     {
@@ -54,7 +54,7 @@ class TeacherController extends Controller
             )
             ->defaultSort('-created_at', '-id');
 
-        return TeacherResource::collection(JsonApiPagination::paginate($query, $request));
+        return TeacherResource::collection(JsonApiPagination::paginate($query, $request, JsonApiPagination::SCHOOL_LIST_SIZE));
     }
 
     /**

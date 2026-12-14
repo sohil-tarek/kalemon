@@ -17,6 +17,7 @@ use App\Http\Controllers\Api\V1\Portal\School\ParentImportController;
 use App\Http\Controllers\Api\V1\Portal\School\ReportController;
 use App\Http\Controllers\Api\V1\Portal\School\ReportScheduleController;
 use App\Http\Controllers\Api\V1\Portal\School\SchoolInfoController;
+use App\Http\Controllers\Api\V1\Portal\School\SchoolSettingsController;
 use App\Http\Controllers\Api\V1\Portal\School\StaffBulkController;
 use App\Http\Controllers\Api\V1\Portal\School\StaffController;
 use App\Http\Controllers\Api\V1\Portal\School\StaffImportController;
@@ -292,6 +293,15 @@ Route::prefix('school')->name('school.')
             Route::get('roles', 'roles')->name('roles.index');
             Route::get('permissions/matrix', 'matrix')->name('permissions.matrix');
             Route::get('roles/assignment-options', 'assignmentOptions')->name('roles.assignment-options');
+        });
+
+        Route::controller(SchoolSettingsController::class)->group(function (): void {
+            Route::get('settings', 'show')->name('settings.show');
+            Route::get('settings/timezones', 'timezones')->name('settings.timezones');
+            Route::get('settings/seats', 'seats')->name('settings.seats');
+            Route::patch('settings', 'update')->name('settings.update')->middleware('school.can:'.P::SETTINGS_MANAGE);
+            Route::post('settings/logo', 'uploadLogo')->name('settings.logo.store')->middleware('school.can:'.P::SETTINGS_MANAGE);
+            Route::delete('settings/logo', 'deleteLogo')->name('settings.logo.destroy')->middleware('school.can:'.P::SETTINGS_MANAGE);
         });
 
         Route::controller(StaffRoleController::class)->middleware('school.can:'.P::ROLES_ASSIGN)->group(function (): void {

@@ -167,10 +167,19 @@ class StudentTest extends TestCase
         Learner::query()->where('name', 'آدم')->update(['created_at' => now()->subDays(20)]);
         Learner::factory()->student()->create(['name' => 'طالب مدرسة تانية']);
 
+        $this->getJson('/api/v1/portal/school/students')
+            ->assertOk()
+            ->assertJsonCount(3, 'data')
+            ->assertJsonPath('meta.per_page', 10)
+            ->assertJsonPath('meta.current_page', 1)
+            ->assertJsonPath('meta.total', 3)
+            ->assertJsonPath('links.next', null);
+
         $this->getJson('/api/v1/portal/school/students?page[size]=2')
             ->assertOk()
             ->assertJsonCount(2, 'data')
-            ->assertJsonPath('meta.total', 3);
+            ->assertJsonPath('meta.total', 3)
+            ->assertJsonPath('meta.per_page', 2);
 
         $this->getJson('/api/v1/portal/school/students?sort=name')->assertJsonPath('data.0.attributes.full_name', 'آدم');
         $this->getJson('/api/v1/portal/school/students?filter[search]=الصف السادس')->assertJsonCount(1, 'data')->assertJsonPath('data.0.attributes.full_name', 'ليان');

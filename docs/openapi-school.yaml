@@ -692,7 +692,7 @@ paths:
         | `filter[segment]` | `all`, `class`, `hybrid`, `self`, `no_group`, `no_parent`, `never` (never logged in) |
         | `filter[added]` | `any`, `week` (last 7 days) |
         | `sort` | `name`, `-name`, `created_at`, `-created_at` (default: newest first) |
-        | `page[number]`, `page[size]` | e.g. `page[size]=6`; totals in `meta`, next/prev in `links` |
+        | `page[number]`, `page[size]` | default 10, max 100. Totals in `meta`, next/prev in `links` |
       operationId: schoolListStudents
       parameters:
       - $ref: '#/components/parameters/AcceptLanguage'
@@ -1358,7 +1358,7 @@ paths:
         | `filter[segment]` | `all`, `no_groups`, `supervisors`, `pending_grading` |
         | `filter[added]` | `any`, `week` |
         | `sort` | `name`, `-created_at` (newest, default), `-pending_grading_count` |
-        | `page[number]`, `page[size]` | e.g. `page[size]=6` |
+        | `page[number]`, `page[size]` | default 10, max 100 |
       operationId: schoolListTeachers
       parameters:
       - $ref: '#/components/parameters/AcceptLanguage'
@@ -2085,7 +2085,7 @@ paths:
         | `filter[segment]` | `all`, `active`, `disabled`, `never` |
         | `filter[added]` | `any`, `week` |
         | `sort` | `name`, `-created_at` (newest, default), `role` (highest first) |
-        | `page[number]`, `page[size]` | |
+        | `page[number]`, `page[size]` | default 10, max 100 |
       operationId: schoolListStaff
       parameters:
       - $ref: '#/components/parameters/AcceptLanguage'
@@ -3319,7 +3319,7 @@ paths:
         | `filter[segment]` | `all`, `linked`, `pending_email`, `invite_sent`, `disabled` |
         | `filter[added]` | `any`, `week` |
         | `sort` | `name`, `-created_at` (newest, default), `child_name` (first child alphabetically) |
-        | `page[number]`, `page[size]` | e.g. `page[size]=8` |
+        | `page[number]`, `page[size]` | default 10, max 100 |
 
         Each row has `meta.available_actions` — show only those buttons.
       operationId: schoolListParents
@@ -7907,6 +7907,100 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
+  /portal/school/settings:
+    get:
+      tags: [School · Settings]
+      summary: School identity, seat summary and edit permission
+      operationId: schoolSettings
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+        - $ref: '#/components/parameters/InstitutionId'
+      responses:
+        '200': { description: "Identity, seats, canEdit and settingsVersion." }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    patch:
+      tags: [School · Settings]
+      summary: Save the school identity
+      operationId: updateSchoolSettings
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+        - $ref: '#/components/parameters/InstitutionId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                nameAr: { type: string, example: "مدرسة الرواد الدولية" }
+                nameEn: { type: string, example: "Al-Rowad International School" }
+                timezone: { type: string, example: Asia/Riyadh }
+      responses:
+        '200': { description: The updated identity. }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/UnprocessableEntity' }
+  /portal/school/settings/timezones:
+    get:
+      tags: [School · Settings]
+      summary: Timezone options
+      operationId: schoolSettingsTimezones
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+        - $ref: '#/components/parameters/InstitutionId'
+      responses:
+        '200': { description: "IANA zones with an Arabic label and the current UTC offset." }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /portal/school/settings/seats:
+    get:
+      tags: [School · Settings]
+      summary: Seat usage
+      operationId: schoolSettingsSeats
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+        - $ref: '#/components/parameters/InstitutionId'
+      responses:
+        '200': { description: "Student and teacher seats, used and limit." }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /portal/school/settings/logo:
+    post:
+      tags: [School · Settings]
+      summary: Upload or replace the school logo
+      operationId: uploadSchoolLogo
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+        - $ref: '#/components/parameters/InstitutionId'
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file: { type: string, format: binary }
+      responses:
+        '200': { description: The new logo. }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '413': { description: The logo is larger than 1 MB. }
+        '415': { description: The logo is not a PNG or an SVG. }
+        '422': { $ref: '#/components/responses/UnprocessableEntity' }
+    delete:
+      tags: [School · Settings]
+      summary: Remove the school logo
+      operationId: deleteSchoolLogo
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+        - $ref: '#/components/parameters/InstitutionId'
+      responses:
+        '200': { description: "The logo cleared, with the fallback initial." }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
 components:
   securitySchemes:
     bearerAuth:

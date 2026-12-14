@@ -210,4 +210,7 @@ return [
     'school.roles_assigned' => ':actor أسند دورًا لـ :target',
     'school.roles_updated' => ':actor عدّل تفويض :target',
     'school.roles_removed' => ':actor شال دور :target',
+    'school.settings_updated' => ':actor عدّل هوية المدرسة',
+    'school.settings_logo_uploaded' => ':actor غيّر شعار المدرسة',
+    'school.settings_logo_removed' => ':actor شال شعار المدرسة',
 ];

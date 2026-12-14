@@ -4858,6 +4858,19 @@ paths:
         '401': { $ref: '#/components/responses/Unauthenticated' }
         '403': { $ref: '#/components/responses/Forbidden' }
 
+  /school-logos/{institution}/{file}:
+    get:
+      tags: [Schools]
+      summary: School logo file
+      description: "The sanitized logo. SVG is served with a locked content security policy, not as the raw upload."
+      operationId: schoolLogoFile
+      parameters:
+        - { name: institution, in: path, required: true, schema: { type: integer } }
+        - { name: file, in: path, required: true, schema: { type: string } }
+      responses:
+        '200': { description: PNG or sanitized SVG. }
+        '404': { $ref: '#/components/responses/NotFound' }
+
 components:
   securitySchemes:
     bearerAuth:

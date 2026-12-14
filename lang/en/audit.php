@@ -210,4 +210,7 @@ return [
     'school.roles_assigned' => ':actor assigned a role to :target',
     'school.roles_updated' => ':actor updated the delegation of :target',
     'school.roles_removed' => ':actor removed the role of :target',
+    'school.settings_updated' => ':actor updated the school identity',
+    'school.settings_logo_uploaded' => ':actor changed the school logo',
+    'school.settings_logo_removed' => ':actor removed the school logo',
 ];

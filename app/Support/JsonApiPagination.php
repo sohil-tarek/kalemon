@@ -14,11 +14,14 @@ class JsonApiPagination
 {
     public const DEFAULT_SIZE = 25;
 
+    /** Students, teachers, staff and parents tables. */
+    public const SCHOOL_LIST_SIZE = 10;
+
     public const MAX_SIZE = 100;
 
-    public static function paginate(Builder|QueryBuilder $query, Request $request): LengthAwarePaginator
+    public static function paginate(Builder|QueryBuilder $query, Request $request, int $defaultSize = self::DEFAULT_SIZE): LengthAwarePaginator
     {
-        $size = (int) $request->input('page.size', self::DEFAULT_SIZE);
+        $size = (int) $request->input('page.size', $defaultSize);
         $number = (int) $request->input('page.number', 1);
 
         return $query

@@ -37,7 +37,7 @@ class StudentController extends Controller
     /**
      * Filters: filter[search] (name, email or group name), filter[segment] (all, class, hybrid,
      * self, no_group, no_parent, never), filter[added] (any, week). Sorts: name, created_at
-     * (default: newest first). Pages: page[number], page[size].
+     * (default: newest first). Pages: page[number], page[size] (default 10).
      */
     public function index(Request $request): AnonymousResourceCollection|JsonResponse
     {
@@ -60,7 +60,7 @@ class StudentController extends Controller
             ->allowedSorts(AllowedSort::field('name', 'learners.name'), AllowedSort::field('created_at', 'learners.created_at'))
             ->defaultSort('-created_at', '-id');
 
-        return StudentResource::collection(JsonApiPagination::paginate($query, $request));
+        return StudentResource::collection(JsonApiPagination::paginate($query, $request, JsonApiPagination::SCHOOL_LIST_SIZE));
     }
 
     /**
@@ -79,7 +79,7 @@ class StudentController extends Controller
             $this->students->search($query, (string) $request->input('filter.search'));
         }
 
-        $page = JsonApiPagination::paginate($query, $request);
+        $page = JsonApiPagination::paginate($query, $request, JsonApiPagination::SCHOOL_LIST_SIZE);
 
         return new JsonResponse([
             'data' => collect($page->items())->map(fn (Learner $s): array => [

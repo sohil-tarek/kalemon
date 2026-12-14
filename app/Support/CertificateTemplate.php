@@ -58,7 +58,23 @@ class CertificateTemplate
             'attestation' => __('school_badges.template.attestation', ['school' => $template['school_display_name']], 'ar'),
             'signatories' => [$resolve($template['signatory_1']), $resolve($template['signatory_2'])],
             'course_logo' => null,
+            'school_logo' => SchoolLogo::present($school)['url'],
+            'settings_version' => (int) $school->settings_version,
         ];
+    }
+
+    /**
+     * Keep a printed name that still copies the school name in step with a rename.
+     * A name the school typed itself is left as it is.
+     */
+    public static function renameSchool(Institution $school, string $from, string $to): void
+    {
+        $saved = $school->certificate_template ?? [];
+
+        if (($saved['school_display_name'] ?? null) === $from) {
+            $saved['school_display_name'] = $to;
+            $school->certificate_template = $saved;
+        }
     }
 
     /**

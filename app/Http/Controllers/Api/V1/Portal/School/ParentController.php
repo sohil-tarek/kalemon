@@ -36,7 +36,7 @@ class ParentController extends Controller
     /**
      * Filters: filter[search] (guardian name / email or a child's name), filter[segment] (all,
      * linked, pending_email, invite_sent, disabled), filter[added] (any, week). Sorts: name,
-     * created_at, child_name (first child alphabetically).
+     * created_at, child_name (first child alphabetically). Pages: page[number], page[size] (default 10).
      */
     public function index(Request $request): AnonymousResourceCollection
     {
@@ -58,7 +58,7 @@ class ParentController extends Controller
             )
             ->defaultSort('-created_at', '-id');
 
-        $page = JsonApiPagination::paginate($query, $request);
+        $page = JsonApiPagination::paginate($query, $request, JsonApiPagination::SCHOOL_LIST_SIZE);
         $this->loadChildren($request, collect($page->items()));
 
         return ParentResource::collection($page);

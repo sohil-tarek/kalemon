@@ -30,6 +30,7 @@ class StaffController extends Controller
     /**
      * Filters: filter[search] (name, email or role), filter[segment] (all, active, disabled,
      * never), filter[added] (any, week). Sorts: name, created_at, role (highest first).
+     * Pages: page[number], page[size] (default 10).
      */
     public function index(Request $request): AnonymousResourceCollection
     {
@@ -50,7 +51,7 @@ class StaffController extends Controller
             )
             ->defaultSort('-created_at', '-id');
 
-        return StaffResource::collection(JsonApiPagination::paginate($query, $request));
+        return StaffResource::collection(JsonApiPagination::paginate($query, $request, JsonApiPagination::SCHOOL_LIST_SIZE));
     }
 
     public function stats(): JsonResponse
