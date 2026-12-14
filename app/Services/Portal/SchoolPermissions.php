@@ -4,6 +4,7 @@ namespace App\Services\Portal;
 
 use App\Enums\InstitutionRole;
 use App\Models\InstitutionMember;
+use App\Services\Portal\Roles\RolesCatalog;
 
 /**
  * The one place that answers "may this school member do X?" in the school portal.
@@ -116,6 +117,9 @@ class SchoolPermissions
 
     public const SETTINGS_MANAGE = 'settings.manage';
 
+    /** Never delegatable. Only the school director holds it (the roles screen). */
+    public const ROLES_ASSIGN = 'roles.assign';
+
     /**
      * What every staff member may do without any delegation (read-only).
      */
@@ -156,17 +160,22 @@ class SchoolPermissions
      */
     public function effective(InstitutionMember $member): array
     {
-        if ($member->role === InstitutionRole::Teacher) {
+        if ($member->role === InstitutionRole::Teacher || $member->role === InstitutionRole::None) {
             return [];
         }
 
         if ($member->role === InstitutionRole::SchoolAdmin || $member->has_all_permissions) {
-            return array_values(array_unique([...self::BASELINE, ...array_merge(...array_values(self::DELEGATIONS))]));
+            return array_values(array_unique([
+                ...self::BASELINE,
+                ...array_merge(...array_values(self::DELEGATIONS)),
+                ...RolesCatalog::allGrants(),
+                self::ROLES_ASSIGN,
+            ]));
         }
 
         $granted = self::BASELINE;
         foreach ($member->delegated_permissions ?? [] as $key) {
-            array_push($granted, ...(self::DELEGATIONS[$key] ?? []));
+            array_push($granted, ...(self::DELEGATIONS[$key] ?? []), ...RolesCatalog::grantsFor((string) $key));
         }
 
         return array_values(array_unique($granted));

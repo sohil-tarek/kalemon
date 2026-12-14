@@ -20,6 +20,7 @@ use App\Http\Controllers\Api\V1\Portal\School\SchoolInfoController;
 use App\Http\Controllers\Api\V1\Portal\School\StaffBulkController;
 use App\Http\Controllers\Api\V1\Portal\School\StaffController;
 use App\Http\Controllers\Api\V1\Portal\School\StaffImportController;
+use App\Http\Controllers\Api\V1\Portal\School\StaffRoleController;
 use App\Http\Controllers\Api\V1\Portal\School\StudentBulkController;
 use App\Http\Controllers\Api\V1\Portal\School\StudentController;
 use App\Http\Controllers\Api\V1\Portal\School\StudentImportController;
@@ -284,6 +285,20 @@ Route::prefix('school')->name('school.')
 
         Route::get('seats', [SchoolInfoController::class, 'seats'])->name('seats')->middleware('school.can:'.P::SCHOOL_VIEW);
         Route::get('courses', [SchoolInfoController::class, 'courses'])->name('courses')->middleware('school.can:'.P::SCHOOL_VIEW);
+
+        Route::controller(StaffRoleController::class)->middleware('school.can:'.P::STAFF_VIEW)->group(function (): void {
+            Route::get('roles/overview', 'overview')->name('roles.overview');
+            Route::get('staff-roles', 'staff')->name('staff-roles.index');
+            Route::get('roles', 'roles')->name('roles.index');
+            Route::get('permissions/matrix', 'matrix')->name('permissions.matrix');
+            Route::get('roles/assignment-options', 'assignmentOptions')->name('roles.assignment-options');
+        });
+
+        Route::controller(StaffRoleController::class)->middleware('school.can:'.P::ROLES_ASSIGN)->group(function (): void {
+            Route::post('staff/{staff}/role', 'store')->name('staff-roles.store')->whereNumber('staff');
+            Route::patch('staff/{staff}/role', 'update')->name('staff-roles.update')->whereNumber('staff');
+            Route::delete('staff/{staff}/role', 'destroy')->name('staff-roles.destroy')->whereNumber('staff');
+        });
     });
 
 /*

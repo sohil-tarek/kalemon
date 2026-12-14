@@ -7805,6 +7805,108 @@ paths:
           $ref: '#/components/responses/Unauthenticated'
         '403':
           $ref: '#/components/responses/Forbidden'
+  /portal/school/roles/overview:
+    get:
+      tags: [School · Roles]
+      summary: Header counts for the roles screen
+      operationId: schoolRolesOverview
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+        - $ref: '#/components/parameters/InstitutionId'
+      responses:
+        '200': { description: "staffTotal, withRole and withoutRole." }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /portal/school/staff-roles:
+    get:
+      tags: [School · Roles]
+      summary: Staff and their roles
+      operationId: schoolStaffRoles
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+        - $ref: '#/components/parameters/InstitutionId'
+        - { name: search, in: query, schema: { type: string } }
+        - { name: roleKey, in: query, schema: { type: string } }
+        - { name: hasRole, in: query, schema: { type: string, enum: ['true', 'false'] } }
+        - { name: page, in: query, schema: { type: integer } }
+        - { name: pageSize, in: query, schema: { type: integer } }
+      responses:
+        '200': { description: Paginated staff-role rows plus summary. }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /portal/school/roles:
+    get:
+      tags: [School · Roles]
+      summary: Role catalog
+      operationId: schoolRoles
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+        - $ref: '#/components/parameters/InstitutionId'
+      responses:
+        '200': { description: Fixed role catalog with holders and delegatable permissions. }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /portal/school/permissions/matrix:
+    get:
+      tags: [School · Roles]
+      summary: Permission matrix
+      operationId: schoolPermissionMatrix
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+        - $ref: '#/components/parameters/InstitutionId'
+      responses:
+        '200': { description: "Roles, grouped permissions and the level legend." }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /portal/school/roles/assignment-options:
+    get:
+      tags: [School · Roles]
+      summary: Options for the assign-role dialog
+      operationId: schoolRoleAssignmentOptions
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+        - $ref: '#/components/parameters/InstitutionId'
+      responses:
+        '200': { description: "Assignable roles, staff and scope targets." }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /portal/school/staff/{staff}/role:
+    parameters:
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/InstitutionId'
+      - { name: staff, in: path, required: true, schema: { type: integer } }
+    post:
+      tags: [School · Roles]
+      summary: Assign a role (replaces the current one)
+      operationId: assignStaffRole
+      responses:
+        '201': { description: The updated staff-role row. }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/UnprocessableEntity' }
+    patch:
+      tags: [School · Roles]
+      summary: Edit scope and delegated permissions
+      operationId: updateStaffRole
+      responses:
+        '200': { description: The updated staff-role row. }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/UnprocessableEntity' }
+    delete:
+      tags: [School · Roles]
+      summary: Remove the role
+      operationId: removeStaffRole
+      responses:
+        '200': { description: The staff member with no role. }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
 components:
   securitySchemes:
     bearerAuth:

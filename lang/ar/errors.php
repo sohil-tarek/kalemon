@@ -116,5 +116,11 @@ return [
         'DATA_ACCESS_REQUIRES_TICKET' => 'الوصول لبيانات طالب يتطلب تذكرة دعم مفتوحة.',
         'BANK_NOT_READY' => 'بنك الأسئلة لا يحتوي أسئلة منشورة كافية لهذا الاختبار.',
         'PUBLISH_CHECKS_FAILED' => 'لم تنجح فحوص النشر.',
+        'ROLE_MANAGED_BY_PLATFORM' => 'يُدار من لوحة المنصة',
+        'ROLE_MISSING' => 'الموظف ده بلا دور؛ أسند دور الأول.',
+        'PERMISSION_NOT_DELEGATABLE' => 'الصلاحيات دي مش من الصلاحيات اللي تتفوّض للدور ده.',
+        'SCOPE_NOT_ALLOWED' => 'النطاق مش مناسب للدور ده.',
+        'SCOPE_TARGET_REQUIRED' => 'اختار منهج أو مرحلة واحدة على الأقل.',
+        'SCOPE_TARGET_INVALID' => 'المنهج أو المرحلة مش موجودين في المدرسة.',
     ],
 ];

@@ -116,5 +116,11 @@ return [
         'DATA_ACCESS_REQUIRES_TICKET' => 'Viewing a student\'s data needs an open support ticket.',
         'BANK_NOT_READY' => 'The question bank does not have enough published questions for this exam.',
         'PUBLISH_CHECKS_FAILED' => 'The publish checks did not pass.',
+        'ROLE_MANAGED_BY_PLATFORM' => 'Managed from the platform panel.',
+        'ROLE_MISSING' => 'This staff member has no role; assign one first.',
+        'PERMISSION_NOT_DELEGATABLE' => 'These permissions cannot be delegated for this role.',
+        'SCOPE_NOT_ALLOWED' => 'That scope does not match this role.',
+        'SCOPE_TARGET_REQUIRED' => 'Choose at least one curriculum or stage.',
+        'SCOPE_TARGET_INVALID' => 'That curriculum or stage is not in this school.',
     ],
 ];

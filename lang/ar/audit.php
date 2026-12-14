@@ -207,4 +207,7 @@ return [
     'school.parents_imported' => ':actor استورد أولياء أمور من :target',
     'school.student_link_code_created' => ':actor أنشأ كود ربط للطالب :target',
     'portal.email_verified' => ':actor أكّد بريده :target',
+    'school.roles_assigned' => ':actor أسند دورًا لـ :target',
+    'school.roles_updated' => ':actor عدّل تفويض :target',
+    'school.roles_removed' => ':actor شال دور :target',
 ];

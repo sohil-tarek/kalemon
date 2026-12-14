@@ -207,4 +207,7 @@ return [
     'school.parents_imported' => ':actor imported parents from :target',
     'school.student_link_code_created' => ':actor made a link code for the student :target',
     'portal.email_verified' => ':actor confirmed the email :target',
+    'school.roles_assigned' => ':actor assigned a role to :target',
+    'school.roles_updated' => ':actor updated the delegation of :target',
+    'school.roles_removed' => ':actor removed the role of :target',
 ];

@@ -30,6 +30,7 @@ return [
         'stage_supervisor' => 'Stage supervisor',
         'academic_supervisor' => 'Academic supervisor',
         'administrator' => 'Administrator',
+        'none' => 'No role',
     ],
     'invitee_type' => [
         'platform_user' => 'Platform team member',

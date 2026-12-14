@@ -30,6 +30,7 @@ return [
         'stage_supervisor' => 'مشرف مرحلة',
         'academic_supervisor' => 'مشرف أكاديمي',
         'administrator' => 'إداري',
+        'none' => 'بلا دور',
     ],
     'invitee_type' => [
         'platform_user' => 'عضو فريق المنصة',

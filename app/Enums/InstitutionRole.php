@@ -18,6 +18,7 @@ enum InstitutionRole: string
     case StageSupervisor = 'stage_supervisor';
     case AcademicSupervisor = 'academic_supervisor';
     case Administrator = 'administrator';
+    case None = 'none';
 
     /**
      * Staff roles a school may give (everything but the principal and teachers).
@@ -55,7 +56,7 @@ enum InstitutionRole: string
             self::StageSupervisor => 30,
             self::AcademicSupervisor => 20,
             self::Administrator => 10,
-            self::Teacher => 0,
+            self::Teacher, self::None => 0,
         };
     }
 
