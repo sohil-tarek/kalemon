@@ -52,10 +52,14 @@ class ContentTreeTest extends TestCase
             ->assertJsonPath('data.attributes.code', 'L1-01-01')
             ->assertJsonCount(16, 'data.relationships.elements.data');
 
-        $titles = collect($response->json('included'))->where('type', 'lesson_elements')->pluck('attributes.title');
+        $elements = collect($response->json('included'))->where('type', 'lesson_elements');
 
-        $this->assertTrue($titles->contains('تَهَيَّأ لِلدَّرْسِ'));
-        $this->assertTrue($titles->contains('اِسْتَمِع وَاكْتَشِف'));
+        $this->assertTrue($elements->pluck('attributes.title')->contains('تَهَيَّأ لِلدَّرْسِ'));
+        $this->assertTrue($elements->pluck('attributes.title')->contains('اِسْتَمِع وَاكْتَشِف'));
+        $this->assertSame(
+            'https://kalemon.almotahidaeducation.com/lesson-preview/E01#E01',
+            $elements->firstWhere('attributes.title', 'تَهَيَّأ لِلدَّرْسِ')['attributes']['data']['url'],
+        );
     }
 
     #[Test]

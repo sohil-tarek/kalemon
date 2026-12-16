@@ -5,6 +5,7 @@ namespace App\Http\Resources;
 use App\Http\Resources\Concerns\Preloaded;
 use App\Http\Resources\Concerns\VersionedResource;
 use App\Models\LessonElement;
+use App\Support\BareqLessonPlayer;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\JsonApi\JsonApiResource;
 
@@ -46,7 +47,7 @@ class LessonElementResource extends JsonApiResource
             'phase' => $this->phase->value,
             'phase_label' => $this->phase->label(),
             'sort_order' => $this->sort_order,
-            'data' => (object) ($this->data ?? []),
+            'data' => (object) BareqLessonPlayer::withPublicUrl($this->data ?? []),
             'exam_id' => $this->exam_id,
             'vocabulary_item_uids' => fn (): array => Preloaded::get($this->resource, 'vocabulary_item_uids', fn () => $this->resource->loadMissing('vocabularyItems')->vocabularyItems->pluck('uid')->all()),
         ];
