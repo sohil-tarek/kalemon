@@ -6,7 +6,10 @@ use App\Enums\GroupDuration;
 use App\Enums\GroupTeacherRole;
 use App\Enums\GuardianSource;
 use App\Enums\InstitutionRole;
+use App\Enums\LearnerStatus;
 use App\Enums\TeachingMode;
+use App\Enums\UserStatus;
+use App\Enums\UserType;
 use App\Models\Course;
 use App\Models\Institution;
 use App\Models\InstitutionGuardian;
@@ -14,19 +17,16 @@ use App\Models\InstitutionMember;
 use App\Models\Learner;
 use App\Models\LearnerGroup;
 use App\Models\User;
-use Illuminate\Database\Eloquent\Factories\Factory;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
 
 /**
  * Extra rows on the demo school lists so the portal APIs and the frontend can page through them.
  *
- * Not part of DatabaseSeeder: it uses factories (Faker), which the production image does not
- * install. Run it the same way as the Bareq lesson:
+ * No factories and no Faker, so it runs on production. Safe to run again. It never changes
+ * course content.
  *
  *   php artisan kalemon:fake-school-lists
- *
- * Safe to run again. It never changes course content.
  */
 class FakeSchoolListsSeeder extends Seeder
 {
@@ -34,14 +34,15 @@ class FakeSchoolListsSeeder extends Seeder
 
     private const COUNT = 25;
 
+    /** @var list<string> */
+    private const NAMES = [
+        'آدم', 'ليان', 'سليم', 'جُمان', 'نور', 'يوسف', 'مريم', 'عمر', 'سلمى', 'كريم',
+        'هدى', 'فهد', 'لينا', 'طارق', 'دانة', 'باسل', 'ريما', 'ماجد', 'سيف', 'جنى',
+        'حسن', 'لمى', 'وليد', 'تالا', 'رامي',
+    ];
+
     public function run(): void
     {
-        if (! class_exists(\Faker\Factory::class)) {
-            $this->command?->warn('Faker is not installed, so the school list sample was skipped.');
-
-            return;
-        }
-
         $school = Institution::query()->where('name', PortalDemoSchoolSeeder::SCHOOL_NAME)->first();
 
         if ($school === null) {
@@ -59,8 +60,6 @@ class FakeSchoolListsSeeder extends Seeder
             return;
         }
 
-        config(['app.faker_locale' => 'ar_SA']);
-
         DB::transaction(function () use ($school, $course): void {
             $this->raiseSeats($school);
             $teachers = $this->teachers($school);
@@ -70,8 +69,10 @@ class FakeSchoolListsSeeder extends Seeder
             $this->groups($school, $course, $teachers, $students);
         });
 
+        $password = config('kalemon.portal_demo.password') ? 'the demo school password (PORTAL_DEMO_PASSWORD)' : 'password';
+
         $this->command?->info('Fake list data is on «'.$school->name.'». Course content, including the Bareq lesson, was not changed.');
-        $this->command?->line('Logins use @'.self::DOMAIN.' and the password password. Example: student01@'.self::DOMAIN);
+        $this->command?->line('Example login: student01@'.self::DOMAIN.' — password is '.$password.'.');
         $this->command?->table(
             ['List', 'Fake rows'],
             [
@@ -99,11 +100,12 @@ class FakeSchoolListsSeeder extends Seeder
     private function teachers(Institution $school): array
     {
         $this->fill('teacher', function (int $number) use ($school): void {
-            $user = $this->account('teacher', $number, User::factory()->school());
-            InstitutionMember::factory()->create([
+            $user = $this->account('teacher', $number, UserType::School);
+            InstitutionMember::query()->create([
                 'institution_id' => $school->id,
                 'user_id' => $user->id,
                 'role' => InstitutionRole::Teacher,
+                'status' => UserStatus::Active,
                 'is_supervisor' => $number % 4 === 0,
                 'pending_grading_count' => $number % 5 === 0 ? 3 : 0,
             ]);
@@ -118,12 +120,15 @@ class FakeSchoolListsSeeder extends Seeder
     private function students(Institution $school): array
     {
         $this->fill('student', function (int $number) use ($school): void {
-            $user = $this->account('student', $number, User::factory()->learner(), $number % 6 !== 0);
-            Learner::factory()->student($school)->create([
+            $user = $this->account('student', $number, UserType::Learner, $number % 6 !== 0);
+            Learner::query()->create([
                 'institution_id' => $school->id,
                 'user_id' => $user->id,
                 'name' => $user->name,
-                'guardian_id' => null,
+                'birth_year' => (int) now()->subYears(8 + ($number % 5))->format('Y'),
+                'is_adult' => false,
+                'country_code' => 'EG',
+                'status' => LearnerStatus::Active,
             ]);
         });
 
@@ -141,7 +146,7 @@ class FakeSchoolListsSeeder extends Seeder
     private function parents(Institution $school, array $students): void
     {
         $this->fill('parent', function (int $number) use ($school, $students): void {
-            $user = $this->account('parent', $number, User::factory()->guardian());
+            $user = $this->account('parent', $number, UserType::Guardian);
             InstitutionGuardian::query()->create([
                 'institution_id' => $school->id,
                 'guardian_id' => $user->id,
@@ -173,12 +178,12 @@ class FakeSchoolListsSeeder extends Seeder
         $roles = InstitutionRole::assignableStaff();
 
         $this->fill('staff', function (int $number) use ($school, $roles): void {
-            $user = $this->account('staff', $number, User::factory()->school(), $number % 7 !== 0);
-            InstitutionMember::factory()->create([
+            $user = $this->account('staff', $number, UserType::School, $number % 7 !== 0);
+            InstitutionMember::query()->create([
                 'institution_id' => $school->id,
                 'user_id' => $user->id,
                 'role' => $roles[$number % count($roles)],
-                'status' => $number % 9 === 0 ? 'suspended' : 'active',
+                'status' => $number % 9 === 0 ? UserStatus::Suspended : UserStatus::Active,
             ]);
         });
     }
@@ -197,7 +202,7 @@ class FakeSchoolListsSeeder extends Seeder
 
         for ($number = $existing + 1; $number <= self::COUNT; $number++) {
             $temporary = $number % 11 === 0;
-            $group = LearnerGroup::factory()->create([
+            $group = LearnerGroup::query()->create([
                 'institution_id' => $school->id,
                 'course_id' => $course->id,
                 'name' => sprintf('مجموعة تجريبية %02d', $number),
@@ -236,18 +241,21 @@ class FakeSchoolListsSeeder extends Seeder
 
     private function fill(string $prefix, callable $create): void
     {
-        $have = $this->taggedCount($prefix);
-
-        for ($number = $have + 1; $number <= self::COUNT; $number++) {
+        for ($number = $this->taggedCount($prefix) + 1; $number <= self::COUNT; $number++) {
             $create($number);
         }
     }
 
-    private function account(string $prefix, int $number, Factory $factory, bool $seen = true): User
+    private function account(string $prefix, int $number, UserType $type, bool $seen = true): User
     {
-        return $factory->create([
-            'name' => fake()->name(),
+        return User::query()->forceCreate([
+            'type' => $type,
+            'name' => self::NAMES[($number - 1) % count(self::NAMES)].' '.$number,
             'email' => sprintf('%s%02d@%s', $prefix, $number, self::DOMAIN),
+            'password' => config('kalemon.portal_demo.password') ?: 'password',
+            'status' => UserStatus::Active,
+            'locale' => 'ar',
+            'email_verified_at' => now(),
             'last_active_at' => $seen ? now()->subDays($number % 10) : null,
         ]);
     }

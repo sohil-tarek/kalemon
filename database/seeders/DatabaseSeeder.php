@@ -3,6 +3,7 @@
 namespace Database\Seeders;
 
 use App\Models\Course;
+use App\Models\Institution;
 use Illuminate\Database\Console\Seeds\WithoutModelEvents;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
@@ -30,8 +31,12 @@ class DatabaseSeeder extends Seeder
         }
 
         // The school-portal demo school (after the demo courses, so it gets them): on a server
-        // only with PORTAL_DEMO_PASSWORD.
+        // only with PORTAL_DEMO_PASSWORD. The list sample needs that school and does not use Faker.
         $this->call(PortalDemoSchoolSeeder::class);
+
+        if (Institution::query()->where('name', PortalDemoSchoolSeeder::SCHOOL_NAME)->exists()) {
+            DB::transaction(fn () => $this->call(FakeSchoolListsSeeder::class));
+        }
     }
 
     private function seedDemoData(): void
