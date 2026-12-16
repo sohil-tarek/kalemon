@@ -9,7 +9,6 @@ use Database\Seeders\CountrySeeder;
 use Database\Seeders\DemoCourseSeeder;
 use Database\Seeders\PlatformTeamSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Support\Facades\Http;
 use PHPUnit\Framework\Attributes\Test;
 use Tests\TestCase;
 
@@ -18,21 +17,16 @@ class BareqLessonPreviewTest extends TestCase
     use RefreshDatabase;
 
     #[Test]
-    public function the_preview_loads_the_player_without_the_login_gate(): void
+    public function the_preview_serves_the_player_for_an_interactive_activity(): void
     {
-        Http::fake([
-            'https://bareq-l1.bareq.me/' => Http::response(
-                '<!doctype html><html><head><script src="js/auth.js"></script></head><body>player</body></html>',
-                200,
-            ),
-        ]);
-
-        $this->get('/lesson-preview/E02')
+        $this->get('/lesson-preview/E01')
             ->assertOk()
             ->assertHeader('X-Frame-Options', 'SAMEORIGIN')
             ->assertSee('<base href="https://bareq-l1.bareq.me/">', false)
-            ->assertSee('player', false)
-            ->assertDontSee('js/auth.js', false);
+            ->assertSee('js/core.js', false)
+            ->assertSee('js/data.js', false)
+            ->assertDontSee('js/auth.js', false)
+            ->assertDontSee('تعذّر تحميل النشاط', false);
     }
 
     #[Test]

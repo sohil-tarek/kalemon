@@ -43,11 +43,36 @@ final class BareqLessonPlayer
     }
 
     /**
+     * The player page shipped with the app. The live host blocks this server from
+     * downloading it, which left only the video activities with something to show.
+     */
+    public static function shell(): string
+    {
+        $path = resource_path('bareq/player.html');
+
+        if (! is_file($path)) {
+            return '';
+        }
+
+        $html = file_get_contents($path);
+
+        return is_string($html) ? $html : '';
+    }
+
+    /**
      * Drop the login gate and keep styles, scripts and media on the player host.
      */
     public static function rewrite(string $html): string
     {
-        $html = str_replace('<script src="js/auth.js"></script>', '', $html);
+        $rewritten = preg_replace('#<script[^>]+src="js/auth\.js"[^>]*>\s*</script>#', '', $html);
+        $html = is_string($rewritten) ? $rewritten : $html;
+
+        $rewritten = preg_replace(
+            '#<script>\(function\(\)\{function c\(\)\{var b=a\.contentDocument.*?</script>#s',
+            '',
+            $html,
+        );
+        $html = is_string($rewritten) ? $rewritten : $html;
 
         if (! str_contains($html, '<base ')) {
             $rewritten = preg_replace(

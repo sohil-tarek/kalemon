@@ -3,10 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Support\BareqLessonPlayer;
-use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Response;
-use Illuminate\Support\Facades\Cache;
-use Illuminate\Support\Facades\Http;
 
 class BareqLessonPreviewController extends Controller
 {
@@ -14,36 +11,13 @@ class BareqLessonPreviewController extends Controller
     {
         abort_unless(BareqLessonPlayer::accepts($activity), 404);
 
-        $shell = Cache::get('bareq-lesson-player-shell');
-
-        if (! is_string($shell) || $shell === '') {
-            $shell = $this->fetchShell();
-
-            if ($shell !== '') {
-                Cache::put('bareq-lesson-player-shell', $shell, 3600);
-            }
-        }
+        $shell = BareqLessonPlayer::shell();
 
         return response($shell !== '' ? $shell : $this->fallback($activity), 200, [
             'Content-Type' => 'text/html; charset=utf-8',
             'X-Frame-Options' => 'SAMEORIGIN',
             'Cache-Control' => 'private, max-age=300',
         ]);
-    }
-
-    private function fetchShell(): string
-    {
-        try {
-            $response = Http::timeout(8)->get(BareqLessonPlayer::ORIGIN.'/');
-        } catch (ConnectionException) {
-            return '';
-        }
-
-        if (! $response->successful()) {
-            return '';
-        }
-
-        return BareqLessonPlayer::rewrite($response->body());
     }
 
     private function fallback(string $activity): string
