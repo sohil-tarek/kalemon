@@ -111,6 +111,8 @@ class SchemaTest extends TestCase
         $this->assertSame(['B-L1-01.W'], UnitOutcome::query()->where('unit_id', $soundsUnit->id)->gaps()->pluck('code')->all());
         $this->assertSame(12, Question::query()->where('status', ContentStatus::Published)->count());
         $this->assertSame(6, Exam::query()->where('title', 'like', 'اختبر نفسك%')->firstOrFail()->questions()->count());
+        $this->assertSame(16, LessonElement::query()->whereHas('lesson', fn ($query) => $query->where('code', 'L1-01-01'))->count());
+        $this->assertTrue(LessonElement::query()->where('title', 'تَهَيَّأ لِلدَّرْسِ')->exists());
         $this->assertSame(0, LessonElement::query()->whereNull('lesson_outcome_id')->count());
         $this->assertSame(4, Institution::query()->count()); // 3 from the prototype + the portal demo school
         $this->assertTrue(User::query()->where('email', 'sara@kalemon.app')->firstOrFail()->isPlatformUser());

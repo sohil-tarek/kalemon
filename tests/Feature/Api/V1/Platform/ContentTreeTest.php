@@ -144,12 +144,12 @@ class ContentTreeTest extends TestCase
     public function editing_copied_content_marks_it_and_its_unit_as_modified(): void
     {
         $lesson = $this->uidOf('lessons', 'L1-01-01');
-        $element = LessonElement::query()->inVersion($this->levels->draft_version_id)->where('title', 'فيديو: صوت الميم')->firstOrFail();
+        $element = LessonElement::query()->inVersion($this->levels->draft_version_id)->where('title', 'اِسْتَمِع وَاكْتَشِف')->firstOrFail();
 
-        $this->patchJson("{$this->base}/elements/{$element->uid}", ['data' => ['duration' => 120]])
+        $this->patchJson("{$this->base}/elements/{$element->uid}", ['data' => ['duration' => 90]])
             ->assertOk()
-            ->assertJsonPath('data.attributes.data.duration', 120)
-            ->assertJsonPath('data.attributes.data.video_url', 'https://www.youtube.com/watch?v=EXAMPLE0001');
+            ->assertJsonPath('data.attributes.data.duration', 90)
+            ->assertJsonPath('data.attributes.data.video_url', 'https://bareq-l1.bareq.me/media/video7/E02.mp4');
 
         $draftLesson = Lesson::query()->inVersion($this->levels->draft_version_id)->where('uid', $lesson)->firstOrFail();
         $this->assertSame(ChangeState::Modified, $draftLesson->change_state);

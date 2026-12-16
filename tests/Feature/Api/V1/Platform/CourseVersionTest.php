@@ -66,7 +66,7 @@ class CourseVersionTest extends TestCase
         $this->assertSame($draft->id, $draftLesson->elements()->firstOrFail()->lessonOutcome->course_version_id);
 
         $draftVocabularyIds = VocabularyItem::query()->inVersion($draft)->pluck('id');
-        $this->assertSame(3, DB::table('element_vocabulary')->whereIn('vocabulary_item_id', $draftVocabularyIds)->count());
+        $this->assertSame(7, DB::table('element_vocabulary')->whereIn('vocabulary_item_id', $draftVocabularyIds)->count());
 
         $this->postJson("/api/v1/platform/courses/{$this->levels->id}/versions")
             ->assertStatus(409)

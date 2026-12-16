@@ -8,7 +8,6 @@ use App\Enums\ContentStatus;
 use App\Enums\CourseCategory;
 use App\Enums\CourseStatus;
 use App\Enums\DivisionType;
-use App\Enums\ElementPhase;
 use App\Enums\ExamScope;
 use App\Enums\ExamSelection;
 use App\Enums\LessonFunction;
@@ -27,7 +26,6 @@ use App\Models\LessonOutcome;
 use App\Models\Unit;
 use App\Models\UnitOutcome;
 use App\Models\User;
-use App\Models\VocabularyItem;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Collection;
 
@@ -69,17 +67,6 @@ class DemoCourseSeeder extends Seeder
             'is_visible_to_students' => $i < 4,
         ]));
         $level1 = $divisions->first();
-
-        $vocabulary = collect([
-            ['ماء', 'مَاءٌ'], ['موز', 'مَوْزٌ'], ['مدرسة', 'مَدْرَسَةٌ'], ['باب', 'بَابٌ'], ['بيت', 'بَيْتٌ'],
-        ])->map(fn (array $word): VocabularyItem => VocabularyItem::query()->create([
-            'course_version_id' => $version->id,
-            'status' => ContentStatus::Published,
-            'division_id' => $level1->id,
-            'word' => $word[0],
-            'word_vocalized' => $word[1],
-            'has_human_audio' => true,
-        ]));
 
         $soundsUnit = $this->createUnit($version, $level1, 'L1-01', 'أصواتٌ وحروف', $axes['P'], 1);
         $this->createUnit($version, $level1, 'L1-02', 'تحيّاتٌ وتعارف', $axes['I'], 2);
@@ -154,9 +141,8 @@ class DemoCourseSeeder extends Seeder
             $unitExam->quotas()->create(['unit_outcome_uid' => $unitOutcomes[$axisCode]->uid, 'question_count' => $count]);
         }
 
-        $this->createMeemElements($version, $meem, $meemOutcomes, $vocabulary, $selfCheck);
-
         $course->update(['published_version_id' => $version->id]);
+        $this->call(BareqSampleLessonSeeder::class);
         $course->contentTypes()->sync(ContentType::query()->pluck('id'));
     }
 
@@ -326,43 +312,6 @@ class DemoCourseSeeder extends Seeder
 
             foreach ($options as $i => [$text, $isCorrect]) {
                 $question->options()->create(['text' => $text, 'is_correct' => $isCorrect, 'sort_order' => $i + 1]);
-            }
-        }
-    }
-
-    /**
-     * @param  array<int, LessonOutcome>  $outcomes
-     * @param  Collection<int, VocabularyItem>  $vocabulary
-     */
-    private function createMeemElements(CourseVersion $version, Lesson $lesson, array $outcomes, Collection $vocabulary, Exam $selfCheck): void
-    {
-        $type = fn (string $symbol): int => ContentType::query()->where('symbol', $symbol)->value('id');
-
-        $elements = [
-            ['ف', ElementPhase::WarmUp, 'فيديو: صوت الميم', $outcomes[0], ['video_url' => 'https://www.youtube.com/watch?v=EXAMPLE0001', 'transcript' => 'transcripts/L1-01-01-meem.vtt', 'duration' => 95, 'support_languages' => ['en', 'ms', 'id']]],
-            ['م', ElementPhase::Presentation, 'كلمات تبدأ بالميم', $outcomes[0], ['instructions' => 'اسمع الكلمة وكرّرها.']],
-            ['ت', ElementPhase::Practice, 'تدريب: ميّز صوت الميم', $outcomes[0], ['instructions' => 'اختر الإجابة الصحيحة.', 'questions' => $selfCheck->questions()->pluck('questions.id')->all()]],
-            ['ح', ElementPhase::Application, 'قُلْ معي: مَ مُ مِ', $outcomes[1], ['prompt' => 'سجّل صوتك وأنت تنطق الميم مع الحركات الثلاث.']],
-            ['خ', ElementPhase::Closure, 'اختبر نفسك', $outcomes[1], ['instructions' => 'أجب عن الأسئلة التالية.']],
-        ];
-
-        foreach ($elements as $i => [$symbol, $phase, $title, $outcome, $data]) {
-            $element = $lesson->elements()->create([
-                'course_version_id' => $version->id,
-                'status' => ContentStatus::Published,
-                'content_type_id' => $type($symbol),
-                'lesson_outcome_id' => $outcome->id,
-                'title' => $title,
-                'phase' => $phase,
-                'sort_order' => $i + 1,
-                'data' => $data,
-                'exam_id' => $symbol === 'خ' ? $selfCheck->id : null,
-            ]);
-
-            if ($symbol === 'م') {
-                $element->vocabularyItems()->attach(
-                    $vocabulary->take(3)->values()->mapWithKeys(fn (VocabularyItem $item, int $order): array => [$item->id => ['sort_order' => $order + 1]])
-                );
             }
         }
     }

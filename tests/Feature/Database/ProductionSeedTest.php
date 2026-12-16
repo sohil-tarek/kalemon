@@ -6,6 +6,7 @@ use App\Models\Course;
 use App\Models\Enrollment;
 use App\Models\Institution;
 use App\Models\Learner;
+use App\Models\LessonElement;
 use App\Models\User;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -58,6 +59,23 @@ class ProductionSeedTest extends TestCase
 
         $this->runSeeder();
         $this->assertSame(3, Course::query()->count(), 'Seeding again must not duplicate the demo data.');
+        $this->assertSame(16, LessonElement::query()->count());
+    }
+
+    #[Test]
+    public function an_already_seeded_course_picks_up_the_bareq_sample_lesson_once(): void
+    {
+        $this->app['env'] = 'production';
+        config(['kalemon.seed_demo_data' => true, 'kalemon.owner.password' => 'Secret123']);
+        $this->runSeeder();
+
+        LessonElement::query()->delete();
+
+        $this->runSeeder();
+        $this->assertSame(16, LessonElement::query()->count());
+
+        $this->runSeeder();
+        $this->assertSame(16, LessonElement::query()->count());
     }
 
     #[Test]

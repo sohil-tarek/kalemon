@@ -43,6 +43,9 @@ class DatabaseSeeder extends Seeder
             DB::transaction(fn () => $this->call(DemoCourseSeeder::class));
         }
 
+        // Fills «صَوْتُ م» on databases seeded before the Bareq sample lesson existed.
+        DB::transaction(fn () => $this->call(BareqSampleLessonSeeder::class));
+
         DB::transaction(fn () => $this->call(DemoInstitutionSeeder::class));
         DB::transaction(fn () => $this->call(DemoLearnerSeeder::class));
     }
