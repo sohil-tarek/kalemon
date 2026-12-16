@@ -43,6 +43,22 @@ class ContentTreeTest extends TestCase
     }
 
     #[Test]
+    public function opening_a_lesson_returns_its_elements(): void
+    {
+        $lesson = $this->uidOf('lessons', 'L1-01-01');
+
+        $response = $this->getJson("{$this->base}/lessons/{$lesson}")
+            ->assertOk()
+            ->assertJsonPath('data.attributes.code', 'L1-01-01')
+            ->assertJsonCount(16, 'data.relationships.elements.data');
+
+        $titles = collect($response->json('included'))->where('type', 'lesson_elements')->pluck('attributes.title');
+
+        $this->assertTrue($titles->contains('تَهَيَّأ لِلدَّرْسِ'));
+        $this->assertTrue($titles->contains('اِسْتَمِع وَاكْتَشِف'));
+    }
+
+    #[Test]
     public function an_editor_builds_a_unit_from_scratch_in_the_draft(): void
     {
         $level1 = $this->uidOf('divisions', 'L1');

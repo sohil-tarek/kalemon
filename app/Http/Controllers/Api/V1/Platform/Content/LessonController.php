@@ -11,6 +11,8 @@ use App\Models\Unit;
 use App\Services\VersionPublishChecker;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Http\Resources\JsonApi\JsonApiResource;
 use Illuminate\Routing\Attributes\Controllers\Authorize;
 
 /**
@@ -64,6 +66,24 @@ class LessonController extends ContentController
     public function update(LessonRequest $request, Course $course, CourseVersion $version, Lesson $lesson): LessonResource
     {
         return new LessonResource($this->editor->update($lesson, $request->validated()));
+    }
+
+    /**
+     * The lesson with its outcomes and elements, so opening it shows the activities
+     * without a separate include.
+     */
+    #[Authorize('view', 'course')]
+    public function show(Request $request, Course $course): JsonApiResource
+    {
+        $include = collect(explode(',', (string) $request->query('include', '')))
+            ->merge(['outcomes', 'elements'])
+            ->filter(fn (string $name): bool => $name !== '')
+            ->unique()
+            ->implode(',');
+
+        $request->query->set('include', $include);
+
+        return parent::show($request, $course);
     }
 
     /**
