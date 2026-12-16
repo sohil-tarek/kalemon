@@ -7,25 +7,37 @@ use App\Enums\ElementPhase;
 use App\Enums\ExamScope;
 use App\Models\ContentType;
 use App\Models\Course;
+use App\Models\CourseVersion;
 use App\Models\Exam;
 use App\Models\Lesson;
 use App\Models\LessonOutcome;
 use App\Models\Question;
 use App\Models\VocabularyItem;
+use App\Support\BareqLessonPlayer;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Collection;
 
 /**
  * The review sample at bareq-l1.bareq.me (lesson «صَوْتُ م», 16 activities) as course content.
  *
- * Safe to run on every deploy: it only fills lesson L1-01-01 of course MST when that sample
- * is not there yet, including a database that was seeded before this lesson existed.
+ * Safe to run on every deploy. It fills lesson L1-01-01 of course MST when the sample is
+ * missing, and again when those activities have titles but no player page to show.
  */
 class BareqSampleLessonSeeder extends Seeder
 {
     private const MEDIA = 'https://bareq-l1.bareq.me';
 
     private const MARKER = 'تَهَيَّأ لِلدَّرْسِ';
+
+    /**
+     * Player activity for each row of activities(), in lesson order.
+     *
+     * @var list<string>
+     */
+    private const CODES = [
+        'E01', 'E02', 'E03', 'E04', 'E05', 'E06', 'E07', 'E08',
+        'E09', 'E10', 'E11', 'E12', 'E13', 'E14', 'E15', 'E16',
+    ];
 
     public function run(): void
     {
@@ -37,22 +49,45 @@ class BareqSampleLessonSeeder extends Seeder
             return;
         }
 
-        $loaded = false;
-
         foreach (collect([$course->published_version_id, $course->draft_version_id])->filter()->unique() as $versionId) {
-            $loaded = $this->syncVersion($course, (int) $versionId) || $loaded;
+            $this->syncVersion($course, (int) $versionId);
         }
 
-        $this->command?->info($loaded
-            ? 'Loaded the Bareq level-1 sample lesson: 16 activities in «صَوْتُ م».'
-            : 'The Bareq sample lesson is already in the course.');
+        $this->report($course);
+    }
+
+    /**
+     * Prints where the sample lives, so a second run still shows the lesson to open.
+     */
+    private function report(Course $course): void
+    {
+        $this->command?->info("Course {$course->id}: {$course->name} ({$course->code})");
+
+        foreach (collect([$course->published_version_id, $course->draft_version_id])->filter()->unique() as $versionId) {
+            $version = CourseVersion::query()->find($versionId);
+            $lesson = Lesson::query()->where('course_version_id', $versionId)->where('code', 'L1-01-01')->first();
+
+            if ($lesson === null) {
+                $this->command?->warn('Lesson L1-01-01 (صَوْتُ «م») is not in version '.$version?->version_number.'.');
+
+                continue;
+            }
+
+            $count = $lesson->elements()->count();
+            $this->command?->line("Version {$version?->version_number} ({$version?->status->value}): lesson {$lesson->uid}");
+            $this->command?->line("  {$lesson->code} — {$lesson->title} — {$count} activities");
+
+            if ($version?->id === $course->published_version_id) {
+                $this->command?->line("  GET /api/v1/platform/courses/{$course->id}/versions/published/lessons/{$lesson->uid}");
+            }
+        }
     }
 
     private function syncVersion(Course $course, int $versionId): bool
     {
         $lesson = Lesson::query()->where('course_version_id', $versionId)->where('code', 'L1-01-01')->first();
 
-        if ($lesson === null || $lesson->elements()->where('title', self::MARKER)->exists()) {
+        if ($lesson === null || $this->previewIsReady($lesson)) {
             return false;
         }
 
@@ -81,6 +116,8 @@ class BareqSampleLessonSeeder extends Seeder
         $types = ContentType::query()->pluck('id', 'symbol');
 
         foreach ($this->activities($listen, $speak, $questionIds) as $order => [$symbol, $phase, $title, $outcome, $data]) {
+            $data['url'] = BareqLessonPlayer::path(self::CODES[$order]);
+
             $element = $lesson->elements()->create([
                 'course_version_id' => $versionId,
                 'status' => ContentStatus::Published,
@@ -101,6 +138,18 @@ class BareqSampleLessonSeeder extends Seeder
         }
 
         return true;
+    }
+
+    /**
+     * The sample is ready when the first activity already points at its player page.
+     */
+    private function previewIsReady(Lesson $lesson): bool
+    {
+        $element = $lesson->elements()->where('title', self::MARKER)->first();
+        $data = $element?->data;
+        $url = is_array($data) ? ($data['url'] ?? null) : null;
+
+        return is_string($url) && str_starts_with($url, '/lesson-preview/E01');
     }
 
     /**

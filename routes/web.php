@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\BareqLessonPreviewController;
 use Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse;
 use Illuminate\Cookie\Middleware\EncryptCookies;
 use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
@@ -64,6 +65,15 @@ Route::get('/school/{path?}', function () {
     ->name('school-frontend');
 
 /*
+| Same-origin copy of one Bareq review activity. The lesson editor iframes this because
+| bareq-l1.bareq.me sends X-Frame-Options: SAMEORIGIN and cannot be framed here.
+*/
+Route::get('/lesson-preview/{activity}', BareqLessonPreviewController::class)
+    ->where('activity', 'E0[1-9]|E1[0-6]')
+    ->withoutMiddleware([EncryptCookies::class, AddQueuedCookiesToResponse::class, StartSession::class, ShareErrorsFromSession::class, PreventRequestForgery::class])
+    ->name('lesson-preview');
+
+/*
 | The platform frontend (React build copied into public/: index.html + assets/ + images).
 | "/" and every frontend path (e.g. /tests?course=3, opened directly or refreshed) answer with
 | public/index.html; the app's own router takes it from there. Real files in public/ (assets,
@@ -82,6 +92,6 @@ Route::get('/{path?}', function () use ($apiInfo) {
         'Cache-Control' => 'no-cache',
     ]);
 })
-    ->where('path', '^(?!api(/|$)|docs(/|$)|school(/|$)|up$|storage(/|$)).*$')
+    ->where('path', '^(?!api(/|$)|docs(/|$)|school(/|$)|lesson-preview(/|$)|up$|storage(/|$)).*$')
     ->withoutMiddleware([EncryptCookies::class, AddQueuedCookiesToResponse::class, StartSession::class, ShareErrorsFromSession::class, PreventRequestForgery::class])
     ->name('frontend');
