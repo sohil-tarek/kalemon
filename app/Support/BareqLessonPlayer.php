@@ -56,7 +56,36 @@ final class BareqLessonPlayer
 
         $html = file_get_contents($path);
 
-        return is_string($html) ? $html : '';
+        return is_string($html) ? self::contentOnly($html) : '';
+    }
+
+    /**
+     * The player script fills #content. The preview shows that section alone.
+     */
+    public static function contentOnly(string $html): string
+    {
+        if (str_contains($html, 'id="kalemon-content-only"')) {
+            return $html;
+        }
+
+        $css = <<<'CSS'
+<style id="kalemon-content-only">
+html, body { margin: 0; height: 100%; background: #fff; overflow: hidden; }
+.skip, header.hdr, footer.footer, nav.menu, .menu-scrim, #plan, #mastery { display: none !important; }
+.page-root, main.lesson, .lesson-grid, :root[data-theme="8"] .lesson-grid {
+  display: block !important; width: 100% !important; max-width: none !important;
+  height: 100% !important; margin: 0 !important; padding: 0 !important;
+}
+#content.content {
+  display: block !important; width: 100% !important; height: 100vh !important; height: 100dvh !important;
+  min-height: 0 !important; margin: 0 !important; aspect-ratio: auto !important;
+}
+</style>
+CSS;
+
+        $rewritten = preg_replace('/<\/head>/', $css.'</head>', $html, 1);
+
+        return is_string($rewritten) ? $rewritten : $html;
     }
 
     /**

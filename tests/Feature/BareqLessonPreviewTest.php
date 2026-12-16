@@ -25,6 +25,8 @@ class BareqLessonPreviewTest extends TestCase
             ->assertSee('<base href="https://bareq-l1.bareq.me/">', false)
             ->assertSee('js/core.js', false)
             ->assertSee('js/data.js', false)
+            ->assertSee('id="content"', false)
+            ->assertSee('id="kalemon-content-only"', false)
             ->assertDontSee('js/auth.js', false)
             ->assertDontSee('تعذّر تحميل النشاط', false);
     }
