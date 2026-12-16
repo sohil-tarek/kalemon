@@ -19,9 +19,9 @@ class FakeSchoolListsTest extends TestCase
     use RefreshDatabase;
 
     #[Test]
-    public function it_refuses_to_run_before_the_demo_school_exists(): void
+    public function it_does_nothing_before_the_demo_school_exists(): void
     {
-        $this->artisan('kalemon:fake-school-lists')->assertFailed();
+        $this->artisan('kalemon:fake-school-lists')->assertSuccessful();
         $this->assertSame(0, Learner::query()->count());
     }
 

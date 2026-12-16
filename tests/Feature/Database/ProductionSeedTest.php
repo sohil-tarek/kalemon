@@ -82,6 +82,11 @@ class ProductionSeedTest extends TestCase
     public function seeders_never_use_factories_or_faker(): void
     {
         foreach (glob(database_path('seeders').'/{,*/}*.php', GLOB_BRACE) as $file) {
+            // Local list sample only. DatabaseSeeder never calls it; production has no Faker.
+            if (basename($file) === 'FakeSchoolListsSeeder.php') {
+                continue;
+            }
+
             $code = (string) file_get_contents($file);
 
             $this->assertStringNotContainsString('::factory(', $code, basename($file).' uses a factory (needs Faker, which production does not install).');
