@@ -37,7 +37,7 @@ class StudentController extends Controller
     /**
      * Filters: filter[search] (name, email or group name), filter[segment] (all, class, hybrid,
      * self, no_group, no_parent, never), filter[added] (any, week). Sorts: name, created_at
-     * (default: newest first). Pages: page[number], page[size] (default 10).
+     * (default: newest first). Pages: page[number], page[size] (default 20).
      */
     public function index(Request $request): AnonymousResourceCollection|JsonResponse
     {

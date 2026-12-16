@@ -14,8 +14,8 @@ class JsonApiPagination
 {
     public const DEFAULT_SIZE = 25;
 
-    /** Students, teachers, staff and parents tables. */
-    public const SCHOOL_LIST_SIZE = 10;
+    /** Groups, students, teachers, staff and parents tables. */
+    public const SCHOOL_LIST_SIZE = 20;
 
     public const MAX_SIZE = 100;
 

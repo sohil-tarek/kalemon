@@ -218,7 +218,7 @@ class StaffTest extends TestCase
         $a->user->forceFill(['last_active_at' => now()])->save();
         $this->principal->user->forceFill(['last_active_at' => now()])->save();
 
-        $this->getJson('/api/v1/portal/school/staff')->assertOk()->assertJsonPath('meta.total', 3)->assertJsonPath('meta.per_page', 10)->assertJsonPath('meta.current_page', 1);
+        $this->getJson('/api/v1/portal/school/staff')->assertOk()->assertJsonPath('meta.total', 3)->assertJsonPath('meta.per_page', 20)->assertJsonPath('meta.current_page', 1);
         $this->getJson('/api/v1/portal/school/staff?sort=role')->assertJsonPath('data.0.attributes.role', 'principal')->assertJsonPath('data.1.attributes.role', 'coordinator');
         $this->getJson('/api/v1/portal/school/staff?filter[search]=إداري')->assertJsonCount(1, 'data');
         $this->getJson('/api/v1/portal/school/staff?filter[segment]=never')->assertJsonCount(1, 'data');

@@ -170,7 +170,7 @@ class StudentTest extends TestCase
         $this->getJson('/api/v1/portal/school/students')
             ->assertOk()
             ->assertJsonCount(3, 'data')
-            ->assertJsonPath('meta.per_page', 10)
+            ->assertJsonPath('meta.per_page', 20)
             ->assertJsonPath('meta.current_page', 1)
             ->assertJsonPath('meta.total', 3)
             ->assertJsonPath('links.next', null);

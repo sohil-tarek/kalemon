@@ -34,7 +34,8 @@ class GroupController extends Controller
      * Filters: filter[status] (all = not archived (default), active, needs_teacher, temporary,
      * archived), filter[course] (course id), filter[teacher] (none or a teacher id),
      * filter[mode] (class, self, hybrid), filter[search] (group, course or teacher name).
-     * Sorts: name, students_count. `?for=student-assign`: every open group, no pages (for forms).
+     * Sorts: name, students_count. Pages: page[number], page[size] (default 20).
+     * `?for=student-assign`: every open group, no pages (for forms).
      */
     public function index(Request $request): AnonymousResourceCollection
     {
@@ -53,7 +54,7 @@ class GroupController extends Controller
             return GroupResource::collection($query->get());
         }
 
-        return GroupResource::collection(JsonApiPagination::paginate($query, $request));
+        return GroupResource::collection(JsonApiPagination::paginate($query, $request, JsonApiPagination::SCHOOL_LIST_SIZE));
     }
 
     public function stats(): JsonResponse
@@ -88,7 +89,7 @@ class GroupController extends Controller
             ->whereHas('groups', fn (Builder $g) => $g->where('learner_groups.id', $found->id))
             ->orderBy('learners.name');
 
-        return StudentResource::collection(JsonApiPagination::paginate($query, $request));
+        return StudentResource::collection(JsonApiPagination::paginate($query, $request, JsonApiPagination::SCHOOL_LIST_SIZE));
     }
 
     /**

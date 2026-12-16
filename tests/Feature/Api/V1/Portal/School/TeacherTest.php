@@ -165,7 +165,7 @@ class TeacherTest extends TestCase
         $nader->forceFill(['created_at' => now()->subDays(30)])->save();
         InstitutionMember::factory()->create(); // another school
 
-        $this->getJson('/api/v1/portal/school/teachers')->assertOk()->assertJsonPath('meta.total', 2)->assertJsonPath('meta.per_page', 10)->assertJsonPath('meta.current_page', 1);
+        $this->getJson('/api/v1/portal/school/teachers')->assertOk()->assertJsonPath('meta.total', 2)->assertJsonPath('meta.per_page', 20)->assertJsonPath('meta.current_page', 1);
         $this->getJson('/api/v1/portal/school/teachers?sort=name')->assertJsonPath('data.0.attributes.full_name', 'أ. خالد منصور');
         $this->getJson('/api/v1/portal/school/teachers?sort=-pending_grading_count')->assertJsonPath('data.0.attributes.pending_grading_count', 11);
         $this->getJson('/api/v1/portal/school/teachers?filter[segment]=no_groups')->assertJsonCount(1, 'data')->assertJsonPath('data.0.attributes.full_name', 'أ. نادر فهمي');

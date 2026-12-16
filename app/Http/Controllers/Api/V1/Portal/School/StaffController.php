@@ -30,7 +30,7 @@ class StaffController extends Controller
     /**
      * Filters: filter[search] (name, email or role), filter[segment] (all, active, disabled,
      * never), filter[added] (any, week). Sorts: name, created_at, role (highest first).
-     * Pages: page[number], page[size] (default 10).
+     * Pages: page[number], page[size] (default 20).
      */
     public function index(Request $request): AnonymousResourceCollection
     {

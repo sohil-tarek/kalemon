@@ -692,7 +692,7 @@ paths:
         | `filter[segment]` | `all`, `class`, `hybrid`, `self`, `no_group`, `no_parent`, `never` (never logged in) |
         | `filter[added]` | `any`, `week` (last 7 days) |
         | `sort` | `name`, `-name`, `created_at`, `-created_at` (default: newest first) |
-        | `page[number]`, `page[size]` | default 10, max 100. Totals in `meta`, next/prev in `links` |
+        | `page[number]`, `page[size]` | default 20, max 100. Totals in `meta`, next/prev in `links` |
       operationId: schoolListStudents
       parameters:
       - $ref: '#/components/parameters/AcceptLanguage'
@@ -1358,7 +1358,7 @@ paths:
         | `filter[segment]` | `all`, `no_groups`, `supervisors`, `pending_grading` |
         | `filter[added]` | `any`, `week` |
         | `sort` | `name`, `-created_at` (newest, default), `-pending_grading_count` |
-        | `page[number]`, `page[size]` | default 10, max 100 |
+        | `page[number]`, `page[size]` | default 20, max 100 |
       operationId: schoolListTeachers
       parameters:
       - $ref: '#/components/parameters/AcceptLanguage'
@@ -2085,7 +2085,7 @@ paths:
         | `filter[segment]` | `all`, `active`, `disabled`, `never` |
         | `filter[added]` | `any`, `week` |
         | `sort` | `name`, `-created_at` (newest, default), `role` (highest first) |
-        | `page[number]`, `page[size]` | default 10, max 100 |
+        | `page[number]`, `page[size]` | default 20, max 100 |
       operationId: schoolListStaff
       parameters:
       - $ref: '#/components/parameters/AcceptLanguage'
@@ -2751,7 +2751,7 @@ paths:
         | `filter[teacher]` | `none` (no lead teacher) or a teacher id (GET /portal/school/teachers?minimal=1) |
         | `filter[mode]` | `class`, `self`, `hybrid` |
         | `sort` | `name` (default), `-students_count` |
-        | `page[number]`, `page[size]` | |
+        | `page[number]`, `page[size]` | default 20, max 100 |
 
         `?for=student-assign` returns every open group without pages (for forms).
       operationId: schoolListGroups
@@ -3001,6 +3001,7 @@ paths:
       tags:
       - School · Groups
       summary: The group's students («عرض الطلاب»), paged
+      description: '`page[number]`, `page[size]` default 20, max 100.'
       operationId: schoolGroupStudents
       parameters:
       - $ref: '#/components/parameters/AcceptLanguage'
@@ -3319,7 +3320,7 @@ paths:
         | `filter[segment]` | `all`, `linked`, `pending_email`, `invite_sent`, `disabled` |
         | `filter[added]` | `any`, `week` |
         | `sort` | `name`, `-created_at` (newest, default), `child_name` (first child alphabetically) |
-        | `page[number]`, `page[size]` | default 10, max 100 |
+        | `page[number]`, `page[size]` | default 20, max 100 |
 
         Each row has `meta.available_actions` — show only those buttons.
       operationId: schoolListParents

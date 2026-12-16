@@ -183,7 +183,7 @@ class GroupTest extends TestCase
         $archived = $this->group(['name' => 'قديمة']);
         $this->postJson("/api/v1/portal/school/groups/{$archived->id}/archive")->assertOk();
 
-        $this->getJson('/api/v1/portal/school/groups')->assertJsonCount(3, 'data')->assertJsonPath('meta.total', 3);
+        $this->getJson('/api/v1/portal/school/groups')->assertJsonCount(3, 'data')->assertJsonPath('meta.total', 3)->assertJsonPath('meta.per_page', 20);
         $this->getJson('/api/v1/portal/school/groups?filter[status]=needs_teacher')->assertJsonCount(1, 'data');
         $this->getJson('/api/v1/portal/school/groups?filter[status]=temporary')->assertJsonCount(1, 'data');
         $this->getJson("/api/v1/portal/school/groups?filter[course]={$this->noor->id}")->assertJsonCount(1, 'data');

@@ -89,7 +89,7 @@ class ParentTest extends TestCase
 
         $this->asAdmin();
         $this->getJson('/api/v1/portal/school/parents')
-            ->assertJsonPath('meta.per_page', 10)
+            ->assertJsonPath('meta.per_page', 20)
             ->assertJsonPath('meta.current_page', 1)
             ->assertJsonPath('data.0.attributes.link_status', 'linked')
             ->assertJsonPath('data.0.meta.available_actions', ['view', 'edit', 'link_student', 'unlink_student', 'disable']);
