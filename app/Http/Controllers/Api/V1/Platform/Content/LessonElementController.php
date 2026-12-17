@@ -10,6 +10,7 @@ use App\Models\Lesson;
 use App\Models\LessonElement;
 use App\Models\VocabularyItem;
 use App\Support\ContentImage;
+use App\Support\WidgetArchive;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Routing\Attributes\Controllers\Authorize;
@@ -71,8 +72,9 @@ class LessonElementController extends ContentController
             ]);
 
             $this->syncVocabulary($element, $lesson, $request->input('vocabulary_item_uids', []));
+            WidgetArchive::sync($element);
 
-            return $element;
+            return $element->refresh();
         });
 
         return $this->created($element);
@@ -103,8 +105,9 @@ class LessonElementController extends ContentController
             }
 
             ContentImage::forget($previous === $element->image_path ? null : $previous);
+            WidgetArchive::sync($element);
 
-            return $element;
+            return $element->refresh();
         });
 
         return new LessonElementResource($element->load('vocabularyItems'));

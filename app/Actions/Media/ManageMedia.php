@@ -14,6 +14,7 @@ use App\Models\QuestionOption;
 use App\Models\VocabularyItem;
 use App\Services\Content\ElementDataRules;
 use App\Support\Audit;
+use App\Support\WidgetArchive;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -78,6 +79,8 @@ class ManageMedia
 
         DB::transaction(function () use ($media): void {
             Audit::record('media.deleted', AuditCategory::Content, null, $media->original_name ?? $media->external_url, ['kind' => $media->kind->value]);
+
+            WidgetArchive::forgetMedia($media);
 
             if ($media->disk !== null && $media->path !== null) {
                 Storage::disk($media->disk)->delete($media->path);

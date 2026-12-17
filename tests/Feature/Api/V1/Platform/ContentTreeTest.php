@@ -8,6 +8,7 @@ use App\Models\AuditLog;
 use App\Models\ContentType;
 use App\Models\Course;
 use App\Models\Division;
+use App\Models\ExtractedWidget;
 use App\Models\Lesson;
 use App\Models\LessonElement;
 use App\Models\Unit;
@@ -23,6 +24,7 @@ use Illuminate\Support\Facades\Storage;
 use Laravel\Sanctum\Sanctum;
 use PHPUnit\Framework\Attributes\Test;
 use Tests\TestCase;
+use ZipArchive;
 
 class ContentTreeTest extends TestCase
 {
@@ -343,7 +345,7 @@ class ContentTreeTest extends TestCase
 
         $archiveId = (int) $this->post('/api/v1/platform/media', [
             'kind' => 'archive',
-            'file' => UploadedFile::fake()->create('pack.zip', 20, 'application/zip'),
+            'file' => $this->zipUpload('pack.zip', ['index.html' => '<p>pack</p>']),
         ], ['Accept' => 'application/json'])->assertCreated()->json('data.id');
 
         $lesson = $this->uidOf('lessons', 'L1-01-01');
@@ -373,6 +375,81 @@ class ContentTreeTest extends TestCase
             'data' => ['clip' => $archiveId],
         ])->assertStatus(422)
             ->assertJsonPath('errors.0.source.pointer', '/data/clip');
+    }
+
+    #[Test]
+    public function a_zip_element_is_unpacked_and_viewed_from_its_index_html(): void
+    {
+        Storage::fake('public');
+
+        $type = ContentType::factory()->create(['name' => 'ودجت', 'symbol' => 'و']);
+        $type->courses()->attach($this->levels->id);
+        $type->fields()->create([
+            'field_key' => 'pack',
+            'name' => 'أرشيف',
+            'data_kind' => FieldDataKind::ArchiveFile,
+            'is_required' => false,
+            'sort_order' => 1,
+        ]);
+
+        $mediaId = (int) $this->post('/api/v1/platform/media', [
+            'kind' => 'archive',
+            'file' => $this->zipUpload('castle.zip', [
+                'play/index.html' => '<h1>castle</h1>',
+                'play/app.js' => 'var ready = true;',
+            ]),
+        ], ['Accept' => 'application/json'])->assertCreated()->json('data.id');
+
+        $created = $this->postJson("{$this->base}/elements", [
+            'lesson_uid' => $this->uidOf('lessons', 'L1-01-01'),
+            'content_type_id' => $type->id,
+            'title' => 'ودجت القلعة',
+            'phase' => 'practice',
+            'data' => ['pack' => $mediaId],
+        ])->assertCreated()
+            ->assertJsonPath('data.attributes.widget_name', 'castle')
+            ->assertJsonPath('data.attributes.widget_path', 'widgets/castle/play');
+
+        $url = $created->json('data.attributes.widget_url');
+        $this->assertIsString($url);
+        $this->assertStringContainsString('/storage/widgets/castle/play/index.html', $url);
+        $this->assertSame('<h1>castle</h1>', Storage::disk('public')->get('widgets/castle/play/index.html'));
+        $this->assertTrue(ExtractedWidget::query()->where('media_asset_id', $mediaId)->where('name', 'castle')->where('path', 'widgets/castle/play')->exists());
+        $this->assertSame('var ready = true;', Storage::disk('public')->get('widgets/castle/play/app.js'));
+
+        $this->getJson("{$this->base}/elements/{$created->json('data.id')}")
+            ->assertOk()
+            ->assertJsonPath('data.attributes.widget_url', $url);
+
+        $broken = (int) $this->post('/api/v1/platform/media', [
+            'kind' => 'archive',
+            'file' => $this->zipUpload('notes.zip', ['readme.txt' => 'no page']),
+        ], ['Accept' => 'application/json'])->assertCreated()->json('data.id');
+
+        $this->postJson("{$this->base}/elements", [
+            'lesson_uid' => $this->uidOf('lessons', 'L1-01-01'),
+            'content_type_id' => $type->id,
+            'title' => 'بدون صفحة',
+            'phase' => 'practice',
+            'data' => ['pack' => $broken],
+        ])->assertStatus(422)
+            ->assertJsonPath('errors.0.source.pointer', '/data/pack');
+    }
+
+    /**
+     * @param  array<string, string>  $files
+     */
+    private function zipUpload(string $name, array $files): UploadedFile
+    {
+        $path = sys_get_temp_dir().DIRECTORY_SEPARATOR.'kalemon-'.uniqid('', true).'.zip';
+        $zip = new ZipArchive;
+        $zip->open($path, ZipArchive::CREATE);
+        foreach ($files as $entry => $contents) {
+            $zip->addFromString($entry, $contents);
+        }
+        $zip->close();
+
+        return new UploadedFile($path, $name, 'application/zip', null, true);
     }
 
     private function uidOf(string $segment, string $code): string

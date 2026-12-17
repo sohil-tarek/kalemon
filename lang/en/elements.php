@@ -6,6 +6,8 @@
 return [
     'unknown_key' => 'The key ":key" is not a field of the content type ":type". Allowed keys: :keys.',
     'data_not_object' => 'data must be an object whose keys are the content type\'s fields: :keys.',
+    'widget_invalid' => '":key" must be a valid .zip widget (no unsafe paths, up to 500 files and 100 MB uncompressed).',
+    'widget_needs_index' => '":key" zip must contain an index.html file to view the widget.',
     'shape' => [
         'url' => '":key" must be a full URL starting with http:// or https:// (up to 500 characters).',
         'text' => '":key" must be text (up to 5000 characters).',

@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 /**
  * An uploaded file or an external (YouTube / Vimeo) video link.
@@ -38,5 +39,13 @@ class MediaAsset extends Model
     public function uploader(): BelongsTo
     {
         return $this->belongsTo(User::class, 'uploaded_by');
+    }
+
+    /**
+     * @return HasOne<ExtractedWidget, $this>
+     */
+    public function extractedWidget(): HasOne
+    {
+        return $this->hasOne(ExtractedWidget::class, 'media_asset_id');
     }
 }
