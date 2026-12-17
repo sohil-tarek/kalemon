@@ -7,6 +7,8 @@ use App\Enums\AuditCategory;
 use App\Exceptions\BusinessRuleException;
 use App\Models\ContentType;
 use App\Support\Audit;
+use App\Support\ContentImage;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -18,15 +20,16 @@ class ManageContentTypes
     /**
      * @param  array{name: string, symbol: string, fields?: list<array{field_key: string, name: string, data_kind: string, is_required?: bool}>, course_ids?: list<int>}  $data
      */
-    public function create(array $data): ContentType
+    public function create(array $data, ?UploadedFile $image = null): ContentType
     {
-        return DB::transaction(function () use ($data): ContentType {
+        return DB::transaction(function () use ($data, $image): ContentType {
             $type = ContentType::query()->create([
                 'name' => $data['name'],
                 'symbol' => $data['symbol'],
                 'is_core' => false,
                 'status' => ActiveStatus::Active,
                 'created_by' => request()->user()?->getKey(),
+                'image_path' => $image === null ? null : ContentImage::store($image),
             ]);
 
             $this->replaceFields($type, $data['fields'] ?? []);
@@ -43,7 +46,7 @@ class ManageContentTypes
     /**
      * @param  array{name?: string, symbol?: string, fields?: list<array<string, mixed>>, course_ids?: list<int>}  $changes
      */
-    public function update(ContentType $type, array $changes): ContentType
+    public function update(ContentType $type, array $changes, ?UploadedFile $image = null): ContentType
     {
         $definitionChanges = array_intersect_key($changes, array_flip(['name', 'symbol', 'fields']));
 
@@ -51,10 +54,17 @@ class ManageContentTypes
             throw BusinessRuleException::make('CORE_CONTENT_TYPE_LOCKED');
         }
 
-        return DB::transaction(function () use ($type, $changes): ContentType {
+        return DB::transaction(function () use ($type, $changes, $image): ContentType {
+            $previous = $type->image_path;
             $type->fill(array_intersect_key($changes, array_flip(['name', 'symbol'])));
+
+            if ($image !== null) {
+                $type->image_path = ContentImage::store($image);
+            }
+
             $dirty = $type->getDirty();
             $type->save();
+            ContentImage::forget($previous === $type->image_path ? null : $previous);
 
             if (array_key_exists('fields', $changes)) {
                 $this->replaceFields($type, $changes['fields']);
@@ -96,9 +106,11 @@ class ManageContentTypes
         }
 
         DB::transaction(function () use ($type): void {
+            $path = $type->image_path;
             Audit::record('content_type.deleted', AuditCategory::Content, null, $type->name, ['symbol' => $type->symbol]);
             $type->courses()->detach();
             $type->delete();
+            ContentImage::forget(is_string($path) ? $path : null);
         });
     }
 

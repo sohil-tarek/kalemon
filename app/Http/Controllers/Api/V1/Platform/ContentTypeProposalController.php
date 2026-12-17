@@ -66,7 +66,7 @@ class ContentTypeProposalController extends Controller
     #[Authorize('review', 'proposal')]
     public function approve(ContentTypeRequest $request, ContentTypeProposal $proposal, ReviewProposal $review): ContentTypeProposalResource
     {
-        return new ContentTypeProposalResource($review->approve($proposal, $request->definition()));
+        return new ContentTypeProposalResource($review->approve($proposal, $request->definition(), $request->cover()));
     }
 
     /**

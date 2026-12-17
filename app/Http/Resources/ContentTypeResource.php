@@ -3,6 +3,7 @@
 namespace App\Http\Resources;
 
 use App\Models\ContentType;
+use App\Support\ContentImage;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\JsonApi\JsonApiResource;
 
@@ -19,6 +20,7 @@ class ContentTypeResource extends JsonApiResource
         return [
             'name' => $this->name,
             'symbol' => $this->symbol,
+            'image_url' => ContentImage::url($this->image_path),
             'is_core' => $this->is_core,
             'status' => $this->status->value,
             'status_label' => $this->status->label(),

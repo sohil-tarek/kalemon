@@ -2640,6 +2640,7 @@ paths:
     post:
       tags: [Platform · Content types]
       summary: "Add a custom content type (owner only)"
+      description: "Optional multipart field `image` (jpg, jpeg, png, webp, gif, max 5 MB) is stored on the media disk. GET returns `attributes.image_url`."
       operationId: createContentType
       parameters:
         - $ref: '#/components/parameters/AcceptLanguage'
@@ -2685,7 +2686,7 @@ paths:
     patch:
       tags: [Platform · Content types]
       summary: "Change a content type (owner only)"
-      description: "Send only what changes. `fields` replaces the whole field list. Core types accept only `course_ids`."
+      description: "Send only what changes. `fields` replaces the whole field list. Core types accept `course_ids` and `image`. Optional multipart field `image` replaces the cover and is stored on the media disk. GET returns `attributes.image_url`."
       operationId: updateContentType
       parameters:
         - $ref: '#/components/parameters/AcceptLanguage'
@@ -5376,6 +5377,7 @@ components:
           properties:
             name: { type: string, example: فيديو }
             symbol: { type: string, example: ف }
+            image_url: { type: [string, 'null'], format: uri, description: "Public URL of the uploaded cover, or null." }
             is_core: { type: boolean }
             status: { type: string, enum: [active, archived] }
             status_label: { type: string }

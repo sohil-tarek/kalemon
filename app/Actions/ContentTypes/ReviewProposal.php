@@ -6,6 +6,7 @@ use App\Enums\AuditCategory;
 use App\Enums\ProposalStatus;
 use App\Models\ContentTypeProposal;
 use App\Support\Audit;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -35,15 +36,15 @@ class ReviewProposal
     /**
      * @param  array{name?: string, symbol: string, fields?: list<array<string, mixed>>, course_ids?: list<int>, review_note?: string|null}  $definition
      */
-    public function approve(ContentTypeProposal $proposal, array $definition): ContentTypeProposal
+    public function approve(ContentTypeProposal $proposal, array $definition, ?UploadedFile $image = null): ContentTypeProposal
     {
-        return DB::transaction(function () use ($proposal, $definition): ContentTypeProposal {
+        return DB::transaction(function () use ($proposal, $definition, $image): ContentTypeProposal {
             $type = $this->contentTypes->create([
                 'name' => $definition['name'] ?? $proposal->name,
                 'symbol' => $definition['symbol'],
                 'fields' => $definition['fields'] ?? [],
                 'course_ids' => $definition['course_ids'] ?? [],
-            ]);
+            ], $image);
 
             $proposal->update([
                 'status' => ProposalStatus::Approved,

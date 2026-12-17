@@ -12,6 +12,8 @@ use App\Models\LessonElement;
 use App\Models\User;
 use Database\Seeders\ContentTypeSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
 use Laravel\Sanctum\Sanctum;
 use PHPUnit\Framework\Attributes\Test;
 use Tests\TestCase;
@@ -95,6 +97,40 @@ class ContentTypeTest extends TestCase
 
         $this->postJson("/api/v1/platform/content-types/{$video->id}/archive")->assertForbidden();
         $this->deleteJson("/api/v1/platform/content-types/{$video->id}")->assertForbidden();
+    }
+
+    #[Test]
+    public function a_content_type_stores_an_image_and_returns_its_url(): void
+    {
+        Storage::fake('public');
+
+        $created = $this->post('/api/v1/platform/content-types', [
+            'name' => 'بطاقات تكرار',
+            'symbol' => 'ب',
+            'image' => UploadedFile::fake()->image('type.jpg'),
+        ], ['Accept' => 'application/json'])->assertCreated();
+
+        $url = $created->json('data.attributes.image_url');
+        $id = $created->json('data.id');
+        $this->assertIsString($url);
+        $this->assertStringContainsString('/storage/content/', $url);
+        $this->getJson("/api/v1/platform/content-types/{$id}")
+            ->assertOk()
+            ->assertJsonPath('data.attributes.image_url', $url);
+
+        $replaced = $this->patch("/api/v1/platform/content-types/{$id}", [
+            'image' => UploadedFile::fake()->image('type.png'),
+        ], ['Accept' => 'application/json'])->assertOk();
+        $this->assertNotSame($url, $replaced->json('data.attributes.image_url'));
+
+        $video = ContentType::query()->where('symbol', 'ف')->firstOrFail();
+        $core = $this->patch("/api/v1/platform/content-types/{$video->id}", [
+            'image' => UploadedFile::fake()->image('video.jpg'),
+        ], ['Accept' => 'application/json'])->assertOk();
+        $this->assertStringContainsString('/storage/content/', (string) $core->json('data.attributes.image_url'));
+        $this->getJson("/api/v1/platform/content-types/{$video->id}")
+            ->assertOk()
+            ->assertJsonPath('data.attributes.image_url', $core->json('data.attributes.image_url'));
     }
 
     #[Test]

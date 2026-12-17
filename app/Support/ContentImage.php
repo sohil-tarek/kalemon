@@ -2,6 +2,7 @@
 
 namespace App\Support;
 
+use App\Models\ContentType;
 use App\Models\Division;
 use App\Models\Lesson;
 use App\Models\LessonElement;
@@ -10,7 +11,7 @@ use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 
 /**
- * Cover images for levels, units, lessons and lesson elements.
+ * Cover images for content types, levels, units, lessons and lesson elements.
  * The file lives on the media disk; the API returns its public URL.
  */
 final class ContentImage
@@ -46,7 +47,8 @@ final class ContentImage
 
     private static function inUse(string $path): bool
     {
-        return Division::query()->where('image_path', $path)->exists()
+        return ContentType::query()->where('image_path', $path)->exists()
+            || Division::query()->where('image_path', $path)->exists()
             || Unit::query()->where('image_path', $path)->exists()
             || Lesson::query()->where('image_path', $path)->exists()
             || LessonElement::query()->where('image_path', $path)->exists();

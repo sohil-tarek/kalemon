@@ -14,7 +14,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 /**
  * A kind of lesson element. Core types cannot be removed (rule 17).
  */
-#[Fillable(['name', 'symbol', 'is_core', 'status', 'created_by'])]
+#[Fillable(['name', 'symbol', 'is_core', 'status', 'created_by', 'image_path'])]
 class ContentType extends Model
 {
     /** @use HasFactory<ContentTypeFactory> */

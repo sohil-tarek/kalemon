@@ -57,16 +57,16 @@ class ContentTypeController extends Controller
     #[Authorize('create', ContentType::class)]
     public function store(ContentTypeRequest $request, ManageContentTypes $contentTypes): JsonResponse
     {
-        return (new ContentTypeResource($contentTypes->create($request->definition())))->response()->setStatusCode(201);
+        return (new ContentTypeResource($contentTypes->create($request->definition(), $request->cover())))->response()->setStatusCode(201);
     }
 
     /**
-     * Change a type. `fields` replaces the whole field list. Core types: only `course_ids`.
+     * Change a type. `fields` replaces the whole field list. Core types: `course_ids` and `image`.
      */
     #[Authorize('update', 'contentType')]
     public function update(ContentTypeRequest $request, ContentType $contentType, ManageContentTypes $contentTypes): ContentTypeResource
     {
-        return new ContentTypeResource($contentTypes->update($contentType, $request->definition()));
+        return new ContentTypeResource($contentTypes->update($contentType, $request->definition(), $request->cover()));
     }
 
     #[Authorize('archive', 'contentType')]

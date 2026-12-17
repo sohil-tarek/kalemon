@@ -4,6 +4,7 @@ namespace App\Http\Requests\Platform\ContentTypes;
 
 use App\Enums\FieldDataKind;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Validation\Rule;
 
 /**
@@ -36,7 +37,15 @@ class ContentTypeRequest extends FormRequest
             'course_ids' => ['sometimes', 'array'],
             'course_ids.*' => ['integer', 'distinct', Rule::exists('courses', 'id')],
             'review_note' => ['sometimes', 'nullable', 'string', 'max:1000'],
+            'image' => ['sometimes', 'nullable', 'file', 'mimes:jpg,jpeg,png,webp,gif', 'max:'.(int) config('kalemon.media.max_kb.image')],
         ];
+    }
+
+    public function cover(): ?UploadedFile
+    {
+        $file = $this->file('image');
+
+        return $file instanceof UploadedFile ? $file : null;
     }
 
     /**
