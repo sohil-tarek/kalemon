@@ -9,6 +9,7 @@ use App\Models\CourseVersion;
 use App\Models\Lesson;
 use App\Models\Unit;
 use App\Services\VersionPublishChecker;
+use App\Support\ContentImage;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -56,7 +57,8 @@ class LessonController extends ContentController
         $unit = Unit::query()->inVersion($version)->where('uid', $request->input('unit_uid'))->firstOrFail();
 
         return $this->created($this->editor->create($version, Lesson::class, [
-            ...$request->safe()->except('unit_uid'),
+            ...$request->safe()->except(['unit_uid', 'image']),
+            ...$this->uploadedImage($request),
             'unit_id' => $unit->id,
             'sort_order' => (int) $unit->lessons()->max('sort_order') + 1,
         ]));
@@ -65,7 +67,14 @@ class LessonController extends ContentController
     #[Authorize('update', 'course')]
     public function update(LessonRequest $request, Course $course, CourseVersion $version, Lesson $lesson): LessonResource
     {
-        return new LessonResource($this->editor->update($lesson, $request->validated()));
+        $previous = $lesson->image_path;
+        $lesson = $this->editor->update($lesson, [
+            ...$request->safe()->except('image'),
+            ...$this->uploadedImage($request),
+        ]);
+        ContentImage::forget($previous === $lesson->image_path ? null : $previous);
+
+        return new LessonResource($lesson);
     }
 
     /**

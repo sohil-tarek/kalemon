@@ -32,6 +32,7 @@ class LessonElementRequest extends ContentRequest
             'vocabulary_item_uids' => ['sometimes', 'array'],
             'vocabulary_item_uids.*' => ['string', 'distinct', $this->inVersion('vocabulary_items')],
             'exam_id' => ['sometimes', 'nullable', 'integer', Rule::exists('exams', 'id')->where('course_id', $this->course()->id)],
+            ...$this->imageRule(),
             ...$this->dataRules(),
         ];
     }

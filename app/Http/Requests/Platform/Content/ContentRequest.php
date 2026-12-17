@@ -30,6 +30,18 @@ abstract class ContentRequest extends FormRequest
         return $this->isCreate() ? ['required'] : ['sometimes', 'required'];
     }
 
+    /**
+     * Optional cover uploaded with the create or update request.
+     *
+     * @return array<string, array<int, mixed>>
+     */
+    protected function imageRule(): array
+    {
+        return [
+            'image' => ['sometimes', 'nullable', 'file', 'mimes:jpg,jpeg,png,webp,gif', 'max:'.(int) config('kalemon.media.max_kb.image')],
+        ];
+    }
+
     protected function version(): CourseVersion
     {
         return $this->route('version');

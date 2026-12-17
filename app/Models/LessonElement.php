@@ -15,7 +15,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 /**
  * One piece of lesson content (video, vocabulary, practice …). `data` holds the content-type field values.
  */
-#[Fillable(['course_version_id', 'uid', 'status', 'lesson_id', 'content_type_id', 'lesson_outcome_id', 'title', 'phase', 'sort_order', 'data', 'exam_id'])]
+#[Fillable(['course_version_id', 'uid', 'status', 'lesson_id', 'content_type_id', 'lesson_outcome_id', 'title', 'phase', 'sort_order', 'data', 'exam_id', 'image_path'])]
 class LessonElement extends Model
 {
     /** @use HasFactory<LessonElementFactory> */

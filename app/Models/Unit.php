@@ -15,7 +15,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 /**
  * A unit inside a division.
  */
-#[Fillable(['course_version_id', 'uid', 'status', 'change_state', 'division_id', 'code', 'title', 'dominant_axis_id', 'sort_order', 'introduced_in_version_id'])]
+#[Fillable(['course_version_id', 'uid', 'status', 'change_state', 'division_id', 'code', 'title', 'dominant_axis_id', 'sort_order', 'introduced_in_version_id', 'image_path'])]
 class Unit extends Model
 {
     /** @use HasFactory<UnitFactory> */

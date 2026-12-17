@@ -8,6 +8,7 @@ use App\Models\Course;
 use App\Models\CourseVersion;
 use App\Services\Content\ContentEditor;
 use App\Services\Content\ContentPreloader;
+use App\Support\ContentImage;
 use App\Support\JsonApiPagination;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -16,6 +17,7 @@ use Illuminate\Http\Request;
 use Illuminate\Http\Resources\JsonApi\AnonymousResourceCollection;
 use Illuminate\Http\Resources\JsonApi\JsonApiResource;
 use Illuminate\Http\Response;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Routing\Attributes\Controllers\Authorize;
 use Spatie\QueryBuilder\AllowedFilter;
 use Spatie\QueryBuilder\QueryBuilder;
@@ -65,6 +67,22 @@ abstract class ContentController extends Controller
      * @param  Builder<Model>  $query
      */
     protected function scopeList(Builder $query): void {}
+
+    /**
+     * Stores the optional cover and returns the column to save.
+     *
+     * @return array{image_path?: string}
+     */
+    protected function uploadedImage(Request $request): array
+    {
+        $file = $request->file('image');
+
+        if (! $file instanceof UploadedFile) {
+            return [];
+        }
+
+        return ['image_path' => ContentImage::store($file)];
+    }
 
     /**
      * List rows of this version. Filters: filter[status] and the parent filter

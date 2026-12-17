@@ -17,6 +17,7 @@ class LessonRequest extends ContentRequest
             'code' => [...$this->presence(), 'string', 'max:30', $this->uniqueInVersion('lessons', 'code', $this->route('lesson'))],
             'title' => [...$this->presence(), 'string', 'max:190'],
             'function' => ['sometimes', 'required', Rule::enum(LessonFunction::class)],
+            ...$this->imageRule(),
         ];
     }
 }

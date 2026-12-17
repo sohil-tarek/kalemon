@@ -8,6 +8,7 @@ use App\Models\Course;
 use App\Models\CourseVersion;
 use App\Models\Division;
 use App\Models\Unit;
+use App\Support\ContentImage;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Routing\Attributes\Controllers\Authorize;
@@ -53,7 +54,8 @@ class UnitController extends ContentController
         $division = Division::query()->inVersion($version)->where('uid', $request->input('division_uid'))->firstOrFail();
 
         return $this->created($this->editor->create($version, Unit::class, [
-            ...$request->safe()->except('division_uid'),
+            ...$request->safe()->except(['division_uid', 'image']),
+            ...$this->uploadedImage($request),
             'division_id' => $division->id,
             'sort_order' => (int) $division->units()->max('sort_order') + 1,
             'introduced_in_version_id' => $version->id,
@@ -63,6 +65,13 @@ class UnitController extends ContentController
     #[Authorize('update', 'course')]
     public function update(UnitRequest $request, Course $course, CourseVersion $version, Unit $unit): UnitResource
     {
-        return new UnitResource($this->editor->update($unit, $request->validated()));
+        $previous = $unit->image_path;
+        $unit = $this->editor->update($unit, [
+            ...$request->safe()->except('image'),
+            ...$this->uploadedImage($request),
+        ]);
+        ContentImage::forget($previous === $unit->image_path ? null : $previous);
+
+        return new UnitResource($unit);
     }
 }

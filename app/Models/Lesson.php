@@ -16,7 +16,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 /**
  * A lesson inside a unit.
  */
-#[Fillable(['course_version_id', 'uid', 'status', 'change_state', 'unit_id', 'code', 'title', 'function', 'sort_order'])]
+#[Fillable(['course_version_id', 'uid', 'status', 'change_state', 'unit_id', 'code', 'title', 'function', 'sort_order', 'image_path'])]
 class Lesson extends Model
 {
     /** @use HasFactory<LessonFactory> */

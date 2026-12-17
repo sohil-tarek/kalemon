@@ -17,6 +17,7 @@ class UnitRequest extends ContentRequest
             'code' => [...$this->presence(), 'string', 'max:20', $this->uniqueInVersion('units', 'code', $this->route('unit'))],
             'title' => [...$this->presence(), 'string', 'max:190'],
             'dominant_axis_id' => ['sometimes', 'nullable', 'integer', Rule::exists('axes', 'id')->where('course_id', $this->course()->id)->where('status', ActiveStatus::Active->value)],
+            ...$this->imageRule(),
         ];
     }
 }

@@ -17,6 +17,8 @@ use Database\Seeders\CountrySeeder;
 use Database\Seeders\DemoCourseSeeder;
 use Database\Seeders\PlatformTeamSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
 use Laravel\Sanctum\Sanctum;
 use PHPUnit\Framework\Attributes\Test;
 use Tests\TestCase;
@@ -251,6 +253,61 @@ class ContentTreeTest extends TestCase
 
         $this->getJson("{$this->base}/divisions?include=units")->assertOk()->assertJsonCount(6, 'data');
         $this->postJson("{$this->base}/divisions", ['code' => 'L7', 'name' => 'x'])->assertForbidden();
+    }
+
+    #[Test]
+    public function a_level_unit_lesson_and_element_store_an_image_and_return_its_url(): void
+    {
+        Storage::fake('public');
+
+        $level = $this->post("{$this->base}/divisions", [
+            'code' => 'L9',
+            'name' => 'مستوى بصورة',
+            'image' => UploadedFile::fake()->image('level.jpg'),
+        ], ['Accept' => 'application/json'])->assertCreated();
+
+        $levelUrl = $level->json('data.attributes.image_url');
+        $levelUid = $level->json('data.id');
+        $this->assertIsString($levelUrl);
+        $this->assertStringContainsString('/storage/content/', $levelUrl);
+        $this->getJson("{$this->base}/divisions/{$levelUid}")
+            ->assertOk()
+            ->assertJsonPath('data.attributes.image_url', $levelUrl);
+
+        $replaced = $this->patch("{$this->base}/divisions/{$levelUid}", [
+            'image' => UploadedFile::fake()->image('level.png'),
+        ], ['Accept' => 'application/json'])->assertOk();
+        $this->assertNotSame($levelUrl, $replaced->json('data.attributes.image_url'));
+
+        $unit = $this->post("{$this->base}/units", [
+            'division_uid' => $levelUid,
+            'code' => 'L9-01',
+            'title' => 'وحدة بصورة',
+            'image' => UploadedFile::fake()->image('unit.jpg'),
+        ], ['Accept' => 'application/json'])->assertCreated();
+        $this->assertStringContainsString('/storage/content/', (string) $unit->json('data.attributes.image_url'));
+
+        $lesson = $this->post("{$this->base}/lessons", [
+            'unit_uid' => $unit->json('data.id'),
+            'code' => 'L9-01-01',
+            'title' => 'درس بصورة',
+            'image' => UploadedFile::fake()->image('lesson.jpg'),
+        ], ['Accept' => 'application/json'])->assertCreated();
+        $this->assertStringContainsString('/storage/content/', (string) $lesson->json('data.attributes.image_url'));
+
+        $element = $this->post("{$this->base}/elements", [
+            'lesson_uid' => $lesson->json('data.id'),
+            'content_type_id' => ContentType::query()->where('symbol', 'ح')->value('id'),
+            'title' => 'عنصر بصورة',
+            'phase' => 'practice',
+            'data' => ['prompt' => 'قل الكلمة.'],
+            'image' => UploadedFile::fake()->image('element.jpg'),
+        ], ['Accept' => 'application/json'])->assertCreated();
+        $elementUrl = $element->json('data.attributes.image_url');
+        $this->assertStringContainsString('/storage/content/', (string) $elementUrl);
+        $this->getJson("{$this->base}/elements/{$element->json('data.id')}")
+            ->assertOk()
+            ->assertJsonPath('data.attributes.image_url', $elementUrl);
     }
 
     private function uidOf(string $segment, string $code): string

@@ -13,7 +13,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 /**
  * A level, grade or stage of a course version.
  */
-#[Fillable(['course_version_id', 'uid', 'status', 'code', 'name', 'sort_order', 'is_visible_to_students'])]
+#[Fillable(['course_version_id', 'uid', 'status', 'code', 'name', 'sort_order', 'is_visible_to_students', 'image_path'])]
 class Division extends Model
 {
     /** @use HasFactory<DivisionFactory> */

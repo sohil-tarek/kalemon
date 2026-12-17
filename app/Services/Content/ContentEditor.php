@@ -16,6 +16,7 @@ use App\Models\Unit;
 use App\Models\UnitOutcome;
 use App\Models\VocabularyItem;
 use App\Support\Audit;
+use App\Support\ContentImage;
 use BackedEnum;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
@@ -265,27 +266,34 @@ class ContentEditor
     {
         $division->units->each(fn (Unit $unit) => $this->deleteUnit($unit));
         $division->vocabularyItems->each(fn (VocabularyItem $item) => $this->deleteVocabulary($item));
-        $division->delete();
+        $this->deleteRow($division);
     }
 
     private function deleteUnit(Unit $unit): void
     {
         $unit->lessons->each(fn (Lesson $lesson) => $this->deleteLesson($lesson));
         $unit->outcomes()->delete();
-        $unit->delete();
+        $this->deleteRow($unit);
     }
 
     private function deleteLesson(Lesson $lesson): void
     {
         $lesson->elements->each(fn (LessonElement $element) => $this->deleteElement($element));
         $lesson->outcomes()->delete();
-        $lesson->delete();
+        $this->deleteRow($lesson);
     }
 
     private function deleteElement(LessonElement $element): void
     {
         $element->vocabularyItems()->detach();
-        $element->delete();
+        $this->deleteRow($element);
+    }
+
+    private function deleteRow(Model $row): void
+    {
+        $path = $row->getAttribute('image_path');
+        $row->delete();
+        ContentImage::forget(is_string($path) ? $path : null);
     }
 
     private function deleteVocabulary(VocabularyItem $item): void

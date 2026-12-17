@@ -9,6 +9,7 @@ use App\Models\CourseVersion;
 use App\Models\Lesson;
 use App\Models\LessonElement;
 use App\Models\VocabularyItem;
+use App\Support\ContentImage;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Routing\Attributes\Controllers\Authorize;
@@ -66,6 +67,7 @@ class LessonElementController extends ContentController
                 'sort_order' => (int) $lesson->elements()->max('sort_order') + 1,
                 'data' => $request->input('data', []),
                 'exam_id' => $request->input('exam_id'),
+                ...$this->uploadedImage($request),
             ]);
 
             $this->syncVocabulary($element, $lesson, $request->input('vocabulary_item_uids', []));
@@ -80,7 +82,11 @@ class LessonElementController extends ContentController
     public function update(LessonElementRequest $request, Course $course, CourseVersion $version, LessonElement $element): LessonElementResource
     {
         $element = DB::transaction(function () use ($request, $element): LessonElement {
-            $changes = $request->safe()->only(['title', 'phase', 'exam_id']);
+            $previous = $element->image_path;
+            $changes = [
+                ...$request->safe()->only(['title', 'phase', 'exam_id']),
+                ...$this->uploadedImage($request),
+            ];
 
             if ($request->has('lesson_outcome_uid')) {
                 $changes['lesson_outcome_id'] = $this->outcomeId($element->lesson, $request->input('lesson_outcome_uid'));
@@ -95,6 +101,8 @@ class LessonElementController extends ContentController
             if ($request->has('vocabulary_item_uids')) {
                 $this->syncVocabulary($element, $element->lesson, $request->input('vocabulary_item_uids', []));
             }
+
+            ContentImage::forget($previous === $element->image_path ? null : $previous);
 
             return $element;
         });

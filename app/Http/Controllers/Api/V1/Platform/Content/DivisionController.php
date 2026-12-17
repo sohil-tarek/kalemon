@@ -7,6 +7,7 @@ use App\Http\Resources\DivisionResource;
 use App\Models\Course;
 use App\Models\CourseVersion;
 use App\Models\Division;
+use App\Support\ContentImage;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Routing\Attributes\Controllers\Authorize;
@@ -45,7 +46,8 @@ class DivisionController extends ContentController
     public function store(DivisionRequest $request, Course $course, CourseVersion $version): JsonResponse
     {
         return $this->created($this->editor->create($version, Division::class, [
-            ...$request->validated(),
+            ...$request->safe()->except('image'),
+            ...$this->uploadedImage($request),
             'sort_order' => (int) Division::query()->inVersion($version)->max('sort_order') + 1,
             'is_visible_to_students' => false,
         ]));
@@ -54,6 +56,13 @@ class DivisionController extends ContentController
     #[Authorize('update', 'course')]
     public function update(DivisionRequest $request, Course $course, CourseVersion $version, Division $division): DivisionResource
     {
-        return new DivisionResource($this->editor->update($division, $request->validated()));
+        $previous = $division->image_path;
+        $division = $this->editor->update($division, [
+            ...$request->safe()->except('image'),
+            ...$this->uploadedImage($request),
+        ]);
+        ContentImage::forget($previous === $division->image_path ? null : $previous);
+
+        return new DivisionResource($division);
     }
 }

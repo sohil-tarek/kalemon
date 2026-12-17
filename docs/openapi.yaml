@@ -1166,6 +1166,7 @@ paths:
     post:
       tags: [Platform · Content]
       summary: "Add a division to the draft"
+      description: "Optional multipart field `image` (jpg, jpeg, png, webp, gif, max 5 MB) is stored on the media disk. GET returns `attributes.image_url`."
       operationId: createDivision
       parameters:
         - $ref: '#/components/parameters/AcceptLanguage'
@@ -1248,7 +1249,7 @@ paths:
     patch:
       tags: [Platform · Content, Platform · Courses]
       summary: "Edit a division (draft only)"
-      description: "Send only the fields to change. Editing marks the lesson / unit above as modified in this draft."
+      description: "Send only the fields to change. Optional multipart field `image` replaces the cover and is stored on the media disk. GET returns `attributes.image_url`."
       operationId: updateDivision
       parameters:
         - $ref: '#/components/parameters/AcceptLanguage'
@@ -1372,6 +1373,7 @@ paths:
     post:
       tags: [Platform · Content]
       summary: "Add a unit to the draft"
+      description: "Optional multipart field `image` (jpg, jpeg, png, webp, gif, max 5 MB) is stored on the media disk. GET returns `attributes.image_url`."
       operationId: createUnit
       parameters:
         - $ref: '#/components/parameters/AcceptLanguage'
@@ -1456,7 +1458,7 @@ paths:
     patch:
       tags: [Platform · Content, Platform · Courses]
       summary: "Edit a unit (draft only)"
-      description: "Send only the fields to change. Editing marks the lesson / unit above as modified in this draft."
+      description: "Send only the fields to change. Optional multipart field `image` replaces the cover and is stored on the media disk. GET returns `attributes.image_url`."
       operationId: updateUnit
       parameters:
         - $ref: '#/components/parameters/AcceptLanguage'
@@ -1761,6 +1763,7 @@ paths:
     post:
       tags: [Platform · Content]
       summary: "Add a lesson to the draft"
+      description: "Optional multipart field `image` (jpg, jpeg, png, webp, gif, max 5 MB) is stored on the media disk. GET returns `attributes.image_url`."
       operationId: createLesson
       parameters:
         - $ref: '#/components/parameters/AcceptLanguage'
@@ -1845,7 +1848,7 @@ paths:
     patch:
       tags: [Platform · Content, Platform · Courses]
       summary: "Edit a lesson (draft only)"
-      description: "Send only the fields to change. Editing marks the lesson / unit above as modified in this draft."
+      description: "Send only the fields to change. Optional multipart field `image` replaces the cover and is stored on the media disk. GET returns `attributes.image_url`."
       operationId: updateLesson
       parameters:
         - $ref: '#/components/parameters/AcceptLanguage'
@@ -2175,6 +2178,7 @@ paths:
     post:
       tags: [Platform · Content, Platform · Courses]
       summary: "Add a lesson element to the draft"
+      description: "Optional multipart field `image` (jpg, jpeg, png, webp, gif, max 5 MB) is stored on the media disk. GET returns `attributes.image_url`."
       operationId: createLessonElement
       parameters:
         - $ref: '#/components/parameters/AcceptLanguage'
@@ -2324,7 +2328,7 @@ paths:
     patch:
       tags: [Platform · Content, Platform · Courses]
       summary: "Edit a lesson element (draft only)"
-      description: "Send only the fields to change. Editing marks the lesson / unit above as modified in this draft."
+      description: "Send only the fields to change. Optional multipart field `image` replaces the cover and is stored on the media disk. GET returns `attributes.image_url`."
       operationId: updateLessonElement
       parameters:
         - $ref: '#/components/parameters/AcceptLanguage'
@@ -5209,6 +5213,7 @@ components:
             name: { type: string, example: المستوى الأول }
             sort_order: { type: integer }
             is_visible_to_students: { type: boolean }
+            image_url: { type: [string, 'null'], format: uri, description: "Public URL of the uploaded cover, or null." }
             status: { type: string, enum: [draft, published, archived] }
             status_label: { type: string }
             units_count: { type: integer }
@@ -5231,6 +5236,7 @@ components:
             title: { type: string, example: أصواتٌ وحروف }
             dominant_axis_id: { type: [integer, 'null'] }
             sort_order: { type: integer }
+            image_url: { type: [string, 'null'], format: uri, description: "Public URL of the uploaded cover, or null." }
             lessons_count: { type: integer }
             outcomes_count: { type: integer }
             gaps_count: { type: integer }
@@ -5272,6 +5278,7 @@ components:
             function: { type: string, enum: [core, enrichment] }
             function_label: { type: string }
             sort_order: { type: integer }
+            image_url: { type: [string, 'null'], format: uri, description: "Public URL of the uploaded cover, or null." }
             elements_count: { type: integer }
             outcomes_count: { type: integer }
         relationships: { type: object }
@@ -5319,6 +5326,7 @@ components:
             phase: { type: string, enum: [warm_up, presentation, practice, application, closure] }
             phase_label: { type: string }
             sort_order: { type: integer }
+            image_url: { type: [string, 'null'], format: uri, description: "Public URL of the uploaded cover, or null." }
             data: { $ref: '#/components/schemas/ElementData' }
             exam_id: { type: [integer, 'null'] }
             vocabulary_item_uids: { type: array, items: { type: string } }
