@@ -142,7 +142,8 @@ class ContentTypeTest extends TestCase
             ->assertOk()
             ->assertJsonPath('data.attributes.image_url', $url);
 
-        $replaced = $this->patch("/api/v1/platform/content-types/{$id}", [
+        $replaced = $this->post("/api/v1/platform/content-types/{$id}", [
+            '_method' => 'PATCH',
             'image' => UploadedFile::fake()->image('type.png'),
         ], ['Accept' => 'application/json'])->assertOk();
         $this->assertNotSame($url, $replaced->json('data.attributes.image_url'));

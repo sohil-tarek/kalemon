@@ -1180,6 +1180,14 @@ paths:
               properties:
                 code: { type: string, example: L7 }
                 name: { type: string, example: المستوى السابع }
+          multipart/form-data:
+            schema:
+              type: object
+              required: [code, name]
+              properties:
+                code: { type: string, example: L7 }
+                name: { type: string, example: المستوى السابع }
+                image: { type: string, format: binary, description: "Optional cover (jpg, jpeg, png, webp, gif, max 5 MB)." }
       responses:
         '201':
           description: "Created."
@@ -1262,6 +1270,14 @@ paths:
               properties:
                 code: { type: string, example: L7 }
                 name: { type: string, example: المستوى السابع }
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                code: { type: string, example: L7 }
+                name: { type: string, example: المستوى السابع }
+                _method: { type: string, enum: [PATCH], description: "Required when sending a file: send the request as POST with _method=PATCH (PHP does not read files on a real PATCH)." }
+                image: { type: string, format: binary, description: "Optional cover (jpg, jpeg, png, webp, gif, max 5 MB)." }
       responses:
         '200':
           description: "OK."
@@ -1389,6 +1405,16 @@ paths:
                 code: { type: string, example: L1-03 }
                 title: { type: string, example: ألوان }
                 dominant_axis_id: { type: [integer, 'null'] }
+          multipart/form-data:
+            schema:
+              type: object
+              required: [division_uid, code, title]
+              properties:
+                division_uid: { type: string }
+                code: { type: string, example: L1-03 }
+                title: { type: string, example: ألوان }
+                dominant_axis_id: { type: [integer, 'null'] }
+                image: { type: string, format: binary, description: "Optional cover (jpg, jpeg, png, webp, gif, max 5 MB)." }
       responses:
         '201':
           description: "Created."
@@ -1472,6 +1498,15 @@ paths:
                 code: { type: string, example: L1-03 }
                 title: { type: string, example: ألوان }
                 dominant_axis_id: { type: [integer, 'null'] }
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                code: { type: string, example: L1-03 }
+                title: { type: string, example: ألوان }
+                dominant_axis_id: { type: [integer, 'null'] }
+                _method: { type: string, enum: [PATCH], description: "Required when sending a file: send the request as POST with _method=PATCH (PHP does not read files on a real PATCH)." }
+                image: { type: string, format: binary, description: "Optional cover (jpg, jpeg, png, webp, gif, max 5 MB)." }
       responses:
         '200':
           description: "OK."
@@ -1779,6 +1814,16 @@ paths:
                 code: { type: string, example: L1-03-01 }
                 title: { type: string, example: الأحمر والأزرق }
                 function: { type: string, enum: [core, enrichment] }
+          multipart/form-data:
+            schema:
+              type: object
+              required: [unit_uid, code, title]
+              properties:
+                unit_uid: { type: string }
+                code: { type: string, example: L1-03-01 }
+                title: { type: string, example: الأحمر والأزرق }
+                function: { type: string, enum: [core, enrichment] }
+                image: { type: string, format: binary, description: "Optional cover (jpg, jpeg, png, webp, gif, max 5 MB)." }
       responses:
         '201':
           description: "Created."
@@ -1862,6 +1907,15 @@ paths:
                 code: { type: string, example: L1-03-01 }
                 title: { type: string, example: الأحمر والأزرق }
                 function: { type: string, enum: [core, enrichment] }
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                code: { type: string, example: L1-03-01 }
+                title: { type: string, example: الأحمر والأزرق }
+                function: { type: string, enum: [core, enrichment] }
+                _method: { type: string, enum: [PATCH], description: "Required when sending a file: send the request as POST with _method=PATCH (PHP does not read files on a real PATCH)." }
+                image: { type: string, format: binary, description: "Optional cover (jpg, jpeg, png, webp, gif, max 5 MB)." }
       responses:
         '200':
           description: "OK."
@@ -2259,6 +2313,20 @@ paths:
                       - { image: 62, text: "اشترتْ موزًا." }
                     recording: 78
                     comprehension_questions: [20, 21]
+          multipart/form-data:
+            schema:
+              type: object
+              required: [lesson_uid, content_type_id, title, phase]
+              properties:
+                lesson_uid: { type: string }
+                content_type_id: { type: integer, description: Must be allowed for the course. }
+                lesson_outcome_uid: { type: [string, 'null'] }
+                title: { type: string }
+                phase: { type: string, enum: [warm_up, presentation, practice, application, closure] }
+                data: { $ref: '#/components/schemas/ElementData' }
+                vocabulary_item_uids: { type: array, items: { type: string }, description: From the lesson's level list. }
+                exam_id: { type: [integer, 'null'] }
+                image: { type: string, format: binary, description: "Optional cover (jpg, jpeg, png, webp, gif, max 5 MB)." }
       responses:
         '201':
           description: "Created."
@@ -2345,6 +2413,18 @@ paths:
                 data: { $ref: '#/components/schemas/ElementData' }
                 vocabulary_item_uids: { type: array, items: { type: string }, description: From the lesson's level list. }
                 exam_id: { type: [integer, 'null'] }
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                lesson_outcome_uid: { type: [string, 'null'] }
+                title: { type: string }
+                phase: { type: string, enum: [warm_up, presentation, practice, application, closure] }
+                data: { $ref: '#/components/schemas/ElementData' }
+                vocabulary_item_uids: { type: array, items: { type: string }, description: From the lesson's level list. }
+                exam_id: { type: [integer, 'null'] }
+                _method: { type: string, enum: [PATCH], description: "Required when sending a file: send the request as POST with _method=PATCH (PHP does not read files on a real PATCH)." }
+                image: { type: string, format: binary, description: "Optional cover (jpg, jpeg, png, webp, gif, max 5 MB)." }
       responses:
         '200':
           description: "OK."
@@ -2649,6 +2729,13 @@ paths:
         content:
           application/json:
             schema: { $ref: '#/components/schemas/ContentTypeDefinition' }
+          multipart/form-data:
+            schema:
+              allOf:
+                - $ref: '#/components/schemas/ContentTypeDefinition'
+                - type: object
+                  properties:
+                    image: { type: string, format: binary, description: "Optional cover (jpg, jpeg, png, webp, gif, max 5 MB)." }
       responses:
         '201':
           description: "Created."
@@ -2695,6 +2782,14 @@ paths:
         content:
           application/json:
             schema: { $ref: '#/components/schemas/ContentTypeDefinition' }
+          multipart/form-data:
+            schema:
+              allOf:
+                - $ref: '#/components/schemas/ContentTypeDefinition'
+                - type: object
+                  properties:
+                    _method: { type: string, enum: [PATCH], description: "Required when sending a file: send the request as POST with _method=PATCH (PHP does not read files on a real PATCH)." }
+                    image: { type: string, format: binary, description: "Optional cover (jpg, jpeg, png, webp, gif, max 5 MB)." }
       responses:
         '200':
           description: "OK."
