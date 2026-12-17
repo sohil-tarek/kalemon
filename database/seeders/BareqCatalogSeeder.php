@@ -9,6 +9,8 @@ use App\Enums\CourseCategory;
 use App\Enums\CourseStatus;
 use App\Enums\DivisionType;
 use App\Enums\LessonFunction;
+use App\Enums\PlatformRole;
+use App\Enums\UserType;
 use App\Enums\VersionSource;
 use App\Enums\VersionStatus;
 use App\Models\Axis;
@@ -45,10 +47,10 @@ class BareqCatalogSeeder extends Seeder
             return;
         }
 
-        $owner = User::query()->where('email', config('kalemon.owner.email'))->first();
+        $owner = $this->author();
 
         if ($owner === null) {
-            $this->command?->warn('The platform owner is not seeded yet.');
+            $this->command?->warn('No platform user exists yet, so the catalog was not loaded.');
 
             return;
         }
@@ -136,6 +138,22 @@ class BareqCatalogSeeder extends Seeder
 
         app(CourseVersionService::class)->startDraft($course->fresh(), 'نسخة للمراجعة');
         $this->report($course->fresh());
+    }
+
+    /**
+     * The configured owner when that account exists. Production can use a different
+     * OWNER_EMAIL than the account that was actually created, so any platform user will do.
+     */
+    private function author(): ?User
+    {
+        $configured = User::query()->where('email', config('kalemon.owner.email'))->first();
+
+        if ($configured !== null) {
+            return $configured;
+        }
+
+        return User::query()->where('platform_role', PlatformRole::Owner)->first()
+            ?? User::query()->where('type', UserType::Platform)->orderBy('id')->first();
     }
 
     private function axes(Course $course): void

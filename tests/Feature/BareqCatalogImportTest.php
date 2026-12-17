@@ -45,4 +45,17 @@ class BareqCatalogImportTest extends TestCase
         $this->assertSame(1, Course::query()->where('code', 'BQ')->count());
         $this->assertSame(115, Lesson::query()->where('course_version_id', $published)->count());
     }
+
+    #[Test]
+    public function the_catalog_loads_when_the_configured_owner_email_is_not_a_user(): void
+    {
+        $this->seed([CountrySeeder::class, PlatformTeamSeeder::class, ContentTypeSeeder::class]);
+        config(['kalemon.owner.email' => 'missing-owner@example.com']);
+
+        $this->artisan('kalemon:import-bareq-catalog')
+            ->assertSuccessful()
+            ->expectsOutputToContain('115 lessons, 0 elements');
+
+        $this->assertNotNull(Course::query()->where('code', 'BQ')->first());
+    }
 }
