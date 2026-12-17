@@ -3,6 +3,7 @@
 namespace Tests\Feature\Api\V1\Platform;
 
 use App\Enums\ChangeState;
+use App\Enums\FieldDataKind;
 use App\Models\AuditLog;
 use App\Models\ContentType;
 use App\Models\Course;
@@ -308,6 +309,70 @@ class ContentTreeTest extends TestCase
         $this->getJson("{$this->base}/elements/{$element->json('data.id')}")
             ->assertOk()
             ->assertJsonPath('data.attributes.image_url', $elementUrl);
+    }
+
+    #[Test]
+    public function an_element_stores_url_text_and_uploaded_video_and_archive_files(): void
+    {
+        Storage::fake('public');
+
+        $type = ContentType::factory()->create(['name' => 'نشاط بملفات', 'symbol' => 'ر']);
+        $type->courses()->attach($this->levels->id);
+
+        foreach ([
+            ['link', 'رابط', FieldDataKind::Url],
+            ['body', 'نص', FieldDataKind::Text],
+            ['clip', 'فيديو', FieldDataKind::VideoFile],
+            ['voice', 'صوت', FieldDataKind::AudioFile],
+            ['cover', 'صورة', FieldDataKind::Image],
+            ['pack', 'أرشيف', FieldDataKind::ArchiveFile],
+        ] as $index => [$key, $name, $kind]) {
+            $type->fields()->create([
+                'field_key' => $key,
+                'name' => $name,
+                'data_kind' => $kind,
+                'is_required' => false,
+                'sort_order' => $index + 1,
+            ]);
+        }
+
+        $videoId = (int) $this->post('/api/v1/platform/media', [
+            'kind' => 'video',
+            'file' => UploadedFile::fake()->create('clip.mp4', 20, 'video/mp4'),
+        ], ['Accept' => 'application/json'])->assertCreated()->json('data.id');
+
+        $archiveId = (int) $this->post('/api/v1/platform/media', [
+            'kind' => 'archive',
+            'file' => UploadedFile::fake()->create('pack.zip', 20, 'application/zip'),
+        ], ['Accept' => 'application/json'])->assertCreated()->json('data.id');
+
+        $lesson = $this->uidOf('lessons', 'L1-01-01');
+
+        $this->postJson("{$this->base}/elements", [
+            'lesson_uid' => $lesson,
+            'content_type_id' => $type->id,
+            'title' => 'نشاط بملفات',
+            'phase' => 'practice',
+            'data' => [
+                'link' => 'https://example.com/a',
+                'body' => 'اقرأ',
+                'clip' => $videoId,
+                'pack' => $archiveId,
+            ],
+        ])->assertCreated()
+            ->assertJsonPath('data.attributes.data.link', 'https://example.com/a')
+            ->assertJsonPath('data.attributes.data.body', 'اقرأ')
+            ->assertJsonPath('data.attributes.data.clip', $videoId)
+            ->assertJsonPath('data.attributes.data.pack', $archiveId);
+
+        $this->postJson("{$this->base}/elements", [
+            'lesson_uid' => $lesson,
+            'content_type_id' => $type->id,
+            'title' => 'نوع خاطئ',
+            'phase' => 'practice',
+            'data' => ['clip' => $archiveId],
+        ])->assertStatus(422)
+            ->assertJsonPath('errors.0.source.pointer', '/data/clip');
     }
 
     private function uidOf(string $segment, string $code): string

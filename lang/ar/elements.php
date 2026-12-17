@@ -16,7 +16,9 @@ return [
         'bank_items' => '«:key» يجب أن تكون قائمة أرقام أسئلة (id) من بنك أسئلة هذا الكورس بالترتيب، مثال: [12, 15, 18]، بدون تكرار. (المفردات تُربط عبر vocabulary_item_uids وليس هنا.)',
         'image_text' => '«:key» يجب أن تكون قائمة بطاقات، كل بطاقة: {"image": رقم صورة أو رابط، "text": "نص"، "audio": رقم صوت أو رابط} — الصورة أو النص مطلوب (حتى 100 بطاقة).',
         'image' => '«:key» يجب أن يكون رقم صورة مرفوعة (id من POST /platform/media بنوع image) أو رابطًا.',
+        'video_file' => '«:key» يجب أن يكون رقم ملف فيديو مرفوع (id من POST /platform/media بنوع video) أو رابطًا.',
         'audio_file' => '«:key» يجب أن يكون رقم ملف صوتي مرفوع (id من POST /platform/media بنوع audio) أو رابطًا.',
+        'archive_file' => '«:key» يجب أن يكون رقم ملف أرشيف zip مرفوع (id من POST /platform/media بنوع archive) أو رابطًا.',
         'transcript_file' => '«:key» يجب أن يكون رقم ملف تفريغ مرفوع (id من POST /platform/media بنوع transcript) أو رابطًا.',
     ],
 ];

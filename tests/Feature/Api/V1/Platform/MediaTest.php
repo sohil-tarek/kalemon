@@ -60,9 +60,17 @@ class MediaTest extends TestCase
             ->assertStatus(422)
             ->assertJsonPath('errors.0.source.pointer', '/file');
 
-        $this->post('/api/v1/platform/media', ['kind' => 'video', 'file' => UploadedFile::fake()->create('a.mp4', 10)], ['Accept' => 'application/json'])
+        $this->post('/api/v1/platform/media', ['kind' => 'video', 'file' => UploadedFile::fake()->create('clip.mp4', 20, 'video/mp4')], ['Accept' => 'application/json'])
+            ->assertCreated()
+            ->assertJsonPath('data.attributes.kind', 'video');
+
+        $this->post('/api/v1/platform/media', ['kind' => 'archive', 'file' => UploadedFile::fake()->create('pack.zip', 20, 'application/zip')], ['Accept' => 'application/json'])
+            ->assertCreated()
+            ->assertJsonPath('data.attributes.kind', 'archive');
+
+        $this->post('/api/v1/platform/media', ['kind' => 'video', 'file' => UploadedFile::fake()->create('notes.txt', 10, 'text/plain')], ['Accept' => 'application/json'])
             ->assertStatus(422)
-            ->assertJsonPath('errors.0.source.pointer', '/kind');
+            ->assertJsonPath('errors.0.source.pointer', '/file');
 
         $this->post('/api/v1/platform/media', ['kind' => 'transcript', 'file' => UploadedFile::fake()->createWithContent('meem.vtt', "WEBVTT\n\n00:00.000 --> 00:02.000\nمَ مُ مِ")], ['Accept' => 'application/json'])
             ->assertCreated();

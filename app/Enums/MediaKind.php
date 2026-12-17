@@ -14,6 +14,7 @@ enum MediaKind: string
     case Image = 'image';
     case Audio = 'audio';
     case Video = 'video';
+    case Archive = 'archive';
     case Transcript = 'transcript';
     case Xlsx = 'xlsx';
 }

@@ -7,8 +7,9 @@ use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
 /**
- * multipart/form-data: `file` + `kind` (image, audio, transcript, xlsx). Allowed extensions and
- * maximum sizes per kind come from config/kalemon.php `media`. SVG is not accepted (it can carry scripts).
+ * multipart/form-data: `file` + `kind` (image, audio, video, archive, transcript, xlsx).
+ * Allowed extensions and maximum sizes per kind come from config/kalemon.php `media`.
+ * SVG is not accepted (it can carry scripts). YouTube and Vimeo stay on POST /platform/media/videos.
  */
 class UploadMediaRequest extends FormRequest
 {
@@ -20,13 +21,13 @@ class UploadMediaRequest extends FormRequest
         $kind = MediaKind::tryFrom((string) $this->input('kind'));
         $fileRules = ['required', 'file'];
 
-        if ($kind !== null && $kind !== MediaKind::Video) {
+        if ($kind !== null) {
             $fileRules[] = 'extensions:'.implode(',', config("kalemon.media.extensions.{$kind->value}"));
             $fileRules[] = 'max:'.config("kalemon.media.max_kb.{$kind->value}");
         }
 
         return [
-            'kind' => ['required', Rule::enum(MediaKind::class)->except([MediaKind::Video])],
+            'kind' => ['required', Rule::enum(MediaKind::class)],
             'file' => $fileRules,
         ];
     }

@@ -3105,7 +3105,7 @@ paths:
       operationId: listMedia
       parameters:
         - $ref: '#/components/parameters/AcceptLanguage'
-        - { name: 'filter[kind]', in: query, schema: { type: string, enum: [image, audio, video, transcript, xlsx] } }
+        - { name: 'filter[kind]', in: query, schema: { type: string, enum: [image, audio, video, archive, transcript, xlsx] } }
         - { name: 'filter[uploaded_by]', in: query, schema: { type: integer } }
         - { name: 'filter[search]', in: query, schema: { type: string } }
         - $ref: '#/components/parameters/PageNumber'
@@ -3127,7 +3127,7 @@ paths:
     post:
       tags: [Platform · Media]
       summary: "Upload a file"
-      description: "Limits per kind: image jpg/jpeg/png/webp/gif up to 5 MB; audio mp3/m4a/wav/ogg/aac up to 10 MB; transcript vtt/srt/txt up to 1 MB; xlsx up to 10 MB. SVG is not accepted."
+      description: "Limits per kind: image jpg/jpeg/png/webp/gif up to 5 MB; audio mp3/m4a/wav/ogg/aac up to 10 MB; video mp4/webm/mov up to 100 MB; archive zip up to 50 MB; transcript vtt/srt/txt up to 1 MB; xlsx up to 10 MB. SVG is not accepted. YouTube and Vimeo links stay on POST /platform/media/videos."
       operationId: uploadMedia
       parameters:
         - $ref: '#/components/parameters/AcceptLanguage'
@@ -3139,7 +3139,7 @@ paths:
               type: object
               required: [kind, file]
               properties:
-                kind: { type: string, enum: [image, audio, transcript, xlsx] }
+                kind: { type: string, enum: [image, audio, video, archive, transcript, xlsx] }
                 file: { type: string, format: binary }
       responses:
         '201':
@@ -5363,7 +5363,7 @@ components:
             properties:
               field_key: { type: string, example: cards, description: "Lower-case key used in lesson_elements.data." }
               name: { type: string, example: البطاقات }
-              data_kind: { type: string, enum: [url, text, rich_text, image, image_text, audio_file, transcript_file, duration, bank_items, number, language_list] }
+              data_kind: { type: string, enum: [url, text, rich_text, image, image_text, video_file, audio_file, archive_file, transcript_file, duration, bank_items, number, language_list], description: "File kinds (image, video_file, audio_file, archive_file) store the id returned by POST /platform/media, or a URL." }
               is_required: { type: boolean, description: Checked when publishing. }
         course_ids: { type: array, items: { type: integer }, description: Courses where this type is available. }
         review_note: { type: string, description: Approval only. }
@@ -5486,7 +5486,7 @@ components:
         attributes:
           type: object
           properties:
-            kind: { type: string, enum: [image, audio, video, transcript, xlsx] }
+            kind: { type: string, enum: [image, audio, video, archive, transcript, xlsx] }
             kind_label: { type: string }
             url: { type: [string, 'null'], description: "Public file URL, or the external video URL." }
             external_provider: { type: [string, 'null'], enum: [youtube, vimeo, null] }

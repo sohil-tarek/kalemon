@@ -93,12 +93,16 @@ return [
         'max_kb' => [
             'image' => 5 * 1024,
             'audio' => 10 * 1024,
+            'video' => 100 * 1024,
+            'archive' => 50 * 1024,
             'transcript' => 1024,
             'xlsx' => 10 * 1024,
         ],
         'extensions' => [
             'image' => ['jpg', 'jpeg', 'png', 'webp', 'gif'],
             'audio' => ['mp3', 'm4a', 'wav', 'ogg', 'aac'],
+            'video' => ['mp4', 'webm', 'mov'],
+            'archive' => ['zip'],
             'transcript' => ['vtt', 'srt', 'txt'],
             'xlsx' => ['xlsx'],
         ],

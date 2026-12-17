@@ -16,7 +16,9 @@ return [
         'bank_items' => '":key" must be a list of question ids from this course\'s question bank, in order, e.g. [12, 15, 18], without repeats. (Vocabulary is linked with vocabulary_item_uids, not here.)',
         'image_text' => '":key" must be a list of cards, each {"image": image id or URL, "text": "…", "audio": audio id or URL} — image or text is required (up to 100 cards).',
         'image' => '":key" must be the id of an uploaded image (POST /platform/media with kind image) or a URL.',
+        'video_file' => '":key" must be the id of an uploaded video file (POST /platform/media with kind video) or a URL.',
         'audio_file' => '":key" must be the id of an uploaded audio file (POST /platform/media with kind audio) or a URL.',
+        'archive_file' => '":key" must be the id of an uploaded zip archive (POST /platform/media with kind archive) or a URL.',
         'transcript_file' => '":key" must be the id of an uploaded transcript file (POST /platform/media with kind transcript) or a URL.',
     ],
 ];

@@ -16,7 +16,9 @@ enum FieldDataKind: string
     case RichText = 'rich_text';
     case Image = 'image';
     case ImageText = 'image_text';
+    case VideoFile = 'video_file';
     case AudioFile = 'audio_file';
+    case ArchiveFile = 'archive_file';
     case TranscriptFile = 'transcript_file';
     case Duration = 'duration';
     case BankItems = 'bank_items';

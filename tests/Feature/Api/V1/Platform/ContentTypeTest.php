@@ -82,6 +82,30 @@ class ContentTypeTest extends TestCase
     }
 
     #[Test]
+    public function a_content_type_accepts_url_text_and_file_inputs(): void
+    {
+        $this->postJson('/api/v1/platform/content-types', [
+            'name' => 'نشاط بملفات',
+            'symbol' => 'ر',
+            'fields' => [
+                ['field_key' => 'link', 'name' => 'رابط', 'data_kind' => 'url'],
+                ['field_key' => 'body', 'name' => 'نص', 'data_kind' => 'text'],
+                ['field_key' => 'clip', 'name' => 'فيديو', 'data_kind' => 'video_file'],
+                ['field_key' => 'voice', 'name' => 'صوت', 'data_kind' => 'audio_file'],
+                ['field_key' => 'cover', 'name' => 'صورة', 'data_kind' => 'image'],
+                ['field_key' => 'pack', 'name' => 'أرشيف', 'data_kind' => 'archive_file'],
+            ],
+        ])->assertCreated()
+            ->assertJsonPath('data.attributes.fields.0.data_kind', 'url')
+            ->assertJsonPath('data.attributes.fields.1.data_kind', 'text')
+            ->assertJsonPath('data.attributes.fields.2.data_kind', 'video_file')
+            ->assertJsonPath('data.attributes.fields.2.data_kind_label', 'Video file')
+            ->assertJsonPath('data.attributes.fields.3.data_kind', 'audio_file')
+            ->assertJsonPath('data.attributes.fields.4.data_kind', 'image')
+            ->assertJsonPath('data.attributes.fields.5.data_kind', 'archive_file');
+    }
+
+    #[Test]
     public function core_types_only_change_the_courses_they_are_available_in(): void
     {
         $video = ContentType::query()->where('symbol', 'ف')->firstOrFail();

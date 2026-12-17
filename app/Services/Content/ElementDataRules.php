@@ -39,7 +39,9 @@ class ElementDataRules
                 FieldDataKind::BankItems => ['nullable', 'array', 'max:200'],
                 FieldDataKind::ImageText => ['nullable', 'array', 'max:100'],
                 FieldDataKind::Image => ['nullable', new MediaReference(MediaKind::Image, $shape)],
+                FieldDataKind::VideoFile => ['nullable', new MediaReference(MediaKind::Video, $shape)],
                 FieldDataKind::AudioFile => ['nullable', new MediaReference(MediaKind::Audio, $shape)],
+                FieldDataKind::ArchiveFile => ['nullable', new MediaReference(MediaKind::Archive, $shape)],
                 FieldDataKind::TranscriptFile => ['nullable', new MediaReference(MediaKind::Transcript, $shape)],
             };
 
@@ -140,7 +142,7 @@ class ElementDataRules
             $value = $data[$field->field_key] ?? null;
 
             $candidates = match ($field->data_kind) {
-                FieldDataKind::Image, FieldDataKind::AudioFile, FieldDataKind::TranscriptFile => [$value],
+                FieldDataKind::Image, FieldDataKind::VideoFile, FieldDataKind::AudioFile, FieldDataKind::ArchiveFile, FieldDataKind::TranscriptFile => [$value],
                 FieldDataKind::ImageText => collect(is_array($value) ? $value : [])
                     ->flatMap(fn (mixed $card): array => is_array($card) ? [$card['image'] ?? null, $card['audio'] ?? null] : [])->all(),
                 default => [],
