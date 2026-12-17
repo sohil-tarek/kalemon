@@ -103,6 +103,16 @@ class ContentTypeTest extends TestCase
             ->assertJsonPath('data.attributes.fields.3.data_kind', 'audio_file')
             ->assertJsonPath('data.attributes.fields.4.data_kind', 'image')
             ->assertJsonPath('data.attributes.fields.5.data_kind', 'archive_file');
+
+        $this->postJson('/api/v1/platform/content-types', [
+            'name' => 'اختبار الدرس',
+            'symbol' => 'خا',
+            'fields' => [
+                ['field_key' => 'exam_id', 'name' => 'الاختبار', 'data_kind' => 'exam'],
+            ],
+        ])->assertCreated()
+            ->assertJsonPath('data.attributes.fields.0.data_kind', 'exam')
+            ->assertJsonPath('data.attributes.fields.0.data_kind_label', 'Exam');
     }
 
     #[Test]

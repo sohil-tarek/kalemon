@@ -135,6 +135,7 @@ return [
         'duration' => 'مدة',
         'bank_items' => 'عناصر من البنك',
         'number' => 'رقم',
+        'exam' => 'اختبار',
         'language_list' => 'قائمة لغات',
     ],
     'proposal_status' => [

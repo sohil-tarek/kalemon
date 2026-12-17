@@ -34,6 +34,7 @@ class ElementDataRules
                 FieldDataKind::Text => ['nullable', 'string', 'max:5000'],
                 FieldDataKind::RichText => ['nullable', 'string', 'max:50000'],
                 FieldDataKind::Number => ['nullable', 'numeric'],
+                FieldDataKind::Exam => ['nullable', 'integer', Rule::exists('exams', 'id')->where('course_id', $courseId)],
                 FieldDataKind::Duration => ['nullable', 'integer', 'min:0', 'max:86400'],
                 FieldDataKind::LanguageList => ['nullable', 'array', 'max:20'],
                 FieldDataKind::BankItems => ['nullable', 'array', 'max:200'],

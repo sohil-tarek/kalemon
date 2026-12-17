@@ -135,6 +135,7 @@ return [
         'duration' => 'Duration',
         'bank_items' => 'Bank items',
         'number' => 'Number',
+        'exam' => 'Exam',
         'language_list' => 'Language list',
     ],
     'proposal_status' => [

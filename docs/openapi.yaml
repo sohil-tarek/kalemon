@@ -5461,7 +5461,7 @@ components:
             properties:
               field_key: { type: string, example: cards, description: "Lower-case key used in lesson_elements.data." }
               name: { type: string, example: البطاقات }
-              data_kind: { type: string, enum: [url, text, rich_text, image, image_text, video_file, audio_file, archive_file, transcript_file, duration, bank_items, number, language_list], description: "File kinds (image, video_file, audio_file, archive_file) store the id returned by POST /platform/media, or a URL." }
+              data_kind: { type: string, enum: [url, text, rich_text, image, image_text, video_file, audio_file, archive_file, transcript_file, duration, bank_items, number, exam, language_list], description: "File kinds (image, video_file, audio_file, archive_file) store the id returned by POST /platform/media, or a URL. exam stores an exam id from this course; the element also keeps it in exam_id." }
               is_required: { type: boolean, description: Checked when publishing. }
         course_ids: { type: array, items: { type: integer }, description: Courses where this type is available. }
         review_note: { type: string, description: Approval only. }

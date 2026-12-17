@@ -23,5 +23,6 @@ enum FieldDataKind: string
     case Duration = 'duration';
     case BankItems = 'bank_items';
     case Number = 'number';
+    case Exam = 'exam';
     case LanguageList = 'language_list';
 }

@@ -8,6 +8,7 @@ use App\Models\AuditLog;
 use App\Models\ContentType;
 use App\Models\Course;
 use App\Models\Division;
+use App\Models\Exam;
 use App\Models\ExtractedWidget;
 use App\Models\Lesson;
 use App\Models\LessonElement;
@@ -434,6 +435,31 @@ class ContentTreeTest extends TestCase
             'data' => ['pack' => $broken],
         ])->assertStatus(422)
             ->assertJsonPath('errors.0.source.pointer', '/data/pack');
+    }
+
+    #[Test]
+    public function an_exam_field_stores_the_exam_id_on_the_element(): void
+    {
+        $type = ContentType::factory()->create(['name' => 'اختبار الدرس', 'symbol' => 'ط']);
+        $type->courses()->attach($this->levels->id);
+        $type->fields()->create([
+            'field_key' => 'exam_id',
+            'name' => 'الاختبار',
+            'data_kind' => FieldDataKind::Exam,
+            'is_required' => false,
+            'sort_order' => 1,
+        ]);
+        $exam = Exam::factory()->create(['course_id' => $this->levels->id, 'title' => 'اختبار تجريبي']);
+
+        $this->postJson("{$this->base}/elements", [
+            'lesson_uid' => $this->uidOf('lessons', 'L1-01-01'),
+            'content_type_id' => $type->id,
+            'title' => 'اختبر نفسك',
+            'phase' => 'closure',
+            'data' => ['exam_id' => $exam->id],
+        ])->assertCreated()
+            ->assertJsonPath('data.attributes.data.exam_id', $exam->id)
+            ->assertJsonPath('data.attributes.exam_id', $exam->id);
     }
 
     /**

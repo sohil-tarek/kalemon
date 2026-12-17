@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api\V1\Platform\Content;
 
+use App\Enums\FieldDataKind;
 use App\Http\Requests\Platform\Content\LessonElementRequest;
 use App\Http\Resources\LessonElementResource;
 use App\Models\Course;
@@ -73,6 +74,7 @@ class LessonElementController extends ContentController
 
             $this->syncVocabulary($element, $lesson, $request->input('vocabulary_item_uids', []));
             WidgetArchive::sync($element);
+            $this->mirrorExam($element);
 
             return $element->refresh();
         });
@@ -106,11 +108,41 @@ class LessonElementController extends ContentController
 
             ContentImage::forget($previous === $element->image_path ? null : $previous);
             WidgetArchive::sync($element);
+            $this->mirrorExam($element);
 
             return $element->refresh();
         });
 
         return new LessonElementResource($element->load('vocabularyItems'));
+    }
+
+    /**
+     * An exam field inside data is also stored on the element, so the exam list and
+     * exam-in-use checks keep seeing it as exam_id.
+     */
+    private function mirrorExam(LessonElement $element): void
+    {
+        $element->loadMissing('contentType.fields');
+        $fields = $element->contentType->fields->where('data_kind', FieldDataKind::Exam);
+
+        if ($fields->isEmpty()) {
+            return;
+        }
+
+        $value = null;
+
+        foreach ($fields as $field) {
+            $raw = $element->data[$field->field_key] ?? null;
+
+            if (is_int($raw) || (is_string($raw) && ctype_digit($raw))) {
+                $value = (int) $raw;
+                break;
+            }
+        }
+
+        if ($element->exam_id !== $value) {
+            $element->update(['exam_id' => $value]);
+        }
     }
 
     private function outcomeId(Lesson $lesson, ?string $uid): ?int
