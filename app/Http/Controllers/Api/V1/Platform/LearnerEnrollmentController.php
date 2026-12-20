@@ -20,12 +20,15 @@ use Illuminate\Routing\Attributes\Controllers\Authorize;
 class LearnerEnrollmentController extends Controller
 {
     /**
-     * Active and archived enrollments; add ?include=course.
+     * Active and archived enrollments, the pinned course first, then newest; add ?include=course.
      */
     #[Authorize('view', 'learner')]
     public function index(Learner $learner): AnonymousResourceCollection
     {
-        return EnrollmentResource::collection($learner->enrollments()->with('course')->latest('id')->get());
+        return EnrollmentResource::collection($learner->enrollments()->with('course')
+            ->orderByDesc(Course::query()->select('is_pinned')->whereColumn('courses.id', 'enrollments.course_id'))
+            ->latest('id')
+            ->get());
     }
 
     /**

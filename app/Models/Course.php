@@ -46,7 +46,18 @@ class Course extends Model
     #[Scope]
     protected function ordered(Builder $query): void
     {
-        $query->orderByDesc('courses.is_pinned')->orderBy('courses.name');
+        $query->pinnedFirst()->orderBy('courses.name');
+    }
+
+    /**
+     * Pinned courses before all others; any further sort applies within each group.
+     *
+     * @param  Builder<self>  $query
+     */
+    #[Scope]
+    protected function pinnedFirst(Builder $query): void
+    {
+        $query->orderByDesc('courses.is_pinned');
     }
 
     /**

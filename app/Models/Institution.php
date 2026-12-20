@@ -119,7 +119,8 @@ class Institution extends Model
         return $this->belongsToMany(Course::class, 'institution_course')
             ->using(InstitutionCourse::class)
             ->withPivot(['is_enabled', 'enabled_at', 'disabled_at', 'enabled_by'])
-            ->withTimestamps();
+            ->withTimestamps()
+            ->ordered();
     }
 
     /**

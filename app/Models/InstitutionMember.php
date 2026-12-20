@@ -88,6 +88,6 @@ class InstitutionMember extends Model
      */
     public function courses(): BelongsToMany
     {
-        return $this->belongsToMany(Course::class, 'institution_member_course');
+        return $this->belongsToMany(Course::class, 'institution_member_course')->ordered();
     }
 }

@@ -8,6 +8,9 @@ use App\Models\Axis;
 use App\Models\ContentType;
 use App\Models\Course;
 use App\Models\Division;
+use App\Models\Enrollment;
+use App\Models\Institution;
+use App\Models\Learner;
 use App\Models\UnitOutcome;
 use App\Models\User;
 use Database\Seeders\ContentTypeSeeder;
@@ -143,14 +146,40 @@ class CourseTest extends TestCase
         $this->assertSame(['بارق تعلم مدمج', 'أ كورس', 'ت كورس'], Course::query()->ordered()->pluck('name')->all());
         $this->assertTrue(AuditLog::query()->where('action', 'course.updated')->exists());
 
-        $this->getJson('/api/v1/platform/courses?sort=name')
-            ->assertJsonPath('data.0.attributes.name', 'أ كورس');
+        $this->getJson('/api/v1/platform/courses?sort=-name')
+            ->assertJsonPath('data.0.attributes.name', 'بارق تعلم مدمج')
+            ->assertJsonPath('data.1.attributes.name', 'ت كورس');
 
         $this->patchJson("/api/v1/platform/courses/{$bareq->id}", ['is_pinned' => false])
             ->assertJsonPath('data.attributes.is_pinned', false);
 
         $this->getJson('/api/v1/platform/courses')
             ->assertJsonPath('data.0.attributes.name', 'أ كورس');
+    }
+
+    #[Test]
+    public function a_schools_courses_and_a_learners_enrollments_list_the_pinned_course_first(): void
+    {
+        Sanctum::actingAs(User::factory()->owner()->create(), ['platform']);
+        $first = Course::factory()->create(['name' => 'أ كورس']);
+        $bareq = Course::factory()->create(['name' => 'بارق تعلم مدمج', 'is_pinned' => true]);
+
+        $school = Institution::factory()->create();
+        $school->courses()->attach([$first->id => ['is_enabled' => true], $bareq->id => ['is_enabled' => true]]);
+
+        $this->getJson("/api/v1/platform/institutions/{$school->id}/courses")
+            ->assertOk()
+            ->assertJsonPath('data.0.attributes.name', 'بارق تعلم مدمج')
+            ->assertJsonPath('data.1.attributes.name', 'أ كورس');
+
+        $learner = Learner::factory()->create();
+        Enrollment::factory()->for($learner)->create(['course_id' => $bareq->id]);
+        Enrollment::factory()->for($learner)->create(['course_id' => $first->id]);
+
+        $this->getJson("/api/v1/platform/learners/{$learner->id}/enrollments")
+            ->assertOk()
+            ->assertJsonPath('data.0.attributes.course_id', $bareq->id)
+            ->assertJsonPath('data.1.attributes.course_id', $first->id);
     }
 
     #[Test]

@@ -52,7 +52,7 @@ class ContentType extends Model
      */
     public function courses(): BelongsToMany
     {
-        return $this->belongsToMany(Course::class, 'content_type_course');
+        return $this->belongsToMany(Course::class, 'content_type_course')->ordered();
     }
 
     /**
