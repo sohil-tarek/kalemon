@@ -10,7 +10,6 @@ use App\Enums\PlatformRole;
 use App\Enums\UserStatus;
 use App\Models\AuditLog;
 use App\Models\Course;
-use App\Models\CourseVersion;
 use App\Models\Division;
 use App\Models\Enrollment;
 use App\Models\Institution;
@@ -283,9 +282,8 @@ class LearnerTest extends TestCase
 
     private function publishedCourse(bool $withStructure = false, CourseCategory $category = CourseCategory::AllAges): Course
     {
-        $course = Course::factory()->create(['category' => $category]);
-        $version = CourseVersion::factory()->published()->for($course)->create();
-        $course->update(['published_version_id' => $version->id]);
+        $course = Course::factory()->published()->create(['category' => $category]);
+        $version = $course->publishedVersion;
 
         if ($withStructure) {
             $level2 = Division::factory()->create(['course_version_id' => $version->id, 'code' => 'L2', 'sort_order' => 2]);

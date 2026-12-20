@@ -155,4 +155,20 @@ class Course extends Model
     {
         return $this->status === CourseStatus::Archived;
     }
+
+    /**
+     * Published and online: can be switched on for schools and learners.
+     */
+    public function isLive(): bool
+    {
+        return $this->published_version_id !== null && $this->status === CourseStatus::Available;
+    }
+
+    /**
+     * Has a published version but was taken offline (unpublished).
+     */
+    public function isOffline(): bool
+    {
+        return $this->published_version_id !== null && $this->status === CourseStatus::UnderConstruction;
+    }
 }

@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Platform\Learners;
 
+use App\Enums\CourseStatus;
 use App\Enums\UserType;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -40,7 +41,7 @@ class StoreLearnerRequest extends FormRequest
             ],
             'guardian_name' => ['nullable', 'string', 'max:150'],
             'course_ids' => ['required', 'array', 'min:1'],
-            'course_ids.*' => ['integer', 'distinct', Rule::exists('courses', 'id')->whereNotNull('published_version_id')],
+            'course_ids.*' => ['integer', 'distinct', Rule::exists('courses', 'id')->whereNotNull('published_version_id')->whereNot('status', CourseStatus::UnderConstruction->value)],
         ];
     }
 

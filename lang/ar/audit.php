@@ -96,6 +96,8 @@ return [
     'system' => 'النظام',
     'course.archived' => ':actor أرشف الكورس :target',
     'course.restored' => ':actor استعاد الكورس :target',
+    'course.published' => ':actor نشر الكورس :target',
+    'course.unpublished' => ':actor ألغى نشر الكورس :target',
     'course.deleted' => ':actor حذف الكورس :target',
     'content.division_archived' => ':actor أرشف القسم :target',
     'content.division_restored' => ':actor استعاد القسم :target',

@@ -102,7 +102,8 @@ class CourseVersionService
             $course->update([
                 'published_version_id' => $version->id,
                 'draft_version_id' => null,
-                'status' => CourseStatus::Available,
+                // A course taken offline stays offline until it is published again.
+                'status' => $course->isOffline() ? CourseStatus::UnderConstruction : CourseStatus::Available,
             ]);
 
             Audit::record('version.published', AuditCategory::Content, $version, "{$course->name} › {$version->version_number}", [

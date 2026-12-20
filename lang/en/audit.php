@@ -96,6 +96,8 @@ return [
     'system' => 'The system',
     'course.archived' => ':actor archived the course :target',
     'course.restored' => ':actor restored the course :target',
+    'course.published' => ':actor published the course :target',
+    'course.unpublished' => ':actor unpublished the course :target',
     'course.deleted' => ':actor deleted the course :target',
     'content.division_archived' => ':actor archived the division :target',
     'content.division_restored' => ':actor restored the division :target',

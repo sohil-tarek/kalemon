@@ -8,7 +8,6 @@ use App\Models\Badge;
 use App\Models\BadgeAward;
 use App\Models\Certificate;
 use App\Models\Course;
-use App\Models\CourseVersion;
 use App\Models\Division;
 use App\Models\Institution;
 use App\Models\InstitutionMember;
@@ -285,9 +284,8 @@ class BadgeCertificateTest extends TestCase
     #[Test]
     public function the_engine_issues_level_and_course_certificates_once(): void
     {
-        $course = Course::factory()->create(['name' => 'نور']);
-        $version = CourseVersion::factory()->published()->for($course)->create();
-        $course->update(['published_version_id' => $version->id]);
+        $course = Course::factory()->published()->create(['name' => 'نور']);
+        $version = $course->publishedVersion;
         $l1 = Division::factory()->create(['course_version_id' => $version->id, 'code' => 'L1', 'name' => 'المستوى الأول', 'sort_order' => 1]);
         $l2 = Division::factory()->create(['course_version_id' => $version->id, 'code' => 'L2', 'name' => 'المستوى الثاني', 'sort_order' => 2]);
         $o1 = UnitOutcome::factory()->create(['unit_id' => Unit::factory()->create(['division_id' => $l1->id])->id]);

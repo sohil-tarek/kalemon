@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Platform\Institutions;
 
+use App\Enums\CourseStatus;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Carbon;
 use Illuminate\Validation\Rule;
@@ -50,7 +51,7 @@ class StoreInstitutionRequest extends FormRequest
             ],
             4 => [
                 'course_ids' => ['nullable', 'array'],
-                'course_ids.*' => ['integer', 'distinct', Rule::exists('courses', 'id')->whereNotNull('published_version_id')],
+                'course_ids.*' => ['integer', 'distinct', Rule::exists('courses', 'id')->whereNotNull('published_version_id')->whereNot('status', CourseStatus::UnderConstruction->value)],
             ],
             5 => [
                 'school_admin' => ['required', 'array'],

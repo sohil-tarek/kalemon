@@ -5,6 +5,7 @@ namespace App\Actions\Courses;
 use App\Enums\AuditCategory;
 use App\Enums\CourseStatus;
 use App\Exceptions\BusinessRuleException;
+use App\Models\AuditLog;
 use App\Models\Course;
 use App\Support\Audit;
 use Illuminate\Support\Facades\DB;
@@ -32,7 +33,8 @@ class ArchiveCourse
     }
 
     /**
-     * Back to "available" when it has a published version, otherwise "under construction".
+     * Back to the status it had when archived; "available" when it has a published version and
+     * no earlier status is known, otherwise "under construction".
      */
     public function restore(Course $course): Course
     {
@@ -41,10 +43,28 @@ class ArchiveCourse
         }
 
         return DB::transaction(function () use ($course): Course {
-            $course->update(['status' => $course->published_version_id !== null ? CourseStatus::Available : CourseStatus::UnderConstruction]);
+            $course->update(['status' => $this->statusBeforeArchiving($course)]);
             Audit::record('course.restored', AuditCategory::Content, $course, $course->name);
 
             return $course;
         });
+    }
+
+    private function statusBeforeArchiving(Course $course): CourseStatus
+    {
+        if ($course->published_version_id === null) {
+            return CourseStatus::UnderConstruction;
+        }
+
+        $from = AuditLog::query()
+            ->where('action', 'course.archived')
+            ->where('target_type', $course->getMorphClass())
+            ->where('target_id', $course->getKey())
+            ->latest('id')
+            ->value('metadata')['from'] ?? null;
+
+        return CourseStatus::tryFrom((string) $from) === CourseStatus::UnderConstruction
+            ? CourseStatus::UnderConstruction
+            : CourseStatus::Available;
     }
 }

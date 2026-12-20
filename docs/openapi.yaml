@@ -578,7 +578,7 @@ paths:
     get:
       tags: [Platform · Courses]
       summary: "List courses"
-      description: "Filters: filter[status], filter[category], filter[division_type], filter[visible_to_all_schools], filter[search] (name or code). Sorts: name, code, created_at. Includes: brand, axes, versions, publishedVersion, draftVersion."
+      description: "Filters: filter[status], filter[category], filter[division_type], filter[visible_to_all_schools], filter[is_published] (true: published and online, false: never published or unpublished), filter[search] (name or code). Sorts: name, code, created_at. Pinned courses always come first; the sort applies within pinned and unpinned courses. 20 per page by default. Includes: brand, axes, versions, publishedVersion, draftVersion."
       operationId: listCourses
       parameters:
         - $ref: '#/components/parameters/AcceptLanguage'
@@ -586,6 +586,7 @@ paths:
         - { name: 'filter[category]', in: query, schema: { type: string, example: all_ages } }
         - { name: 'filter[division_type]', in: query, schema: { type: string, example: levels } }
         - { name: 'filter[visible_to_all_schools]', in: query, schema: { type: boolean } }
+        - { name: 'filter[is_published]', in: query, schema: { type: boolean } }
         - { name: 'filter[search]', in: query, schema: { type: string, example: MST } }
         - { name: sort, in: query, schema: { type: string, example: name } }
         - { name: include, in: query, schema: { type: string, example: 'axes,publishedVersion,draftVersion' } }
@@ -692,6 +693,7 @@ paths:
                 description: { type: [string, 'null'] }
                 category: { type: string, enum: [children_only, all_ages, adults] }
                 content_language: { type: string }
+                is_pinned: { type: boolean, description: "Pin the course so it is listed before all others." }
                 content_type_ids: { type: [array, 'null'], items: { type: integer }, description: "Content types allowed in the course. Not sent (or null) → every active type is switched on. An explicit list (even []) is used as given." }
       responses:
         '200':
@@ -716,6 +718,63 @@ paths:
         - $ref: '#/components/parameters/AcceptLanguage'
       responses:
         '204': { description: Deleted. }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+  /platform/courses/{course}/publish:
+    parameters:
+      - $ref: '#/components/parameters/CourseId'
+    post:
+      tags: [Platform · Courses]
+      summary: "Publish a course (owner only)"
+      description: "An unpublished course goes back online (status `available`). A course that was never published publishes its draft: the publish checks run first (`422 PUBLISH_CHECKS_FAILED` with `meta.checks`), and `404 NO_DRAFT_VERSION` if it has no draft. `409 COURSE_ALREADY_PUBLISHED` if it is already published and online; `409 COURSE_ARCHIVED` if archived."
+      operationId: publishCourse
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                change_summary: { type: string, description: "Used only when a never-published draft is published." }
+      responses:
+        '200':
+          description: "OK."
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/CourseResource' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/UnprocessableEntity' }
+
+  /platform/courses/{course}/unpublish:
+    parameters:
+      - $ref: '#/components/parameters/CourseId'
+    post:
+      tags: [Platform · Courses]
+      summary: "Unpublish a course (owner only)"
+      description: "Takes the course offline (status `under_construction`, `is_published: false`). Its published version stays, so schools and learners that already have it keep it, but it cannot be switched on for a new school or learner (`409 COURSE_OFFLINE`) until it is published again. Publishing a new version keeps it offline. `409 COURSE_NOT_LIVE` if it is not published and online; `409 COURSE_ARCHIVED` if archived."
+      operationId: unpublishCourse
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+      responses:
+        '200':
+          description: "OK."
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/CourseResource' }
         '401': { $ref: '#/components/responses/Unauthenticated' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
@@ -751,7 +810,7 @@ paths:
     post:
       tags: [Platform · Courses]
       summary: "Restore an archived course (owner only)"
-      description: "Back to `available` when it has a published version, otherwise `under_construction`. `409 COURSE_NOT_ARCHIVED` if it is not archived."
+      description: "Back to the status it had when archived: an unpublished course stays unpublished; otherwise `available` when it has a published version, else `under_construction`. `409 COURSE_NOT_ARCHIVED` if it is not archived."
       operationId: restoreCourse
       parameters:
         - $ref: '#/components/parameters/AcceptLanguage'
@@ -5191,7 +5250,8 @@ components:
             status: { type: string, enum: [available, under_construction, archived] }
             status_label: { type: string }
             visible_to_all_schools: { type: boolean }
-            is_published: { type: boolean }
+            is_pinned: { type: boolean, description: "Pinned courses are listed before all others." }
+            is_published: { type: boolean, description: "Has a published version and is not unpublished (taken offline)." }
             published_version_id: { type: [integer, 'null'] }
             draft_version_id: { type: [integer, 'null'] }
             institutions_count: { type: integer }

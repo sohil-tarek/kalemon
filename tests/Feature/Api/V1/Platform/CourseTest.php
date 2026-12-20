@@ -125,6 +125,27 @@ class CourseTest extends TestCase
     }
 
     #[Test]
+    public function the_course_list_switches_between_published_and_unpublished_courses(): void
+    {
+        Course::factory()->published()->create(['name' => 'منشور']);
+        Course::factory()->create(['name' => 'غير منشور']);
+
+        $this->getJson('/api/v1/platform/courses?filter[is_published]=true')
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.attributes.name', 'منشور')
+            ->assertJsonPath('data.0.attributes.is_published', true);
+
+        $this->getJson('/api/v1/platform/courses?filter[is_published]=false')
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.attributes.name', 'غير منشور')
+            ->assertJsonPath('data.0.attributes.is_published', false);
+
+        $this->getJson('/api/v1/platform/courses')->assertJsonCount(2, 'data');
+    }
+
+    #[Test]
     public function a_pinned_course_is_listed_first_and_can_be_unpinned(): void
     {
         Course::factory()->create(['name' => 'أ كورس']);

@@ -9,7 +9,6 @@ use App\Enums\PlatformRole;
 use App\Enums\UserStatus;
 use App\Models\AuditLog;
 use App\Models\Course;
-use App\Models\CourseVersion;
 use App\Models\Enrollment;
 use App\Models\Institution;
 use App\Models\InstitutionMember;
@@ -252,11 +251,7 @@ class InstitutionTest extends TestCase
 
     private function publishedCourse(): Course
     {
-        $course = Course::factory()->create();
-        $version = CourseVersion::factory()->published()->for($course)->create();
-        $course->update(['published_version_id' => $version->id]);
-
-        return $course;
+        return Course::factory()->published()->create();
     }
 
     /**

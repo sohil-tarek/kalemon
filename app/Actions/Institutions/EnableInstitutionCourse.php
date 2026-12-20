@@ -27,6 +27,10 @@ class EnableInstitutionCourse
             throw BusinessRuleException::make('COURSE_NOT_PUBLISHED');
         }
 
+        if ($course->isOffline()) {
+            throw BusinessRuleException::make('COURSE_OFFLINE');
+        }
+
         return DB::transaction(function () use ($institution, $course): Institution {
             $institution->courses()->syncWithoutDetaching([$course->id => [
                 'is_enabled' => true,

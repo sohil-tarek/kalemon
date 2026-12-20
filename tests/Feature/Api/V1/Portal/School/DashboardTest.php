@@ -5,7 +5,6 @@ namespace Tests\Feature\Api\V1\Portal\School;
 use App\Enums\InstitutionRole;
 use App\Enums\StudentImportStatus;
 use App\Models\Course;
-use App\Models\CourseVersion;
 use App\Models\Division;
 use App\Models\Institution;
 use App\Models\InstitutionMember;
@@ -77,9 +76,8 @@ class DashboardTest extends TestCase
     #[Test]
     public function mastery_bands_per_course_add_up_to_100(): void
     {
-        $course = Course::factory()->create(['name' => 'نور']);
-        $version = CourseVersion::factory()->published()->for($course)->create();
-        $course->update(['published_version_id' => $version->id]);
+        $course = Course::factory()->published()->create(['name' => 'نور']);
+        $version = $course->publishedVersion;
         $outcome = UnitOutcome::factory()->create(['unit_id' => Unit::factory()->create(['division_id' => Division::factory()->create(['course_version_id' => $version->id])->id])->id]);
         $group = LearnerGroup::factory()->create(['institution_id' => $this->school->id, 'course_id' => $course->id]);
         $students = Learner::factory()->count(3)->student($this->school)->create();

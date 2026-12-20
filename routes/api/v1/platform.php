@@ -122,6 +122,8 @@ Route::prefix('courses')->name('courses.')->middleware('course.editable')->group
         Route::patch('{course}', 'update')->name('update');
         Route::delete('{course}', 'destroy')->name('destroy');
         Route::patch('{course}/visibility', 'visibility')->name('visibility');
+        Route::post('{course}/publish', 'publish')->name('publish');
+        Route::post('{course}/unpublish', 'unpublish')->name('unpublish');
         Route::post('{course}/archive', 'archive')->name('archive');
         Route::post('{course}/restore', 'restore')->name('restore');
     });

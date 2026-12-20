@@ -7,6 +7,7 @@ use App\Enums\CourseStatus;
 use App\Enums\DivisionType;
 use App\Models\Brand;
 use App\Models\Course;
+use App\Models\CourseVersion;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
 /**
@@ -33,5 +34,16 @@ class CourseFactory extends Factory
             'visible_to_all_schools' => false,
             'is_pinned' => false,
         ];
+    }
+
+    /**
+     * Published and online, as publishing a version leaves it: a published 1.0 and status available.
+     */
+    public function published(): static
+    {
+        return $this->state(fn (): array => ['status' => CourseStatus::Available])
+            ->afterCreating(function (Course $course): void {
+                $course->update(['published_version_id' => CourseVersion::factory()->published()->for($course)->create()->id]);
+            });
     }
 }

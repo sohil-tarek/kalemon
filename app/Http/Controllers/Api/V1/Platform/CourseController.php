@@ -5,12 +5,15 @@ namespace App\Http\Controllers\Api\V1\Platform;
 use App\Actions\Courses\ArchiveCourse;
 use App\Actions\Courses\CreateCourse;
 use App\Actions\Courses\DeleteCourse;
+use App\Actions\Courses\PublishCourse;
 use App\Actions\Courses\UpdateCourse;
 use App\Actions\Courses\UpdateCourseVisibility;
+use App\Enums\CourseStatus;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Platform\Courses\StoreCourseRequest;
 use App\Http\Requests\Platform\Courses\UpdateCourseRequest;
 use App\Http\Requests\Platform\Courses\UpdateVisibilityRequest;
+use App\Http\Requests\Platform\Courses\VersionActionRequest;
 use App\Http\Resources\CourseResource;
 use App\Http\Resources\CourseVersionResource;
 use App\Models\Course;
@@ -34,6 +37,7 @@ class CourseController extends Controller
 
     /**
      * Filters: filter[status], filter[category], filter[division_type], filter[visible_to_all_schools],
+     * filter[is_published] (true: published and online, false: never published or taken offline),
      * filter[search] (name or code). Sorts: name, code, created_at.
      * Pinned courses always come first; the sort applies within pinned and unpinned courses.
      * Includes: brand, axes, versions, publishedVersion, draftVersion.
@@ -52,6 +56,9 @@ class CourseController extends Controller
                 AllowedFilter::exact('category'),
                 AllowedFilter::exact('division_type'),
                 AllowedFilter::callback('visible_to_all_schools', fn (Builder $query, mixed $value) => $query->where('visible_to_all_schools', filter_var($value, FILTER_VALIDATE_BOOLEAN))),
+                AllowedFilter::callback('is_published', fn (Builder $query, mixed $value) => filter_var($value, FILTER_VALIDATE_BOOLEAN)
+                    ? $query->whereNotNull('published_version_id')->where('status', '!=', CourseStatus::UnderConstruction)
+                    : $query->where(fn (Builder $inner) => $inner->whereNull('published_version_id')->orWhere('status', CourseStatus::UnderConstruction))),
                 AllowedFilter::callback('search', function (Builder $query, mixed $value): void {
                     $term = '%'.(is_array($value) ? implode(',', $value) : $value).'%';
                     $query->where(fn (Builder $inner) => $inner->whereLike('name', $term)->orWhereLike('code', $term));
@@ -110,6 +117,26 @@ class CourseController extends Controller
         $visibleToAll = $request->has('visible_to_all_schools') ? $request->boolean('visible_to_all_schools') : null;
 
         return new CourseResource($updateVisibility->handle($course, $visibleToAll, $request->divisionVisibility()));
+    }
+
+    /**
+     * Publish the course (نشر). A course taken offline goes back online; a course never published
+     * publishes its draft (publish checks run first). Optional change_summary. Owner only.
+     */
+    #[Authorize('publish', 'course')]
+    public function publish(VersionActionRequest $request, Course $course, PublishCourse $publishCourse): CourseResource
+    {
+        return new CourseResource($publishCourse->publish($course, $request->input('change_summary')));
+    }
+
+    /**
+     * Unpublish (إلغاء النشر): take the course offline. Schools and learners that already have it
+     * keep it; it cannot be switched on for new ones until published again. Owner only.
+     */
+    #[Authorize('publish', 'course')]
+    public function unpublish(Course $course, PublishCourse $publishCourse): CourseResource
+    {
+        return new CourseResource($publishCourse->unpublish($course));
     }
 
     /**

@@ -26,6 +26,10 @@ class EnrollLearner
             throw BusinessRuleException::make('COURSE_NOT_PUBLISHED');
         }
 
+        if ($course->isOffline()) {
+            throw BusinessRuleException::make('COURSE_OFFLINE');
+        }
+
         $this->ensureAudienceMatches($learner, $course);
 
         $existing = $learner->enrollments()->where('course_id', $course->id)->first();
