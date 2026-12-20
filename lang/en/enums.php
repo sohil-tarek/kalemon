@@ -145,11 +145,18 @@ return [
     ],
     'question_type' => [
         'multiple_choice' => 'Multiple choice',
-        'audio_discrimination' => 'Audio discrimination',
+        'multiple_select' => 'Multiple select',
         'true_false' => 'True / false',
-        'ordering' => 'Ordering',
         'matching' => 'Matching',
+        'ordering' => 'Ordering',
+        'drag_drop' => 'Drag and drop',
+        'dropdown' => 'Dropdown',
+        'audio_discrimination' => 'Audio discrimination',
         'voice_recording' => 'Voice recording',
+    ],
+    'pair_side' => [
+        'first' => 'First side',
+        'second' => 'Second side',
     ],
     'exam_scope' => [
         'lesson' => 'Lesson',

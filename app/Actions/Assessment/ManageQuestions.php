@@ -28,7 +28,7 @@ use Illuminate\Validation\ValidationException;
 class ManageQuestions
 {
     /**
-     * @param  array{lesson_outcome_uid: string, type: string, prompt: string, prompt_audio_media_id?: int|null, options?: list<array<string, mixed>>}  $data
+     * @param  array{lesson_outcome_uid: string, type: string, prompt?: string|null, prompt_audio_media_id?: int|null, prompt_image_media_id?: int|null, explanation?: string|null, explanation_image_media_id?: int|null, options?: list<array<string, mixed>>}  $data
      */
     public function create(Course $course, array $data): Question
     {
@@ -36,8 +36,11 @@ class ManageQuestions
             $question = $course->questions()->create([
                 ...$this->outcomeLinks($course, $data['lesson_outcome_uid']),
                 'type' => $data['type'],
-                'prompt' => $data['prompt'],
+                'prompt' => $data['prompt'] ?? null,
                 'prompt_audio_media_id' => $data['prompt_audio_media_id'] ?? null,
+                'prompt_image_media_id' => $data['prompt_image_media_id'] ?? null,
+                'explanation' => $data['explanation'] ?? null,
+                'explanation_image_media_id' => $data['explanation_image_media_id'] ?? null,
                 'status' => ContentStatus::Draft,
                 'created_by' => request()->user()?->getKey(),
             ]);
@@ -59,7 +62,7 @@ class ManageQuestions
                 $question->fill($this->outcomeLinks($question->course, $changes['lesson_outcome_uid']));
             }
 
-            $question->fill(array_intersect_key($changes, array_flip(['type', 'prompt', 'prompt_audio_media_id'])));
+            $question->fill(array_intersect_key($changes, array_flip(['type', 'prompt', 'prompt_audio_media_id', 'prompt_image_media_id', 'explanation', 'explanation_image_media_id'])));
             $dirty = array_keys($question->getDirty());
             $question->save();
 
@@ -81,8 +84,11 @@ class ManageQuestions
      */
     public function publish(Question $question): Question
     {
-        $options = $question->options()->get()->map->only(['text', 'media_id', 'is_correct', 'correct_position', 'match_key'])->all();
-        $errors = QuestionStructure::errors($question->type, $options);
+        $errors = QuestionStructure::errors($question->type, $question->optionsForChecks(), $question->prompt);
+
+        if (trim((string) $question->prompt) === '' && $question->prompt_image_media_id === null) {
+            $errors['prompt'] = __('assessment.prompt_content');
+        }
 
         if ($errors !== []) {
             throw BusinessRuleException::make('QUESTION_STRUCTURE_INVALID', 422, meta: ['errors' => $errors]);
@@ -214,13 +220,18 @@ class ManageQuestions
     {
         $question->options()->delete();
 
+        // validated() builds the array rule by rule, so an option without text can come after a later
+        // one: put them back in the order they were sent.
+        ksort($options);
+
         foreach (array_values($options) as $i => $option) {
             $question->options()->create([
                 'text' => $option['text'] ?? null,
                 'media_id' => $option['media_id'] ?? null,
                 'is_correct' => (bool) ($option['is_correct'] ?? false),
                 'correct_position' => $question->type === QuestionType::Ordering ? ($option['correct_position'] ?? null) : null,
-                'match_key' => $question->type === QuestionType::Matching ? ($option['match_key'] ?? null) : null,
+                'match_key' => $question->type->hasPairs() ? ($option['match_key'] ?? null) : null,
+                'side' => $question->type->hasPairs() ? ($option['side'] ?? null) : null,
                 'sort_order' => $i + 1,
             ]);
         }
@@ -238,6 +249,6 @@ class ManageQuestions
 
     private function label(Question $question): string
     {
-        return $question->loadMissing('course')->course->code.' › '.mb_strimwidth($question->prompt, 0, 60, '…');
+        return $question->loadMissing('course')->course->code.' › '.mb_strimwidth($question->prompt ?: __('assessment.image_prompt'), 0, 60, '…');
     }
 }

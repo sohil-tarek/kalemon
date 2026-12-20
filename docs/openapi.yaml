@@ -4073,7 +4073,7 @@ paths:
       parameters:
         - $ref: '#/components/parameters/AcceptLanguage'
         - { name: 'filter[status]', in: query, schema: { type: string, enum: [draft, published, archived] } }
-        - { name: 'filter[type]', in: query, schema: { type: string, enum: [multiple_choice, audio_discrimination, true_false, ordering, matching, voice_recording] } }
+        - { name: 'filter[type]', in: query, schema: { type: string, enum: [multiple_choice, multiple_select, true_false, matching, ordering, drag_drop, dropdown, audio_discrimination, voice_recording] } }
         - { name: 'filter[axis_id]', in: query, schema: { type: integer } }
         - { name: 'filter[lesson_outcome_uid]', in: query, schema: { type: string } }
         - { name: 'filter[unit_outcome_uid]', in: query, schema: { type: string } }
@@ -5659,19 +5659,23 @@ components:
       type: object
       properties:
         id: { type: integer, readOnly: true }
-        text: { type: [string, 'null'], maxLength: 500 }
-        media_id: { type: [integer, 'null'] }
-        is_correct: { type: boolean }
-        correct_position: { type: [integer, 'null'], description: "ordering only" }
-        match_key: { type: [string, 'null'], description: "matching only; two options share a key" }
+        text: { type: [string, 'null'], maxLength: 500, description: "Every option needs text or media_id (or both)." }
+        media_id: { type: [integer, 'null'], description: "An image (or audio) from POST /platform/media." }
+        is_correct: { type: boolean, description: "multiple_choice, audio_discrimination, true_false, dropdown: exactly one. multiple_select: at least one, not all." }
+        correct_position: { type: [integer, 'null'], description: "ordering only: 1..n, each once (2–10 items)" }
+        match_key: { type: [string, 'null'], description: "matching / drag_drop only: the two options of a pair share a key (2–5 pairs)" }
+        side: { type: [string, 'null'], enum: [first, second, null], description: "matching / drag_drop only: first = الطرف الأول / العنصر, second = الطرف الثاني / المكان. When left out, the first option of each key is the first side." }
         sort_order: { type: integer, readOnly: true }
     QuestionInput:
       type: object
       properties:
         lesson_outcome_uid: { type: string, example: '01JF0000000000000000000000' }
-        type: { type: string, enum: [multiple_choice, audio_discrimination, true_false, ordering, matching, voice_recording] }
-        prompt: { type: string, maxLength: 2000 }
+        type: { type: string, enum: [multiple_choice, multiple_select, true_false, matching, ordering, drag_drop, dropdown, audio_discrimination, voice_recording] }
+        prompt: { type: [string, 'null'], maxLength: 2000, description: "Text and/or prompt_image_media_id: at least one. dropdown: holds the blank ___ exactly once." }
+        prompt_image_media_id: { type: [integer, 'null'], description: "An image from POST /platform/media." }
         prompt_audio_media_id: { type: [integer, 'null'] }
+        explanation: { type: [string, 'null'], maxLength: 2000, description: "Shown to the learner after answering (optional)." }
+        explanation_image_media_id: { type: [integer, 'null'], description: "An image from POST /platform/media." }
         options: { type: array, maxItems: 10, items: { $ref: '#/components/schemas/QuestionOption' } }
       example:
         lesson_outcome_uid: '01JF0000000000000000000000'
@@ -5693,10 +5697,13 @@ components:
             lesson_outcome_uid: { type: string }
             unit_outcome_uid: { type: string }
             axis_id: { type: integer }
-            type: { type: string, enum: [multiple_choice, audio_discrimination, true_false, ordering, matching, voice_recording] }
+            type: { type: string, enum: [multiple_choice, multiple_select, true_false, matching, ordering, drag_drop, dropdown, audio_discrimination, voice_recording] }
             type_label: { type: string }
-            prompt: { type: string }
+            prompt: { type: [string, 'null'] }
             prompt_audio_media_id: { type: [integer, 'null'] }
+            prompt_image_media_id: { type: [integer, 'null'] }
+            explanation: { type: [string, 'null'] }
+            explanation_image_media_id: { type: [integer, 'null'] }
             status: { type: string, enum: [draft, published, archived] }
             status_label: { type: string }
             options: { type: array, items: { $ref: '#/components/schemas/QuestionOption' } }

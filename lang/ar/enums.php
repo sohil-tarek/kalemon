@@ -145,11 +145,18 @@ return [
     ],
     'question_type' => [
         'multiple_choice' => 'اختيار من متعدد',
-        'audio_discrimination' => 'تمييز سمعي',
+        'multiple_select' => 'اختيار أكثر من إجابة',
         'true_false' => 'صح أو خطأ',
-        'ordering' => 'ترتيب',
         'matching' => 'توصيل',
+        'ordering' => 'ترتيب',
+        'drag_drop' => 'سحب وإفلات',
+        'dropdown' => 'اختيار من قائمة',
+        'audio_discrimination' => 'تمييز سمعي',
         'voice_recording' => 'تسجيل صوتي',
+    ],
+    'pair_side' => [
+        'first' => 'الطرف الأول',
+        'second' => 'الطرف الثاني',
     ],
     'exam_scope' => [
         'lesson' => 'درس',

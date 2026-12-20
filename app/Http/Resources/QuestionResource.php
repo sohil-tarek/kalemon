@@ -27,6 +27,9 @@ class QuestionResource extends JsonApiResource
             'type_label' => $this->type->label(),
             'prompt' => $this->prompt,
             'prompt_audio_media_id' => $this->prompt_audio_media_id,
+            'prompt_image_media_id' => $this->prompt_image_media_id,
+            'explanation' => $this->explanation,
+            'explanation_image_media_id' => $this->explanation_image_media_id,
             'status' => $this->status->value,
             'status_label' => $this->status->label(),
             'options' => fn (): array => $this->resource->loadMissing('options')->options->map(fn ($option): array => [
@@ -36,6 +39,7 @@ class QuestionResource extends JsonApiResource
                 'is_correct' => $option->is_correct,
                 'correct_position' => $option->correct_position,
                 'match_key' => $option->match_key,
+                'side' => $option->side?->value,
                 'sort_order' => $option->sort_order,
             ])->all(),
             'used_in_exams' => fn (): int => $this->exams_count ?? $this->exams()->count(),

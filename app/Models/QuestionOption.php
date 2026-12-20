@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\PairSide;
 use Database\Factories\QuestionOptionFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -11,7 +12,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 /**
  * An answer option of a question.
  */
-#[Fillable(['question_id', 'text', 'media_id', 'is_correct', 'correct_position', 'match_key', 'sort_order'])]
+#[Fillable(['question_id', 'text', 'media_id', 'is_correct', 'correct_position', 'match_key', 'side', 'sort_order'])]
 class QuestionOption extends Model
 {
     /** @use HasFactory<QuestionOptionFactory> */
@@ -25,6 +26,7 @@ class QuestionOption extends Model
         return [
             'is_correct' => 'boolean',
             'correct_position' => 'integer',
+            'side' => PairSide::class,
             'sort_order' => 'integer',
         ];
     }
