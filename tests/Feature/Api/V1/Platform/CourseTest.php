@@ -122,6 +122,38 @@ class CourseTest extends TestCase
     }
 
     #[Test]
+    public function a_pinned_course_is_listed_first_and_can_be_unpinned(): void
+    {
+        Course::factory()->create(['name' => 'أ كورس']);
+        $bareq = Course::factory()->create(['name' => 'بارق تعلم مدمج']);
+        Course::factory()->create(['name' => 'ت كورس']);
+
+        $this->getJson('/api/v1/platform/courses')
+            ->assertOk()
+            ->assertJsonPath('data.0.attributes.name', 'أ كورس');
+
+        $this->patchJson("/api/v1/platform/courses/{$bareq->id}", ['is_pinned' => true])
+            ->assertOk()
+            ->assertJsonPath('data.attributes.is_pinned', true);
+
+        $this->getJson('/api/v1/platform/courses')
+            ->assertJsonPath('data.0.attributes.name', 'بارق تعلم مدمج')
+            ->assertJsonPath('data.1.attributes.name', 'أ كورس');
+
+        $this->assertSame(['بارق تعلم مدمج', 'أ كورس', 'ت كورس'], Course::query()->ordered()->pluck('name')->all());
+        $this->assertTrue(AuditLog::query()->where('action', 'course.updated')->exists());
+
+        $this->getJson('/api/v1/platform/courses?sort=name')
+            ->assertJsonPath('data.0.attributes.name', 'أ كورس');
+
+        $this->patchJson("/api/v1/platform/courses/{$bareq->id}", ['is_pinned' => false])
+            ->assertJsonPath('data.attributes.is_pinned', false);
+
+        $this->getJson('/api/v1/platform/courses')
+            ->assertJsonPath('data.0.attributes.name', 'أ كورس');
+    }
+
+    #[Test]
     public function axes_can_be_added_renamed_archived_and_deleted_only_when_unused(): void
     {
         $course = Course::factory()->create();

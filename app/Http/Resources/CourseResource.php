@@ -42,6 +42,7 @@ class CourseResource extends JsonApiResource
             'status' => $this->status->value,
             'status_label' => $this->status->label(),
             'visible_to_all_schools' => $this->visible_to_all_schools,
+            'is_pinned' => $this->is_pinned,
             'is_published' => $this->published_version_id !== null,
             'published_version_id' => $this->published_version_id,
             'draft_version_id' => $this->draft_version_id,

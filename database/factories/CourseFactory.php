@@ -31,6 +31,7 @@ class CourseFactory extends Factory
             'division_type' => DivisionType::Levels,
             'status' => CourseStatus::UnderConstruction,
             'visible_to_all_schools' => false,
+            'is_pinned' => false,
         ];
     }
 }

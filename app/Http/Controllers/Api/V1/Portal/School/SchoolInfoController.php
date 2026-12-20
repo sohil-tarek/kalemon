@@ -40,7 +40,7 @@ class SchoolInfoController extends Controller
     {
         $courses = app(SchoolContext::class)->school()->courses()
             ->wherePivot('is_enabled', true)
-            ->orderBy('courses.name')
+            ->ordered()
             ->get(['courses.id', 'courses.name']);
 
         return new JsonResponse(['data' => $courses->map(fn ($course): array => [

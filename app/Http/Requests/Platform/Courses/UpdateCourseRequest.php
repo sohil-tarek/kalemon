@@ -30,6 +30,7 @@ class UpdateCourseRequest extends FormRequest
             'description' => ['sometimes', 'nullable', 'string', 'max:2000'],
             'category' => ['sometimes', 'required', Rule::enum(CourseCategory::class)],
             'content_language' => ['sometimes', 'required', 'string', 'max:64'],
+            'is_pinned' => ['sometimes', 'boolean'],
             'content_type_ids' => ['sometimes', 'array'],
             'content_type_ids.*' => ['integer', 'distinct', Rule::exists('content_types', 'id')->where('status', ActiveStatus::Active->value)],
         ];

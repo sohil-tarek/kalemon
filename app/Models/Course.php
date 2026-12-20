@@ -7,6 +7,8 @@ use App\Enums\CourseStatus;
 use App\Enums\DivisionType;
 use Database\Factories\CourseFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Attributes\Scope;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -16,7 +18,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 /**
  * A course built once by the platform team and shared with schools and learners.
  */
-#[Fillable(['brand_id', 'name', 'code', 'description', 'category', 'content_language', 'division_type', 'status', 'visible_to_all_schools', 'published_version_id', 'draft_version_id', 'created_by'])]
+#[Fillable(['brand_id', 'name', 'code', 'description', 'category', 'content_language', 'division_type', 'status', 'visible_to_all_schools', 'is_pinned', 'published_version_id', 'draft_version_id', 'created_by'])]
 class Course extends Model
 {
     /** @use HasFactory<CourseFactory> */
@@ -32,7 +34,19 @@ class Course extends Model
             'division_type' => DivisionType::class,
             'status' => CourseStatus::class,
             'visible_to_all_schools' => 'boolean',
+            'is_pinned' => 'boolean',
         ];
+    }
+
+    /**
+     * The order of every course list: pinned courses first, then by name.
+     *
+     * @param  Builder<self>  $query
+     */
+    #[Scope]
+    protected function ordered(Builder $query): void
+    {
+        $query->orderByDesc('courses.is_pinned')->orderBy('courses.name');
     }
 
     /**

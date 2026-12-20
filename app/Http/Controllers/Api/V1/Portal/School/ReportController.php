@@ -37,7 +37,7 @@ class ReportController extends Controller
     public function filters(): JsonResponse
     {
         $scope = $this->scope([]);
-        $groups = $scope->groups()->with(['course:id,name', 'teachers.user:id,name'])->orderBy('learner_groups.name')->get();
+        $groups = $scope->groups()->with(['course:id,name,is_pinned', 'teachers.user:id,name'])->orderBy('learner_groups.name')->get();
         $teachers = $groups->flatMap(fn ($g) => $g->teachers->filter(fn ($t) => $t->pivot->role === 'lead'))->unique('id')
             ->map(fn ($t): array => ['id' => $t->id, 'name' => $t->user?->name])->sortBy('name')->values();
 
@@ -47,7 +47,7 @@ class ReportController extends Controller
             'attributes' => [
                 'periods' => array_map(fn (string $p): array => ['value' => $p, 'label' => __('reports.periods.'.$p)], ReportFilters::PERIODS),
                 'default_period' => 'last_30_days',
-                'courses' => $groups->pluck('course')->filter()->unique('id')->map(fn ($c): array => ['id' => $c->id, 'name' => $c->name])->sortBy('name')->values(),
+                'courses' => $groups->pluck('course')->filter()->unique('id')->sortBy([['is_pinned', 'desc'], ['name', 'asc']])->map(fn ($c): array => ['id' => $c->id, 'name' => $c->name])->values(),
                 'groups' => $groups->map(fn ($g): array => ['id' => $g->id, 'name' => $g->name, 'course_id' => $g->course_id])->values(),
                 'teachers' => $teachers,
                 'modes' => array_map(fn (string $m): array => ['value' => $m, 'label' => __('school.modes.'.$m)], ['class', 'hybrid', 'self']),

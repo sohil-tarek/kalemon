@@ -91,7 +91,7 @@ class DashboardQuery
      */
     private function courseHealth(): array
     {
-        $courses = Course::query()->orderBy('name')->get(['id', 'code', 'name', 'status', 'published_version_id', 'draft_version_id']);
+        $courses = Course::query()->ordered()->get(['id', 'code', 'name', 'status', 'published_version_id', 'draft_version_id']);
         $versions = $courses->mapWithKeys(fn (Course $course): array => [$course->id => $course->published_version_id ?? $course->draft_version_id])->filter();
         $ids = $versions->values()->all();
 

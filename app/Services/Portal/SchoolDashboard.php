@@ -117,7 +117,7 @@ class SchoolDashboard
                     'added_this_week' => (clone $noGroup)->where('created_at', '>=', now()->subDays(7))->count(),
                     'courses' => DB::table('enrollments')->join('courses', 'courses.id', '=', 'enrollments.course_id')
                         ->whereIn('enrollments.learner_id', (clone $noGroup)->select('learners.id'))
-                        ->distinct()->orderBy('courses.name')->pluck('courses.name')->all(),
+                        ->distinct()->orderByDesc('courses.is_pinned')->orderBy('courses.name')->pluck('courses.name')->all(),
                 ], '/school/students?filter[segment]=no_group');
             }
         }

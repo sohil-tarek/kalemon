@@ -22,7 +22,7 @@ class InstitutionCourseController extends Controller
     #[Authorize('view', 'institution')]
     public function index(Institution $institution): AnonymousResourceCollection
     {
-        return CourseResource::collection($institution->courses()->orderBy('name')->get());
+        return CourseResource::collection($institution->courses()->ordered()->get());
     }
 
     /**

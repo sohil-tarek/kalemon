@@ -132,7 +132,7 @@ class StaffRoleController extends Controller
             'roles' => $roles,
             'staff' => $staff,
             'scopeTargets' => [
-                'curricula' => $school->courses()->wherePivot('is_enabled', true)->orderBy('courses.name')->get(['courses.id', 'courses.name'])
+                'curricula' => $school->courses()->wherePivot('is_enabled', true)->ordered()->get(['courses.id', 'courses.name'])
                     ->map(fn (Course $course): array => ['id' => (string) $course->id, 'name' => $course->name])->all(),
                 'stages' => array_map(fn (string $stage): array => ['id' => $stage, 'name' => __('school.stages.'.$stage)], StaffScope::STAGES),
             ],

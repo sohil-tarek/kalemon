@@ -34,7 +34,8 @@ class CourseController extends Controller
 
     /**
      * Filters: filter[status], filter[category], filter[division_type], filter[visible_to_all_schools],
-     * filter[search] (name or code). Sorts: name, code, created_at.
+     * filter[search] (name or code). Sorts: is_pinned, name, code, created_at.
+     * By default pinned courses come first, then by name.
      * Includes: brand, axes, versions, publishedVersion, draftVersion.
      */
     #[Authorize('viewAny', Course::class)]
@@ -55,9 +56,9 @@ class CourseController extends Controller
                     $query->where(fn (Builder $inner) => $inner->whereLike('name', $term)->orWhereLike('code', $term));
                 }),
             )
-            ->allowedSorts('name', 'code', 'created_at')
+            ->allowedSorts('is_pinned', 'name', 'code', 'created_at')
             ->allowedIncludes(...self::INCLUDES)
-            ->defaultSort('name');
+            ->defaultSort('-is_pinned', 'name');
 
         $page = JsonApiPagination::paginate($courses, $request);
         $this->prepareIncludes($page->getCollection());
