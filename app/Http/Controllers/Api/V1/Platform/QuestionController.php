@@ -43,7 +43,7 @@ class QuestionController extends Controller
             ->allowedSorts('created_at')
             ->defaultSort('-created_at');
 
-        return QuestionResource::collection(JsonApiPagination::paginate($questions, $request));
+        return QuestionResource::collection(JsonApiPagination::paginate($questions, $request, JsonApiPagination::PLATFORM_LIST_SIZE));
     }
 
     #[Authorize('view', 'course')]

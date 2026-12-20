@@ -46,7 +46,7 @@ class InstitutionController extends Controller
             ->allowedIncludes('country', 'courses', 'admins', 'admins.user')
             ->defaultSort('name');
 
-        return InstitutionResource::collection(JsonApiPagination::paginate($institutions, $request));
+        return InstitutionResource::collection(JsonApiPagination::paginate($institutions, $request, JsonApiPagination::PLATFORM_LIST_SIZE));
     }
 
     #[Authorize('view', 'institution')]

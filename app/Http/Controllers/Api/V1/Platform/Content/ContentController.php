@@ -69,6 +69,14 @@ abstract class ContentController extends Controller
     protected function scopeList(Builder $query): void {}
 
     /**
+     * Default page size of the list when the client sends no page[size].
+     */
+    protected function pageSize(): int
+    {
+        return JsonApiPagination::DEFAULT_SIZE;
+    }
+
+    /**
      * Stores the optional cover and returns the column to save.
      *
      * @return array{image_path?: string}
@@ -118,7 +126,7 @@ abstract class ContentController extends Controller
             ->allowedIncludes(...$this->includes())
             ->defaultSort($sorts[0], 'id');
 
-        $page = JsonApiPagination::paginate($rows, $request);
+        $page = JsonApiPagination::paginate($rows, $request, $this->pageSize());
         app(ContentPreloader::class)->prepare($page->getCollection(), $this->requestedIncludes($request));
 
         return $this->resource()::collection($page);

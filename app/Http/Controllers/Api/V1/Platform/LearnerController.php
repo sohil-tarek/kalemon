@@ -62,7 +62,7 @@ class LearnerController extends Controller
             ->allowedIncludes('guardian', 'user', 'country', 'enrollments', 'enrollments.course')
             ->defaultSort('name');
 
-        return LearnerResource::collection(JsonApiPagination::paginate($learners, $request));
+        return LearnerResource::collection(JsonApiPagination::paginate($learners, $request, JsonApiPagination::PLATFORM_LIST_SIZE));
     }
 
     #[Authorize('view', 'learner')]

@@ -27,7 +27,7 @@ class AuditLogController extends Controller
     #[Authorize('viewAny', AuditLog::class)]
     public function index(Request $request, AuditLogQuery $query): AnonymousResourceCollection
     {
-        return AuditLogResource::collection(JsonApiPagination::paginate($query->build($request), $request));
+        return AuditLogResource::collection(JsonApiPagination::paginate($query->build($request), $request, JsonApiPagination::PLATFORM_LIST_SIZE));
     }
 
     /**

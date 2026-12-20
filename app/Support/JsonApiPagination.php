@@ -17,6 +17,9 @@ class JsonApiPagination
     /** Groups, students, teachers, staff and parents tables. */
     public const SCHOOL_LIST_SIZE = 20;
 
+    /** Platform team, institutions, learners, audit log, questions, exams and divisions lists. */
+    public const PLATFORM_LIST_SIZE = 20;
+
     public const MAX_SIZE = 100;
 
     public static function paginate(Builder|QueryBuilder $query, Request $request, int $defaultSize = self::DEFAULT_SIZE): LengthAwarePaginator

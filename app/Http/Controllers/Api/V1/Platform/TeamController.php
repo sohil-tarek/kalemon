@@ -49,7 +49,7 @@ class TeamController extends Controller
             ->allowedSorts('name', 'email', 'created_at', 'last_active_at')
             ->defaultSort('name');
 
-        return UserResource::collection(JsonApiPagination::paginate($members, $request));
+        return UserResource::collection(JsonApiPagination::paginate($members, $request, JsonApiPagination::PLATFORM_LIST_SIZE));
     }
 
     #[Authorize('view', 'member')]

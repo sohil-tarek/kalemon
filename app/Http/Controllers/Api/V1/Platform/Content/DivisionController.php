@@ -8,6 +8,7 @@ use App\Models\Course;
 use App\Models\CourseVersion;
 use App\Models\Division;
 use App\Support\ContentImage;
+use App\Support\JsonApiPagination;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Routing\Attributes\Controllers\Authorize;
@@ -40,6 +41,11 @@ class DivisionController extends ContentController
     protected function includes(): array
     {
         return ['units', 'units.lessons', 'vocabularyItems'];
+    }
+
+    protected function pageSize(): int
+    {
+        return JsonApiPagination::PLATFORM_LIST_SIZE;
     }
 
     #[Authorize('update', 'course')]

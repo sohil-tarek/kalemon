@@ -43,7 +43,7 @@ class ExamController extends Controller
             ->allowedSorts('created_at', 'title')
             ->defaultSort('-created_at');
 
-        return ExamResource::collection(JsonApiPagination::paginate($exams, $request));
+        return ExamResource::collection(JsonApiPagination::paginate($exams, $request, JsonApiPagination::PLATFORM_LIST_SIZE));
     }
 
     #[Authorize('view', 'course')]
