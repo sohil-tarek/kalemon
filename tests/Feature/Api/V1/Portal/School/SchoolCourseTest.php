@@ -11,6 +11,7 @@ use App\Models\Lesson;
 use App\Models\LessonElement;
 use App\Models\Unit;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Storage;
 use Laravel\Sanctum\Sanctum;
 use PHPUnit\Framework\Attributes\Test;
 use Tests\TestCase;
@@ -93,6 +94,7 @@ class SchoolCourseTest extends TestCase
         $admin = InstitutionMember::factory()->admin()->create(['institution_id' => $school->id]);
         $course = Course::factory()->published()->create(['name' => 'بارق', 'code' => 'BRQ']);
         $school->courses()->attach($course->id, ['is_enabled' => true, 'enabled_at' => now()]);
+        Storage::fake('public');
 
         $division = Division::factory()->create([
             'course_version_id' => $course->published_version_id,
@@ -100,6 +102,7 @@ class SchoolCourseTest extends TestCase
             'code' => 'L1',
             'name' => 'المستوى الأول',
             'sort_order' => 1,
+            'image_path' => 'content/2026/12/level.jpg',
         ]);
         $unit = Unit::factory()->create([
             'division_id' => $division->id,
@@ -108,6 +111,7 @@ class SchoolCourseTest extends TestCase
             'code' => 'U1',
             'title' => 'الوحدة الأولى',
             'sort_order' => 1,
+            'image_path' => 'content/2026/12/unit.jpg',
         ]);
         $lesson = Lesson::factory()->create([
             'unit_id' => $unit->id,
@@ -116,6 +120,7 @@ class SchoolCourseTest extends TestCase
             'code' => 'LS1',
             'title' => 'الدرس الأول',
             'sort_order' => 1,
+            'image_path' => 'content/2026/12/lesson.jpg',
         ]);
         $element = LessonElement::factory()->create([
             'lesson_id' => $lesson->id,
@@ -134,17 +139,25 @@ class SchoolCourseTest extends TestCase
 
         Sanctum::actingAs($admin->user, ['school', 'portal:school_admin']);
 
+        $this->getJson('/api/v1/portal/school/courses?school_id='.$school->id)
+            ->assertOk()
+            ->assertJsonPath('data.0.attributes.divisions.0.image_url', Storage::disk('public')->url('content/2026/12/level.jpg'));
+
         $this->getJson('/api/v1/portal/school/courses/'.$course->id.'?school_id='.$school->id)
             ->assertOk()
             ->assertJsonPath('data.attributes.code', 'BRQ')
             ->assertJsonPath('data.attributes.divisions.0.code', 'L1')
+            ->assertJsonPath('data.attributes.divisions.0.image_url', Storage::disk('public')->url('content/2026/12/level.jpg'))
             ->assertJsonPath('data.attributes.divisions.0.units.0.title', 'الوحدة الأولى')
+            ->assertJsonPath('data.attributes.divisions.0.units.0.image_url', Storage::disk('public')->url('content/2026/12/unit.jpg'))
             ->assertJsonPath('data.attributes.divisions.0.units.0.lessons.0.uid', $lesson->uid)
+            ->assertJsonPath('data.attributes.divisions.0.units.0.lessons.0.image_url', Storage::disk('public')->url('content/2026/12/lesson.jpg'))
             ->assertJsonCount(1, 'data.attributes.divisions.0.units.0.lessons');
 
         $this->getJson('/api/v1/portal/school/courses/'.$course->id.'/lessons/'.$lesson->uid.'?school_id='.$school->id)
             ->assertOk()
             ->assertJsonPath('data.attributes.title', 'الدرس الأول')
+            ->assertJsonPath('data.attributes.image_url', Storage::disk('public')->url('content/2026/12/lesson.jpg'))
             ->assertJsonPath('data.attributes.unit_uid', $unit->uid)
             ->assertJsonPath('data.attributes.elements.0.uid', $element->uid)
             ->assertJsonPath('data.attributes.elements.0.data.field_1', 12);

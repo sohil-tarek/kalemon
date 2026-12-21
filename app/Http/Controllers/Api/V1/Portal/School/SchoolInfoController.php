@@ -7,6 +7,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Division;
 use App\Queries\School\TeacherQuery;
 use App\Services\Portal\SchoolContext;
+use App\Support\ContentImage;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -52,7 +53,7 @@ class SchoolInfoController extends Controller
                 ->whereIn('course_version_id', $versionIds)
                 ->where('status', '!=', ContentStatus::Archived)
                 ->orderBy('sort_order')
-                ->get(['course_version_id', 'uid', 'code', 'name'])
+                ->get(['course_version_id', 'uid', 'code', 'name', 'image_path'])
                 ->groupBy('course_version_id');
 
         return new JsonResponse(['data' => $courses->map(fn ($course): array => [
@@ -64,6 +65,7 @@ class SchoolInfoController extends Controller
                     'uid' => $division->uid,
                     'code' => $division->code,
                     'name' => $division->name,
+                    'image_url' => ContentImage::url($division->image_path),
                 ])->values()->all(),
             ],
         ])->values()->all()], 200, ['Content-Type' => 'application/vnd.api+json']);

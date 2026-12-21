@@ -2052,7 +2052,8 @@ paths:
       - School · Info
       summary: Courses switched on for the school
       description: For the teacher form's course picker (`course_ids`) and the group form's division picker.
-        Each course includes `divisions` of its published version (`uid`, `code`, `name`).
+        Each course includes `divisions` of its published version (`uid`, `code`, `name`, `image_url`).
+        A course has no image of its own.
         Optional `school_id` returns only the courses switched on for that school. The caller must belong
         to that school. Omit `school_id` to use the school of the login (`X-Institution-Id` when the admin
         has several schools). A course switched off for the school is left out.
@@ -2102,6 +2103,10 @@ paths:
                                   name:
                                     type: string
                                     example: المستوى الأول
+                                  image_url:
+                                    type: string
+                                    nullable: true
+                                    description: Public URL of the division cover, or null.
         '401':
           $ref: '#/components/responses/Unauthenticated'
         '403':
@@ -2114,6 +2119,7 @@ paths:
       - School · Courses
       summary: Course content of a switched-on course
       description: The published divisions of the course, each with its units, and each unit with its lessons.
+        Divisions, units and lessons include `image_url`. A course has no image of its own.
         Optional `school_id` reads the course as switched on for that school. The caller must belong to that school.
         A course that is not switched on for the school returns 404.
       operationId: schoolCourse
@@ -2168,6 +2174,9 @@ paths:
                                 name:
                                   type: string
                                   example: المستوى الأول
+                                image_url:
+                                  type: string
+                                  nullable: true
                                 units:
                                   type: array
                                   items:
@@ -2179,6 +2188,9 @@ paths:
                                         type: string
                                       title:
                                         type: string
+                                      image_url:
+                                        type: string
+                                        nullable: true
                                       lessons:
                                         type: array
                                         items:
@@ -2190,6 +2202,9 @@ paths:
                                               type: string
                                             title:
                                               type: string
+                                            image_url:
+                                              type: string
+                                              nullable: true
         '401':
           $ref: '#/components/responses/Unauthenticated'
         '403':
@@ -2247,6 +2262,9 @@ paths:
                             type: string
                           title:
                             type: string
+                          image_url:
+                            type: string
+                            nullable: true
                           unit_uid:
                             type: string
                           elements:

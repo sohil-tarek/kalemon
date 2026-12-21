@@ -49,14 +49,17 @@ class SchoolCourseController extends Controller
                     'uid' => $division->uid,
                     'code' => $division->code,
                     'name' => $division->name,
+                    'image_url' => ContentImage::url($division->image_path),
                     'units' => $division->units->map(fn (Unit $unit): array => [
                         'uid' => $unit->uid,
                         'code' => $unit->code,
                         'title' => $unit->title,
+                        'image_url' => ContentImage::url($unit->image_path),
                         'lessons' => $unit->lessons->map(fn (Lesson $lesson): array => [
                             'uid' => $lesson->uid,
                             'code' => $lesson->code,
                             'title' => $lesson->title,
+                            'image_url' => ContentImage::url($lesson->image_path),
                         ])->values()->all(),
                     ])->values()->all(),
                 ])->values()->all(),
@@ -88,6 +91,7 @@ class SchoolCourseController extends Controller
             'attributes' => [
                 'code' => $lesson->code,
                 'title' => $lesson->title,
+                'image_url' => ContentImage::url($lesson->image_path),
                 'unit_uid' => $lesson->unit->uid,
                 'elements' => $lesson->elements->map(fn (LessonElement $element): array => [
                     'uid' => $element->uid,
