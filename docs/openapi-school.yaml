@@ -98,6 +98,8 @@ tags:
     archived automatically after their end date. Archived groups do not block disabling a teacher.'
 - name: School · Info
   description: 'Read-only school facts: seats, enabled courses.'
+- name: School · Courses
+  description: Courses switched on for a school. Send `school_id` to list that school's courses.
 security:
 - bearerAuth: []
 paths:
@@ -2046,13 +2048,23 @@ paths:
   /portal/school/courses:
     get:
       tags:
+      - School · Courses
       - School · Info
       summary: Courses switched on for the school
       description: For the teacher form's course picker (`course_ids`) and the group form's division picker.
         Each course includes `divisions` of its published version (`uid`, `code`, `name`).
+        Optional `school_id` returns only the courses switched on for that school. The caller must belong
+        to that school. Omit `school_id` to use the school of the login (`X-Institution-Id` when the admin
+        has several schools). A course switched off for the school is left out.
       operationId: schoolCourses
       parameters:
       - $ref: '#/components/parameters/InstitutionId'
+      - name: school_id
+        in: query
+        required: false
+        schema:
+          type: integer
+        description: School id. When sent, only courses switched on for that school are returned.
       responses:
         '200':
           description: OK.
@@ -2094,6 +2106,8 @@ paths:
           $ref: '#/components/responses/Unauthenticated'
         '403':
           $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
   /portal/school/staff/stats:
     get:
       tags:

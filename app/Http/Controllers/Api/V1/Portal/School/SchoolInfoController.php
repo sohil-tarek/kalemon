@@ -3,8 +3,14 @@
 namespace App\Http\Controllers\Api\V1\Portal\School;
 
 use App\Enums\ContentStatus;
+use App\Enums\InstitutionRole;
+use App\Enums\InstitutionStatus;
+use App\Enums\PortalRole;
+use App\Enums\UserStatus;
+use App\Exceptions\BusinessRuleException;
 use App\Http\Controllers\Controller;
 use App\Models\Division;
+use App\Models\Institution;
 use App\Queries\School\TeacherQuery;
 use App\Services\Portal\SchoolContext;
 use Illuminate\Http\JsonResponse;
@@ -37,10 +43,11 @@ class SchoolInfoController extends Controller
 
     /**
      * Courses switched on for the school (for the teacher form's course picker).
+     * Optional `school_id`: that school's switched-on courses. The caller must belong to it.
      */
-    public function courses(): JsonResponse
+    public function courses(Request $request): JsonResponse
     {
-        $courses = app(SchoolContext::class)->school()->courses()
+        $courses = $this->school($request)->courses()
             ->wherePivot('is_enabled', true)
             ->get(['courses.id', 'courses.name', 'courses.published_version_id']);
 
@@ -66,5 +73,42 @@ class SchoolInfoController extends Controller
                 ])->values()->all(),
             ],
         ])->values()->all()], 200, ['Content-Type' => 'application/vnd.api+json']);
+    }
+
+    /**
+     * The school whose courses are listed. `school_id` selects one of the caller's schools.
+     */
+    private function school(Request $request): Institution
+    {
+        $context = app(SchoolContext::class);
+
+        if (! $request->filled('school_id')) {
+            return $context->school();
+        }
+
+        $schoolId = (int) $request->validate([
+            'school_id' => ['required', 'integer', 'exists:institutions,id'],
+        ])['school_id'];
+
+        if ($schoolId === $context->schoolId()) {
+            return $context->school();
+        }
+
+        $member = $request->user()->institutionMemberships()
+            ->where('institution_id', $schoolId)
+            ->whereIn('role', match ($request->attributes->get('portal_role')) {
+                PortalRole::Staff => InstitutionRole::assignableStaff(),
+                default => [InstitutionRole::SchoolAdmin],
+            })
+            ->where('status', UserStatus::Active)
+            ->whereHas('institution', fn ($query) => $query->where('status', '!=', InstitutionStatus::Suspended))
+            ->with('institution')
+            ->first();
+
+        if ($member === null) {
+            throw BusinessRuleException::make('FORBIDDEN', 403);
+        }
+
+        return $member->institution;
     }
 }
