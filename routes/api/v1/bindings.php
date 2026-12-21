@@ -106,7 +106,15 @@ foreach ([
 
         if ($versionId === null) {
             $course = $route->parameter('course');
-            $versionId = CourseVersionController::resolve($course instanceof Course ? $course : Course::query()->findOrFail((int) $course), (string) $version)->id;
+            $course = $course instanceof Course ? $course : Course::query()->findOrFail((int) $course);
+
+            // School portal content routes have a course and no {version}: read the published version.
+            if ($version === null) {
+                abort_if($course->published_version_id === null, 404);
+                $versionId = $course->published_version_id;
+            } else {
+                $versionId = CourseVersionController::resolve($course, (string) $version)->id;
+            }
         }
 
         return $model::query()->where('course_version_id', $versionId)->where('uid', $value)->firstOrFail();

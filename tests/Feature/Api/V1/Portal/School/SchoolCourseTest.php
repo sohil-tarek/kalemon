@@ -2,9 +2,14 @@
 
 namespace Tests\Feature\Api\V1\Portal\School;
 
+use App\Enums\ContentStatus;
 use App\Models\Course;
+use App\Models\Division;
 use App\Models\Institution;
 use App\Models\InstitutionMember;
+use App\Models\Lesson;
+use App\Models\LessonElement;
+use App\Models\Unit;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Laravel\Sanctum\Sanctum;
 use PHPUnit\Framework\Attributes\Test;
@@ -79,5 +84,82 @@ class SchoolCourseTest extends TestCase
             ->assertOk()
             ->assertJsonCount(1, 'data')
             ->assertJsonPath('data.0.id', (string) $secondCourse->id);
+    }
+
+    #[Test]
+    public function a_school_can_read_the_published_divisions_units_lessons_and_lesson_content(): void
+    {
+        $school = Institution::factory()->create();
+        $admin = InstitutionMember::factory()->admin()->create(['institution_id' => $school->id]);
+        $course = Course::factory()->published()->create(['name' => 'بارق', 'code' => 'BRQ']);
+        $school->courses()->attach($course->id, ['is_enabled' => true, 'enabled_at' => now()]);
+
+        $division = Division::factory()->create([
+            'course_version_id' => $course->published_version_id,
+            'status' => ContentStatus::Published,
+            'code' => 'L1',
+            'name' => 'المستوى الأول',
+            'sort_order' => 1,
+        ]);
+        $unit = Unit::factory()->create([
+            'division_id' => $division->id,
+            'course_version_id' => $course->published_version_id,
+            'status' => ContentStatus::Published,
+            'code' => 'U1',
+            'title' => 'الوحدة الأولى',
+            'sort_order' => 1,
+        ]);
+        $lesson = Lesson::factory()->create([
+            'unit_id' => $unit->id,
+            'course_version_id' => $course->published_version_id,
+            'status' => ContentStatus::Published,
+            'code' => 'LS1',
+            'title' => 'الدرس الأول',
+            'sort_order' => 1,
+        ]);
+        $element = LessonElement::factory()->create([
+            'lesson_id' => $lesson->id,
+            'course_version_id' => $course->published_version_id,
+            'status' => ContentStatus::Published,
+            'title' => 'فيديو',
+            'sort_order' => 1,
+            'data' => ['field_1' => 12],
+        ]);
+        Lesson::factory()->create([
+            'unit_id' => $unit->id,
+            'course_version_id' => $course->published_version_id,
+            'status' => ContentStatus::Archived,
+            'title' => 'درس مؤرشف',
+        ]);
+
+        Sanctum::actingAs($admin->user, ['school', 'portal:school_admin']);
+
+        $this->getJson('/api/v1/portal/school/courses/'.$course->id.'?school_id='.$school->id)
+            ->assertOk()
+            ->assertJsonPath('data.attributes.code', 'BRQ')
+            ->assertJsonPath('data.attributes.divisions.0.code', 'L1')
+            ->assertJsonPath('data.attributes.divisions.0.units.0.title', 'الوحدة الأولى')
+            ->assertJsonPath('data.attributes.divisions.0.units.0.lessons.0.uid', $lesson->uid)
+            ->assertJsonCount(1, 'data.attributes.divisions.0.units.0.lessons');
+
+        $this->getJson('/api/v1/portal/school/courses/'.$course->id.'/lessons/'.$lesson->uid.'?school_id='.$school->id)
+            ->assertOk()
+            ->assertJsonPath('data.attributes.title', 'الدرس الأول')
+            ->assertJsonPath('data.attributes.unit_uid', $unit->uid)
+            ->assertJsonPath('data.attributes.elements.0.uid', $element->uid)
+            ->assertJsonPath('data.attributes.elements.0.data.field_1', 12);
+    }
+
+    #[Test]
+    public function a_course_the_school_has_not_switched_on_is_hidden(): void
+    {
+        $school = Institution::factory()->create();
+        $admin = InstitutionMember::factory()->admin()->create(['institution_id' => $school->id]);
+        $course = Course::factory()->published()->create();
+
+        Sanctum::actingAs($admin->user, ['school', 'portal:school_admin']);
+
+        $this->getJson('/api/v1/portal/school/courses/'.$course->id)
+            ->assertNotFound();
     }
 }

@@ -99,7 +99,7 @@ tags:
 - name: School · Info
   description: 'Read-only school facts: seats, enabled courses.'
 - name: School · Courses
-  description: Courses switched on for a school. Send `school_id` to list that school's courses.
+  description: Courses switched on for a school, with the published divisions, units, lessons and lesson content. Send `school_id` to read that school's courses.
 security:
 - bearerAuth: []
 paths:
@@ -2106,6 +2106,175 @@ paths:
           $ref: '#/components/responses/Unauthenticated'
         '403':
           $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+  /portal/school/courses/{course}:
+    get:
+      tags:
+      - School · Courses
+      summary: Course content of a switched-on course
+      description: The published divisions of the course, each with its units, and each unit with its lessons.
+        Optional `school_id` reads the course as switched on for that school. The caller must belong to that school.
+        A course that is not switched on for the school returns 404.
+      operationId: schoolCourse
+      parameters:
+      - $ref: '#/components/parameters/InstitutionId'
+      - name: course
+        in: path
+        required: true
+        schema:
+          type: integer
+      - name: school_id
+        in: query
+        required: false
+        schema:
+          type: integer
+        description: School id. When sent, the course must be switched on for that school.
+      responses:
+        '200':
+          description: The published course tree.
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      type:
+                        type: string
+                        example: courses
+                      id:
+                        type: string
+                      attributes:
+                        type: object
+                        properties:
+                          name:
+                            type: string
+                            example: بارق
+                          code:
+                            type: string
+                            example: BRQ
+                          divisions:
+                            type: array
+                            items:
+                              type: object
+                              properties:
+                                uid:
+                                  type: string
+                                code:
+                                  type: string
+                                  example: L1
+                                name:
+                                  type: string
+                                  example: المستوى الأول
+                                units:
+                                  type: array
+                                  items:
+                                    type: object
+                                    properties:
+                                      uid:
+                                        type: string
+                                      code:
+                                        type: string
+                                      title:
+                                        type: string
+                                      lessons:
+                                        type: array
+                                        items:
+                                          type: object
+                                          properties:
+                                            uid:
+                                              type: string
+                                            code:
+                                              type: string
+                                            title:
+                                              type: string
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+  /portal/school/courses/{course}/lessons/{lesson}:
+    get:
+      tags:
+      - School · Courses
+      summary: Lesson content of a switched-on course
+      description: One published lesson and its content elements. `{lesson}` is the lesson uid from the course tree.
+        Optional `school_id` reads the lesson as part of a course switched on for that school.
+      operationId: schoolCourseLesson
+      parameters:
+      - $ref: '#/components/parameters/InstitutionId'
+      - name: course
+        in: path
+        required: true
+        schema:
+          type: integer
+      - name: lesson
+        in: path
+        required: true
+        schema:
+          type: string
+        description: Lesson uid.
+      - name: school_id
+        in: query
+        required: false
+        schema:
+          type: integer
+      responses:
+        '200':
+          description: The lesson and its elements.
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      type:
+                        type: string
+                        example: lessons
+                      id:
+                        type: string
+                      attributes:
+                        type: object
+                        properties:
+                          code:
+                            type: string
+                          title:
+                            type: string
+                          unit_uid:
+                            type: string
+                          elements:
+                            type: array
+                            items:
+                              type: object
+                              properties:
+                                uid:
+                                  type: string
+                                title:
+                                  type: string
+                                content_type_id:
+                                  type: integer
+                                phase:
+                                  type: string
+                                sort_order:
+                                  type: integer
+                                image_url:
+                                  type: string
+                                  nullable: true
+                                data:
+                                  type: object
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
         '422':
           $ref: '#/components/responses/UnprocessableEntity'
   /portal/school/staff/stats:

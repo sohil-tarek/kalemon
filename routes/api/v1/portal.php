@@ -16,6 +16,7 @@ use App\Http\Controllers\Api\V1\Portal\School\ParentController;
 use App\Http\Controllers\Api\V1\Portal\School\ParentImportController;
 use App\Http\Controllers\Api\V1\Portal\School\ReportController;
 use App\Http\Controllers\Api\V1\Portal\School\ReportScheduleController;
+use App\Http\Controllers\Api\V1\Portal\School\SchoolCourseController;
 use App\Http\Controllers\Api\V1\Portal\School\SchoolInfoController;
 use App\Http\Controllers\Api\V1\Portal\School\SchoolSettingsController;
 use App\Http\Controllers\Api\V1\Portal\School\StaffBulkController;
@@ -287,6 +288,8 @@ Route::prefix('school')->name('school.')
 
         Route::get('seats', [SchoolInfoController::class, 'seats'])->name('seats')->middleware('school.can:'.P::SCHOOL_VIEW);
         Route::get('courses', [SchoolInfoController::class, 'courses'])->name('courses')->middleware('school.can:'.P::SCHOOL_VIEW);
+        Route::get('courses/{course}', [SchoolCourseController::class, 'show'])->name('courses.show')->whereNumber('course')->middleware('school.can:'.P::SCHOOL_VIEW);
+        Route::get('courses/{course}/lessons/{lesson}', [SchoolCourseController::class, 'lesson'])->name('courses.lesson')->whereNumber('course')->middleware('school.can:'.P::SCHOOL_VIEW);
 
         Route::controller(StaffRoleController::class)->middleware('school.can:'.P::STAFF_VIEW)->group(function (): void {
             Route::get('roles/overview', 'overview')->name('roles.overview');
