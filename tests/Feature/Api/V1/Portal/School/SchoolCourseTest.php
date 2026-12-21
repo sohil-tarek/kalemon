@@ -161,6 +161,22 @@ class SchoolCourseTest extends TestCase
             ->assertJsonPath('data.attributes.unit_uid', $unit->uid)
             ->assertJsonPath('data.attributes.elements.0.uid', $element->uid)
             ->assertJsonPath('data.attributes.elements.0.data.field_1', 12);
+
+        $element->update(['image_path' => 'content/2026/12/element.jpg']);
+
+        $this->getJson('/api/v1/portal/school/elements/'.$element->uid.'?school_id='.$school->id)
+            ->assertOk()
+            ->assertJsonPath('data.id', $element->uid)
+            ->assertJsonPath('data.attributes.title', 'فيديو')
+            ->assertJsonPath('data.attributes.image_url', Storage::disk('public')->url('content/2026/12/element.jpg'))
+            ->assertJsonPath('data.attributes.data.field_1', 12)
+            ->assertJsonPath('data.attributes.type.id', $element->content_type_id)
+            ->assertJsonPath('data.attributes.type.name', $element->contentType->name)
+            ->assertJsonPath('data.attributes.lesson_uid', $lesson->uid);
+
+        $this->getJson('/api/v1/portal/school/elements/'.$element->id.'?school_id='.$school->id)
+            ->assertOk()
+            ->assertJsonPath('data.id', $element->uid);
     }
 
     #[Test]
@@ -173,6 +189,28 @@ class SchoolCourseTest extends TestCase
         Sanctum::actingAs($admin->user, ['school', 'portal:school_admin']);
 
         $this->getJson('/api/v1/portal/school/courses/'.$course->id)
+            ->assertNotFound();
+    }
+
+    #[Test]
+    public function an_element_of_a_course_the_school_has_not_switched_on_is_hidden(): void
+    {
+        $school = Institution::factory()->create();
+        $admin = InstitutionMember::factory()->admin()->create(['institution_id' => $school->id]);
+        $course = Course::factory()->published()->create();
+        $lesson = Lesson::factory()->create([
+            'course_version_id' => $course->published_version_id,
+            'status' => ContentStatus::Published,
+        ]);
+        $element = LessonElement::factory()->create([
+            'lesson_id' => $lesson->id,
+            'course_version_id' => $course->published_version_id,
+            'status' => ContentStatus::Published,
+        ]);
+
+        Sanctum::actingAs($admin->user, ['school', 'portal:school_admin']);
+
+        $this->getJson('/api/v1/portal/school/elements/'.$element->uid)
             ->assertNotFound();
     }
 }

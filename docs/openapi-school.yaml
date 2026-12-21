@@ -2295,6 +2295,88 @@ paths:
           $ref: '#/components/responses/NotFound'
         '422':
           $ref: '#/components/responses/UnprocessableEntity'
+  /portal/school/elements/{element}:
+    get:
+      tags:
+      - School · Courses
+      summary: One lesson element
+      description: Returns the element name, image, content and type. `{element}` is the element uid from the lesson,
+        or the element numeric id. The element must belong to the published version of a course switched on for the school.
+        Optional `school_id` reads it for that school. `data` is the stored content. `files` holds the public URL of each
+        media file in that content.
+      operationId: schoolElement
+      parameters:
+      - $ref: '#/components/parameters/InstitutionId'
+      - name: element
+        in: path
+        required: true
+        schema:
+          type: string
+        description: Element uid, or numeric id.
+      - name: school_id
+        in: query
+        required: false
+        schema:
+          type: integer
+      responses:
+        '200':
+          description: The element.
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      type:
+                        type: string
+                        example: lesson_elements
+                      id:
+                        type: string
+                      attributes:
+                        type: object
+                        properties:
+                          title:
+                            type: string
+                            example: فيديو
+                          image_url:
+                            type: string
+                            nullable: true
+                          data:
+                            type: object
+                          files:
+                            type: object
+                          widget_url:
+                            type: string
+                            nullable: true
+                          type:
+                            type: object
+                            properties:
+                              id:
+                                type: integer
+                              name:
+                                type: string
+                                example: فيديو
+                              symbol:
+                                type: string
+                              image_url:
+                                type: string
+                                nullable: true
+                          phase:
+                            type: string
+                          sort_order:
+                            type: integer
+                          lesson_uid:
+                            type: string
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
   /portal/school/staff/stats:
     get:
       tags:
