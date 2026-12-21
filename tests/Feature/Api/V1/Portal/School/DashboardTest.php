@@ -6,6 +6,7 @@ use App\Enums\InstitutionRole;
 use App\Enums\StudentImportStatus;
 use App\Models\Course;
 use App\Models\Division;
+use App\Models\Enrollment;
 use App\Models\Institution;
 use App\Models\InstitutionMember;
 use App\Models\Learner;
@@ -108,7 +109,9 @@ class DashboardTest extends TestCase
         Storage::fake('local');
         Storage::disk('local')->put('imports/x.csv', "full_name,email\nعمر,omar@school.test\n");
         $import = SchoolImport::query()->forceCreate(['institution_id' => $this->school->id, 'kind' => 'students', 'disk' => 'local', 'path' => 'imports/x.csv', 'original_name' => 'طلاب الصف الخامس.xlsx', 'headers' => ['name'], 'mapping' => [], 'status' => StudentImportStatus::FailedValidation, 'report' => ['error_count' => 3]]);
-        Learner::factory()->student($this->school)->create();
+        $course = Course::factory()->create(['name' => 'بارق', 'is_pinned' => true]);
+        $student = Learner::factory()->student($this->school)->create();
+        Enrollment::factory()->create(['learner_id' => $student->id, 'course_id' => $course->id]);
 
         $cards = collect($this->getJson('/api/v1/portal/school/dashboard/pending')->assertOk()->json('data'))->keyBy('key');
         $this->assertSame(1, $cards['pending_badges']['count']);
@@ -116,6 +119,7 @@ class DashboardTest extends TestCase
         $this->assertSame(3, $cards['import_errors']['count']);
         $this->assertSame("/school/students?import={$import->id}", $cards['import_errors']['href']);
         $this->assertSame(1, $cards['students_without_group']['count']);
+        $this->assertSame(['بارق'], $cards['students_without_group']['context']['courses']);
 
         $this->getJson("/api/v1/portal/school/students/import/{$import->id}")->assertOk()->assertJsonPath('data.attributes.status', 'failed_validation');
     }
