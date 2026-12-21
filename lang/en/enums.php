@@ -221,7 +221,7 @@ return [
         'student' => 'Student',
         'staff' => 'Staff',
     ],
-    'student_source' => ['manual' => 'Manual', 'import' => 'Import'],
+    'student_source' => ['manual' => 'Manual', 'import' => 'Import', 'promo_code' => 'Promo code'],
     'guardian_link_status' => ['invited' => 'Invited', 'linked' => 'Linked'],
     'student_import_status' => ['uploaded' => 'Uploaded', 'validated' => 'Ready to import', 'failed_validation' => 'Has errors', 'imported' => 'Imported'],
     'member_source' => ['manual' => 'Manual', 'invite' => 'Invitation', 'csv_import' => 'CSV import', 'platform_panel' => 'Kalemon admin panel'],

@@ -30,6 +30,7 @@ class GroupResource extends JsonApiResource
 
         return [
             'name' => $this->name,
+            'promo_code' => $this->promo_code,
             'course' => ['id' => $this->course_id, 'code' => $this->course?->code, 'name' => $this->course?->name],
             'course_id' => $this->course_id,
             'course_name' => $this->course?->name,

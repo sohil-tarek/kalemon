@@ -163,6 +163,7 @@ return [
     'school.group_updated' => ':actor changed the group :target',
     'school.group_teacher_changed' => ':actor changed the teacher of :target',
     'school.group_students_added' => ':actor added students to the group :target',
+    'school.group_joined_by_promo' => ':actor joined the group :target with a promo code',
     'school.group_archived' => ':actor archived the group :target',
     'school.group_unarchived' => ':actor unarchived the group :target',
     'school.group_deleted' => ':actor deleted the group :target',

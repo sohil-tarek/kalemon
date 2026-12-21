@@ -163,6 +163,7 @@ return [
     'school.group_updated' => ':actor عدّل المجموعة :target',
     'school.group_teacher_changed' => ':actor غيّر معلم المجموعة :target',
     'school.group_students_added' => ':actor أضاف طلابًا للمجموعة :target',
+    'school.group_joined_by_promo' => ':actor انضم للمجموعة :target برمز دعوة',
     'school.group_archived' => ':actor أرشف المجموعة :target',
     'school.group_unarchived' => ':actor ألغى أرشفة المجموعة :target',
     'school.group_deleted' => ':actor حذف المجموعة :target',

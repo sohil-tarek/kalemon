@@ -13,4 +13,5 @@ enum StudentSource: string
 
     case Manual = 'manual';
     case Import = 'import';
+    case PromoCode = 'promo_code';
 }

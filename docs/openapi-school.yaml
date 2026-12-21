@@ -37,6 +37,8 @@ servers:
 tags:
 - name: Guardian
   description: The guardian's dashboard.
+- name: Student
+  description: The student's dashboard. A group promo code joins the school and that group.
 - name: Portal · Auth
   description: Login, invitations, password reset and the account of the logged-in user.
 - name: School · Students
@@ -527,6 +529,74 @@ paths:
       responses:
         '202':
           $ref: '#/components/responses/MessageOnly'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /portal/student/promo-code:
+    post:
+      tags:
+      - Student
+      summary: Join a group with its promo code
+      description: |
+        The logged-in student sends the code the school shared for a group. The student is added to that group.
+        A student already in another group of the same course is moved. An independent learner also becomes a
+        student of the group’s school when a seat is free (`source` = `promo_code`).
+
+        Wrong code: `422 PROMO_CODE_INVALID`. Archived group: `409 GROUP_ARCHIVED`. Account already in another
+        school: `409 PROMO_CODE_OTHER_SCHOOL`. Course switched off: `409 PROMO_CODE_COURSE_OFF`. No seat left:
+        `409 SEATS_EXCEEDED`. Rate-limited.
+      operationId: studentJoinGroupByPromoCode
+      parameters:
+      - $ref: '#/components/parameters/AcceptLanguage'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - code
+              properties:
+                code:
+                  type: string
+                  example: K7QM3XRP
+      responses:
+        '200':
+          description: Joined the group.
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      type:
+                        type: string
+                        example: groups
+                      id:
+                        type: string
+                      attributes:
+                        type: object
+                        properties:
+                          name:
+                            type: string
+                          course_id:
+                            type: integer
+                          institution:
+                            type: object
+                            properties:
+                              id:
+                                type: integer
+                              name:
+                                type: string
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
         '422':
           $ref: '#/components/responses/UnprocessableEntity'
         '429':
@@ -2838,6 +2908,8 @@ paths:
 
         Students already in another group of **the same course** are moved (one transaction, audited); a group of
         another course is kept. The answer's `meta` says what happened: `added`, `moved` [{student_id, from_group_id}].
+        Creating the group also makes an 8-character `promo_code`. The school shares it; a student enters it at
+        POST /portal/student/promo-code and joins this group (and the school, if they were an independent learner).
       operationId: schoolCreateGroup
       parameters:
       - $ref: '#/components/parameters/AcceptLanguage'
@@ -8340,6 +8412,10 @@ components:
             name:
               type: string
               example: بارق L1-ب
+            promo_code:
+              type: string
+              description: Invite code for this group. A student enters it at POST /portal/student/promo-code.
+              example: K7QM3XRP
             course:
               type: object
               properties:

@@ -17,11 +17,37 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 /**
  * A class group inside a school (المجموعة).
  */
-#[Fillable(['institution_id', 'course_id', 'name', 'teaching_mode', 'grade_level', 'duration_type', 'expires_at', 'archived_at', 'created_by'])]
+#[Fillable(['institution_id', 'course_id', 'name', 'promo_code', 'teaching_mode', 'grade_level', 'duration_type', 'expires_at', 'archived_at', 'created_by'])]
 class LearnerGroup extends Model
 {
     /** @use HasFactory<LearnerGroupFactory> */
     use HasFactory;
+
+    protected static function booted(): void
+    {
+        static::creating(function (LearnerGroup $group): void {
+            if ($group->promo_code === null || $group->promo_code === '') {
+                $group->promo_code = self::freshPromoCode();
+            }
+        });
+    }
+
+    /**
+     * A short code the school can read out. Letters and digits that are easy to confuse are left out.
+     */
+    public static function freshPromoCode(): string
+    {
+        $alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+
+        do {
+            $code = '';
+            for ($i = 0; $i < 8; $i++) {
+                $code .= $alphabet[random_int(0, strlen($alphabet) - 1)];
+            }
+        } while (self::query()->where('promo_code', $code)->exists());
+
+        return $code;
+    }
 
     /**
      * @return array<string, string>

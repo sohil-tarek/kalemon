@@ -29,6 +29,7 @@ use App\Http\Controllers\Api\V1\Portal\School\TeacherBulkController;
 use App\Http\Controllers\Api\V1\Portal\School\TeacherController;
 use App\Http\Controllers\Api\V1\Portal\School\TeacherImportController;
 use App\Http\Controllers\Api\V1\Portal\SharedCertificateController;
+use App\Http\Controllers\Api\V1\Portal\Student\PromoCodeController;
 use App\Http\Controllers\Api\V1\Portal\Teacher\BadgeController as TeacherBadgeController;
 use App\Http\Controllers\Api\V1\Portal\Teacher\CertificateController as TeacherCertificateController;
 use App\Services\Portal\SchoolPermissions as P;
@@ -309,6 +310,15 @@ Route::prefix('school')->name('school.')
             Route::patch('staff/{staff}/role', 'update')->name('staff-roles.update')->whereNumber('staff');
             Route::delete('staff/{staff}/role', 'destroy')->name('staff-roles.destroy')->whereNumber('staff');
         });
+    });
+
+/*
+| /api/v1/portal/student — the student's dashboard. A promo code joins the school and the group.
+*/
+Route::prefix('student')->name('student.')
+    ->middleware(['auth:sanctum', 'abilities:learner', 'active', 'portal.role:student'])
+    ->group(function (): void {
+        Route::post('promo-code', PromoCodeController::class)->name('promo-code')->middleware('throttle:auth');
     });
 
 /*
