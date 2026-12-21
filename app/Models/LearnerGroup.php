@@ -13,6 +13,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
  * A class group inside a school (المجموعة).
@@ -110,6 +111,104 @@ class LearnerGroup extends Model
     public function course(): BelongsTo
     {
         return $this->belongsTo(Course::class);
+    }
+
+    /**
+     * School grades this group covers. Empty when the school left the grade unset.
+     *
+     * @return HasMany<LearnerGroupGrade, $this>
+     */
+    public function grades(): HasMany
+    {
+        return $this->hasMany(LearnerGroupGrade::class)->orderBy('grade_level');
+    }
+
+    /**
+     * Replaces the group's grades. `grade_level` stays the lowest grade, for older screens.
+     *
+     * @param  list<int>  $levels
+     */
+    public function syncGrades(array $levels): void
+    {
+        $levels = array_values(array_unique(array_map('intval', $levels)));
+        sort($levels);
+
+        $this->grades()->delete();
+        foreach ($levels as $level) {
+            $this->grades()->create(['grade_level' => $level]);
+        }
+
+        $this->forceFill(['grade_level' => $levels[0] ?? null])->save();
+    }
+
+    /**
+     * @return list<int>
+     */
+    public function gradeLevels(): array
+    {
+        if ($this->relationLoaded('grades')) {
+            return $this->grades->pluck('grade_level')->map(fn ($level): int => (int) $level)->all();
+        }
+
+        if ($this->grade_level === null) {
+            return [];
+        }
+
+        $levels = $this->grades()->pluck('grade_level')->map(fn ($level): int => (int) $level)->all();
+
+        return $levels !== [] ? $levels : [(int) $this->grade_level];
+    }
+
+    /**
+     * Divisions of the group's course. Empty when the school left them unset.
+     *
+     * @return HasMany<LearnerGroupDivision, $this>
+     */
+    public function courseDivisions(): HasMany
+    {
+        return $this->hasMany(LearnerGroupDivision::class);
+    }
+
+    /**
+     * @param  list<string>  $uids
+     */
+    public function syncDivisions(array $uids): void
+    {
+        $uids = array_values(array_unique($uids));
+
+        $this->courseDivisions()->delete();
+        foreach ($uids as $uid) {
+            $this->courseDivisions()->create(['division_uid' => $uid]);
+        }
+    }
+
+    /**
+     * Published divisions of this group's course, in course order.
+     *
+     * @return list<array{uid: string, code: string, name: string}>
+     */
+    public function divisionCards(): array
+    {
+        $uids = $this->relationLoaded('courseDivisions')
+            ? $this->courseDivisions->pluck('division_uid')
+            : $this->courseDivisions()->pluck('division_uid');
+
+        $versionId = $this->course?->published_version_id;
+        if ($uids->isEmpty() || $versionId === null) {
+            return [];
+        }
+
+        return Division::query()
+            ->where('course_version_id', $versionId)
+            ->whereIn('uid', $uids)
+            ->orderBy('sort_order')
+            ->get(['uid', 'code', 'name'])
+            ->map(fn (Division $division): array => [
+                'uid' => $division->uid,
+                'code' => $division->code,
+                'name' => $division->name,
+            ])
+            ->all();
     }
 
     /**

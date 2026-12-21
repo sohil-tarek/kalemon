@@ -36,6 +36,8 @@ class GroupResource extends JsonApiResource
             'course_name' => $this->course?->name,
             'learning_mode' => $this->teaching_mode->portalValue(),
             'grade_level' => $this->grade_level,
+            'grade_levels' => $this->resource->gradeLevels(),
+            'divisions' => $this->resource->divisionCards(),
             'lead_teacher' => $lead === null ? null : ['id' => $lead->id, 'name' => $lead->user?->name],
             'assistant_teacher' => $assistant === null ? null : ['id' => $assistant->id, 'name' => $assistant->user?->name],
             'teacher_name' => $lead?->user?->name,

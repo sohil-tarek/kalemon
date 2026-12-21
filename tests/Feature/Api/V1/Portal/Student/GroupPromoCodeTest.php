@@ -2,8 +2,10 @@
 
 namespace Tests\Feature\Api\V1\Portal\Student;
 
+use App\Enums\ContentStatus;
 use App\Enums\StudentSource;
 use App\Models\Course;
+use App\Models\Division;
 use App\Models\Institution;
 use App\Models\InstitutionMember;
 use App\Models\Learner;
@@ -44,6 +46,62 @@ class GroupPromoCodeTest extends TestCase
         ])->assertCreated()->json('data.id');
 
         $this->group = LearnerGroup::query()->findOrFail($id);
+    }
+
+    #[Test]
+    public function a_group_can_cover_several_divisions_of_its_course(): void
+    {
+        $course = Course::factory()->published()->create();
+        $this->school->courses()->attach($course->id, ['is_enabled' => true, 'enabled_at' => now()]);
+        $first = Division::factory()->create([
+            'course_version_id' => $course->published_version_id,
+            'status' => ContentStatus::Published,
+            'code' => 'L1',
+            'name' => 'المستوى الأول',
+            'sort_order' => 1,
+        ]);
+        $second = Division::factory()->create([
+            'course_version_id' => $course->published_version_id,
+            'status' => ContentStatus::Published,
+            'code' => 'L2',
+            'name' => 'المستوى الثاني',
+            'sort_order' => 2,
+        ]);
+        $foreign = Division::factory()->create(['code' => 'L9', 'name' => 'مستوى كورس تاني']);
+
+        $this->getJson('/api/v1/portal/school/courses')
+            ->assertOk()
+            ->assertJsonFragment(['uid' => $first->uid, 'code' => 'L1', 'name' => 'المستوى الأول']);
+
+        $this->patchJson('/api/v1/portal/school/groups/'.$this->group->id, [
+            'division_uids' => [$second->uid, $foreign->uid],
+        ])->assertUnprocessable();
+
+        $this->group->update(['course_id' => $course->id]);
+
+        $this->patchJson('/api/v1/portal/school/groups/'.$this->group->id, [
+            'division_uids' => [$second->uid, $first->uid],
+        ])
+            ->assertOk()
+            ->assertJsonPath('data.attributes.course_id', $course->id)
+            ->assertJsonPath('data.attributes.divisions.0.code', 'L1')
+            ->assertJsonPath('data.attributes.divisions.1.code', 'L2');
+    }
+
+    #[Test]
+    public function a_group_can_cover_several_grades_of_one_course(): void
+    {
+        $this->patchJson('/api/v1/portal/school/groups/'.$this->group->id, [
+            'grade_levels' => [5, 4, 5],
+        ])->assertUnprocessable();
+
+        $this->patchJson('/api/v1/portal/school/groups/'.$this->group->id, [
+            'grade_levels' => [5, 4],
+        ])
+            ->assertOk()
+            ->assertJsonPath('data.attributes.grade_levels', [4, 5])
+            ->assertJsonPath('data.attributes.grade_level', 4)
+            ->assertJsonPath('data.attributes.course_id', $this->course->id);
     }
 
     #[Test]

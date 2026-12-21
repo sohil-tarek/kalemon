@@ -114,6 +114,10 @@ return [
     'staff_export_columns' => ['Name', 'Email', 'Role', 'Scope', 'Delegated permissions', 'Status', 'Last login', 'Date added', 'Source'],
     'group_attributes' => [
         'grade_level' => 'grade',
+        'grade_levels' => 'grades',
+        'grade_levels.*' => 'grade',
+        'division_uids' => 'divisions',
+        'division_uids.*' => 'division',
         'course_id' => 'course',
         'name' => 'group name',
         'learning_mode' => 'learning mode',
@@ -130,6 +134,7 @@ return [
         'format' => 'file format',
     ],
     'group_teacher_unusable' => 'Pick a teacher of the school whose account is not disabled.',
+    'group_division_invalid' => 'Each division must belong to the published version of the group\'s course.',
     'no_teacher' => 'No teacher',
     'group_status' => ['active' => 'Active', 'needs_teacher' => 'Needs a teacher', 'archived' => 'Archived'],
     'group_export_sheet' => 'Groups',

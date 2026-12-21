@@ -22,7 +22,7 @@ class GroupQuery
     {
         return LearnerGroup::query()
             ->where('learner_groups.institution_id', $school->id)
-            ->with(['course:id,code,name', 'teachers.user:id,name'])
+            ->with(['course:id,code,name,published_version_id', 'teachers.user:id,name', 'grades', 'courseDivisions'])
             ->withCount('learners');
     }
 

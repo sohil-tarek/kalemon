@@ -114,6 +114,10 @@ return [
     'staff_export_columns' => ['الاسم', 'البريد', 'الدور', 'النطاق', 'الصلاحيات المفوّضة', 'الحالة', 'آخر دخول', 'تاريخ الإضافة', 'المصدر'],
     'group_attributes' => [
         'grade_level' => 'الصف الدراسي',
+        'grade_levels' => 'الصفوف الدراسية',
+        'grade_levels.*' => 'الصف الدراسي',
+        'division_uids' => 'المستويات',
+        'division_uids.*' => 'المستوى',
         'course_id' => 'الكورس',
         'name' => 'اسم المجموعة',
         'learning_mode' => 'نوع التعلم',
@@ -130,6 +134,7 @@ return [
         'format' => 'صيغة الملف',
     ],
     'group_teacher_unusable' => 'اختار معلم من المدرسة وحسابه مش معطّل.',
+    'group_division_invalid' => 'كل مستوى لازم يكون من النسخة المنشورة لكورس المجموعة.',
     'no_teacher' => 'بدون معلم',
     'group_status' => ['active' => 'نشطة', 'needs_teacher' => 'تحتاج معلمًا', 'archived' => 'مؤرشفة'],
     'group_export_sheet' => 'المجموعات',

@@ -2,7 +2,9 @@
 
 namespace App\Http\Controllers\Api\V1\Portal\School;
 
+use App\Enums\ContentStatus;
 use App\Http\Controllers\Controller;
+use App\Models\Division;
 use App\Queries\School\TeacherQuery;
 use App\Services\Portal\SchoolContext;
 use Illuminate\Http\JsonResponse;
@@ -40,12 +42,29 @@ class SchoolInfoController extends Controller
     {
         $courses = app(SchoolContext::class)->school()->courses()
             ->wherePivot('is_enabled', true)
-            ->get(['courses.id', 'courses.name']);
+            ->get(['courses.id', 'courses.name', 'courses.published_version_id']);
+
+        $versionIds = $courses->pluck('published_version_id')->filter()->all();
+        $divisions = $versionIds === []
+            ? collect()
+            : Division::query()
+                ->whereIn('course_version_id', $versionIds)
+                ->where('status', '!=', ContentStatus::Archived)
+                ->orderBy('sort_order')
+                ->get(['course_version_id', 'uid', 'code', 'name'])
+                ->groupBy('course_version_id');
 
         return new JsonResponse(['data' => $courses->map(fn ($course): array => [
             'type' => 'courses',
             'id' => (string) $course->id,
-            'attributes' => ['name' => $course->name],
+            'attributes' => [
+                'name' => $course->name,
+                'divisions' => ($divisions->get($course->published_version_id) ?? collect())->map(fn (Division $division): array => [
+                    'uid' => $division->uid,
+                    'code' => $division->code,
+                    'name' => $division->name,
+                ])->values()->all(),
+            ],
         ])->values()->all()], 200, ['Content-Type' => 'application/vnd.api+json']);
     }
 }

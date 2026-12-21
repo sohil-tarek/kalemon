@@ -40,15 +40,19 @@ class ManageGroups
     public function create(Institution $school, array $data): array
     {
         return DB::transaction(function () use ($school, $data): array {
+            $grades = $data['grade_levels'] ?? (isset($data['grade_level']) && $data['grade_level'] !== null ? [(int) $data['grade_level']] : []);
+
             $group = $school->groups()->create([
                 'course_id' => $data['course_id'],
                 'name' => $data['name'],
                 'teaching_mode' => $data['teaching_mode'],
-                'grade_level' => $data['grade_level'] ?? null,
+                'grade_level' => $grades === [] ? null : min($grades),
                 'duration_type' => $data['duration_type'] ?? GroupDuration::Permanent,
                 'expires_at' => ($data['duration_type'] ?? null) === GroupDuration::Temporary ? $data['expires_at'] : null,
                 'created_by' => request()->user()?->getKey(),
             ]);
+            $group->syncGrades($grades);
+            $group->syncDivisions($data['division_uids'] ?? []);
 
             $this->setTeacher($group, $data['lead_teacher_id'], GroupTeacherRole::Lead);
             if (! empty($data['assistant_teacher_id'])) {
@@ -86,11 +90,25 @@ class ManageGroups
         }
 
         return DB::transaction(function () use ($group, $data, $school): array {
-            $group->fill(array_intersect_key($data, array_flip(['course_id', 'name', 'teaching_mode', 'grade_level', 'duration_type', 'expires_at'])));
+            $group->fill(array_intersect_key($data, array_flip(['course_id', 'name', 'teaching_mode', 'duration_type', 'expires_at'])));
+            if (array_key_exists('grade_levels', $data)) {
+                $group->syncGrades($data['grade_levels']);
+            }
+            if (array_key_exists('division_uids', $data)) {
+                $group->syncDivisions($data['division_uids']);
+            } elseif ($group->isDirty('course_id')) {
+                $group->syncDivisions([]);
+            }
             if ($group->duration_type === GroupDuration::Permanent) {
                 $group->expires_at = null;
             }
             $changed = array_keys($group->getDirty());
+            if (array_key_exists('grade_levels', $data)) {
+                $changed[] = 'grade_levels';
+            }
+            if (array_key_exists('division_uids', $data)) {
+                $changed[] = 'division_uids';
+            }
             $group->save();
 
             foreach (['lead_teacher_id' => GroupTeacherRole::Lead, 'assistant_teacher_id' => GroupTeacherRole::Assistant] as $key => $role) {

@@ -90,8 +90,8 @@ class ReportScope
 
         match ($this->viewer->scope_type) {
             StaffScopeType::Courses => $query->whereIn('learner_groups.course_id', $values),
-            StaffScopeType::Grades => $query->whereIn('learner_groups.grade_level', $values),
-            StaffScopeType::Stage => $query->whereIn('learner_groups.grade_level', array_merge(...array_map(fn ($s) => self::STAGE_GRADES[$s] ?? [], $values ?: ['none']))),
+            StaffScopeType::Grades => $query->whereHas('grades', fn (Builder $grades) => $grades->whereIn('grade_level', $values)),
+            StaffScopeType::Stage => $query->whereHas('grades', fn (Builder $grades) => $grades->whereIn('grade_level', array_merge(...array_map(fn ($s) => self::STAGE_GRADES[$s] ?? [], $values ?: ['none'])))),
             default => null,
         };
     }

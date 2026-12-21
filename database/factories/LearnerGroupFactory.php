@@ -27,4 +27,13 @@ class LearnerGroupFactory extends Factory
             'teaching_mode' => TeachingMode::Hybrid,
         ];
     }
+
+    public function configure(): static
+    {
+        return $this->afterCreating(function (LearnerGroup $group): void {
+            if ($group->grade_level !== null) {
+                $group->syncGrades([(int) $group->grade_level]);
+            }
+        });
+    }
 }
