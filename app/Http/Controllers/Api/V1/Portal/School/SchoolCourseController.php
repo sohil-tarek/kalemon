@@ -3,13 +3,17 @@
 namespace App\Http\Controllers\Api\V1\Portal\School;
 
 use App\Enums\ContentStatus;
+use App\Enums\ExamSelection;
 use App\Enums\FieldDataKind;
 use App\Http\Controllers\Controller;
 use App\Models\Course;
+use App\Models\CourseVersion;
 use App\Models\Division;
+use App\Models\Exam;
 use App\Models\Lesson;
 use App\Models\LessonElement;
 use App\Models\MediaAsset;
+use App\Models\Question;
 use App\Models\Unit;
 use App\Services\Portal\SchoolContext;
 use App\Support\BareqLessonPlayer;
@@ -17,6 +21,7 @@ use App\Support\ContentImage;
 use App\Support\WidgetArchive;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Storage;
 
 /**
@@ -159,8 +164,122 @@ class SchoolCourseController extends Controller
                 'phase' => $element->phase->value,
                 'sort_order' => $element->sort_order,
                 'lesson_uid' => $element->lesson->uid,
+                'exam' => $this->exam($element),
             ],
         ]], 200, ['Content-Type' => 'application/vnd.api+json']);
+    }
+
+    /**
+     * Exam settings and questions when this element is an exam. Null otherwise.
+     *
+     * @return array<string, mixed>|null
+     */
+    private function exam(LessonElement $element): ?array
+    {
+        $examId = $element->exam_id ?? $this->examIdFromData($element);
+
+        if ($examId === null) {
+            return null;
+        }
+
+        $courseId = CourseVersion::query()->whereKey($element->course_version_id)->value('course_id');
+        $exam = Exam::query()
+            ->whereKey($examId)
+            ->where('course_id', $courseId)
+            ->with(['quotas', 'questions.options'])
+            ->first();
+
+        if ($exam === null) {
+            return null;
+        }
+
+        return [
+            'id' => $exam->id,
+            'title' => $exam->title,
+            'scope' => $exam->scope->value,
+            'division_uid' => $exam->division_uid,
+            'unit_uid' => $exam->unit_uid,
+            'lesson_uid' => $exam->lesson_uid,
+            'selection_method' => $exam->selection_method->value,
+            'pass_threshold' => $exam->pass_threshold,
+            'max_attempts' => $exam->max_attempts,
+            'time_limit_minutes' => $exam->time_limit_minutes,
+            'shuffle_questions' => $exam->shuffle_questions,
+            'counts_toward_mastery' => $exam->counts_toward_mastery,
+            'status' => $exam->status->value,
+            'quotas' => $exam->quotas->map(fn ($quota): array => [
+                'unit_outcome_uid' => $quota->unit_outcome_uid,
+                'question_count' => $quota->question_count,
+            ])->values()->all(),
+            'questions' => $this->examQuestions($exam)->map(fn (Question $question): array => $this->question($question))->values()->all(),
+        ];
+    }
+
+    private function examIdFromData(LessonElement $element): ?int
+    {
+        foreach ($element->contentType->fields as $field) {
+            if ($field->data_kind !== FieldDataKind::Exam) {
+                continue;
+            }
+
+            $value = $element->data[$field->field_key] ?? null;
+
+            if (is_numeric($value)) {
+                return (int) $value;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Manual exams keep their picked questions. Auto exams draw from the published bank of their outcomes.
+     *
+     * @return Collection<int, Question>
+     */
+    private function examQuestions(Exam $exam): Collection
+    {
+        if ($exam->selection_method === ExamSelection::Manual) {
+            return $exam->questions
+                ->filter(fn (Question $question): bool => $question->status === ContentStatus::Published)
+                ->values();
+        }
+
+        return Question::query()
+            ->where('course_id', $exam->course_id)
+            ->where('status', ContentStatus::Published)
+            ->whereIn('unit_outcome_uid', $exam->quotas->pluck('unit_outcome_uid'))
+            ->with('options')
+            ->orderBy('id')
+            ->get();
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function question(Question $question): array
+    {
+        return [
+            'id' => $question->id,
+            'type' => $question->type->value,
+            'prompt' => $question->prompt,
+            'prompt_image_url' => $this->mediaFile($question->prompt_image_media_id)['url'] ?? null,
+            'prompt_audio_url' => $this->mediaFile($question->prompt_audio_media_id)['url'] ?? null,
+            'explanation' => $question->explanation,
+            'explanation_image_url' => $this->mediaFile($question->explanation_image_media_id)['url'] ?? null,
+            'lesson_outcome_uid' => $question->lesson_outcome_uid,
+            'unit_outcome_uid' => $question->unit_outcome_uid,
+            'options' => $question->options->map(fn ($option): array => [
+                'id' => $option->id,
+                'text' => $option->text,
+                'image_url' => $this->mediaFile($option->media_id)['url'] ?? null,
+                'is_correct' => $option->is_correct,
+                'correct_position' => $option->correct_position,
+                'match_key' => $option->match_key,
+                'side' => $option->side?->value,
+                'sort_order' => $option->sort_order,
+            ])->values()->all(),
+        ];
     }
 
     /**

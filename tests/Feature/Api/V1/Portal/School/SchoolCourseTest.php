@@ -3,12 +3,19 @@
 namespace Tests\Feature\Api\V1\Portal\School;
 
 use App\Enums\ContentStatus;
+use App\Enums\ExamSelection;
+use App\Enums\FieldDataKind;
+use App\Models\ContentType;
+use App\Models\ContentTypeField;
 use App\Models\Course;
 use App\Models\Division;
+use App\Models\Exam;
 use App\Models\Institution;
 use App\Models\InstitutionMember;
 use App\Models\Lesson;
 use App\Models\LessonElement;
+use App\Models\Question;
+use App\Models\QuestionOption;
 use App\Models\Unit;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Storage;
@@ -176,7 +183,60 @@ class SchoolCourseTest extends TestCase
 
         $this->getJson('/api/v1/portal/school/elements/'.$element->id.'?school_id='.$school->id)
             ->assertOk()
-            ->assertJsonPath('data.id', $element->uid);
+            ->assertJsonPath('data.id', $element->uid)
+            ->assertJsonPath('data.attributes.exam', null);
+    }
+
+    #[Test]
+    public function an_exam_element_returns_the_exam_and_its_questions(): void
+    {
+        $school = Institution::factory()->create();
+        $admin = InstitutionMember::factory()->admin()->create(['institution_id' => $school->id]);
+        $course = Course::factory()->published()->create();
+        $school->courses()->attach($course->id, ['is_enabled' => true, 'enabled_at' => now()]);
+        $lesson = Lesson::factory()->create([
+            'course_version_id' => $course->published_version_id,
+            'status' => ContentStatus::Published,
+        ]);
+        $type = ContentType::factory()->create(['name' => 'اختبار']);
+        ContentTypeField::factory()->create([
+            'content_type_id' => $type->id,
+            'field_key' => 'exam',
+            'data_kind' => FieldDataKind::Exam,
+        ]);
+        $exam = Exam::factory()->create([
+            'course_id' => $course->id,
+            'title' => 'اختبر نفسك',
+            'selection_method' => ExamSelection::Manual,
+            'status' => ContentStatus::Published,
+            'pass_threshold' => 80,
+        ]);
+        $question = Question::factory()->published()->create([
+            'course_id' => $course->id,
+            'prompt' => 'ما هذا؟',
+        ]);
+        QuestionOption::factory()->correct()->create(['question_id' => $question->id, 'text' => 'كتاب', 'sort_order' => 1]);
+        $exam->questions()->attach($question->id, ['sort_order' => 1]);
+        $element = LessonElement::factory()->create([
+            'lesson_id' => $lesson->id,
+            'course_version_id' => $course->published_version_id,
+            'content_type_id' => $type->id,
+            'status' => ContentStatus::Published,
+            'title' => 'اختبار الدرس',
+            'exam_id' => $exam->id,
+            'data' => ['exam' => $exam->id],
+        ]);
+
+        Sanctum::actingAs($admin->user, ['school', 'portal:school_admin']);
+
+        $this->getJson('/api/v1/portal/school/elements/'.$element->uid.'?school_id='.$school->id)
+            ->assertOk()
+            ->assertJsonPath('data.attributes.exam.id', $exam->id)
+            ->assertJsonPath('data.attributes.exam.title', 'اختبر نفسك')
+            ->assertJsonPath('data.attributes.exam.pass_threshold', 80)
+            ->assertJsonPath('data.attributes.exam.questions.0.prompt', 'ما هذا؟')
+            ->assertJsonPath('data.attributes.exam.questions.0.options.0.text', 'كتاب')
+            ->assertJsonPath('data.attributes.exam.questions.0.options.0.is_correct', true);
     }
 
     #[Test]

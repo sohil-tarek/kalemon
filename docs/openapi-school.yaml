@@ -2303,7 +2303,7 @@ paths:
       description: Returns the element name, image, content and type. `{element}` is the element uid from the lesson,
         or the element numeric id. The element must belong to the published version of a course switched on for the school.
         Optional `school_id` reads it for that school. `data` is the stored content. `files` holds the public URL of each
-        media file in that content.
+        media file in that content. When the element is an exam, `exam` holds the exam settings and its questions.
       operationId: schoolElement
       parameters:
       - $ref: '#/components/parameters/InstitutionId'
@@ -2369,6 +2369,50 @@ paths:
                             type: integer
                           lesson_uid:
                             type: string
+                          exam:
+                            type: object
+                            nullable: true
+                            description: Present when the element is an exam. Manual exams list the picked published questions.
+                              Auto exams list the published questions of their outcome quotas.
+                            properties:
+                              id:
+                                type: integer
+                              title:
+                                type: string
+                              scope:
+                                type: string
+                              selection_method:
+                                type: string
+                              pass_threshold:
+                                type: integer
+                              max_attempts:
+                                type: integer
+                              time_limit_minutes:
+                                type: integer
+                                nullable: true
+                              shuffle_questions:
+                                type: boolean
+                              status:
+                                type: string
+                              quotas:
+                                type: array
+                                items:
+                                  type: object
+                              questions:
+                                type: array
+                                items:
+                                  type: object
+                                  properties:
+                                    id:
+                                      type: integer
+                                    type:
+                                      type: string
+                                    prompt:
+                                      type: string
+                                    options:
+                                      type: array
+                                      items:
+                                        type: object
         '401':
           $ref: '#/components/responses/Unauthenticated'
         '403':
