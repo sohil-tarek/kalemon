@@ -578,7 +578,7 @@ paths:
     get:
       tags: [Platform · Courses]
       summary: "List courses"
-      description: "Filters: filter[status], filter[category], filter[division_type], filter[visible_to_all_schools], filter[is_published] (true: published and online, false: never published or unpublished), filter[search] (name or code). Sorts: name, code, created_at. Pinned courses always come first; the sort applies within pinned and unpinned courses. 20 per page by default. Includes: brand, axes, versions, publishedVersion, draftVersion."
+      description: "Filters: filter[status], filter[category], filter[division_type], filter[visible_to_all_schools], filter[is_published] (true: published and online, false: never published or unpublished), filter[search] (name or code). Optional `institution_id` or `school_id`: only courses switched on for that school. Omit it to list every course. Sorts: name, code, created_at. Pinned courses always come first; the sort applies within pinned and unpinned courses. 20 per page by default. Includes: brand, axes, versions, publishedVersion, draftVersion."
       operationId: listCourses
       parameters:
         - $ref: '#/components/parameters/AcceptLanguage'
@@ -588,6 +588,8 @@ paths:
         - { name: 'filter[visible_to_all_schools]', in: query, schema: { type: boolean } }
         - { name: 'filter[is_published]', in: query, schema: { type: boolean } }
         - { name: 'filter[search]', in: query, schema: { type: string, example: MST } }
+        - { name: institution_id, in: query, schema: { type: integer }, description: "School id. When sent, only courses switched on for that school are returned. `school_id` is accepted as the same value." }
+        - { name: school_id, in: query, schema: { type: integer }, description: "Same as institution_id." }
         - { name: sort, in: query, schema: { type: string, example: name } }
         - { name: include, in: query, schema: { type: string, example: 'axes,publishedVersion,draftVersion' } }
         - $ref: '#/components/parameters/PageNumber'

@@ -25,6 +25,7 @@ use Illuminate\Http\Request;
 use Illuminate\Http\Resources\JsonApi\AnonymousResourceCollection;
 use Illuminate\Http\Response;
 use Illuminate\Routing\Attributes\Controllers\Authorize;
+use Illuminate\Validation\ValidationException;
 use Spatie\QueryBuilder\AllowedFilter;
 use Spatie\QueryBuilder\QueryBuilder;
 
@@ -38,19 +39,28 @@ class CourseController extends Controller
     /**
      * Filters: filter[status], filter[category], filter[division_type], filter[visible_to_all_schools],
      * filter[is_published] (true: published and online, false: never published or taken offline),
-     * filter[search] (name or code). Sorts: name, code, created_at.
+     * filter[search] (name or code). Optional `institution_id` (or `school_id`): only courses
+     * switched on for that school. Sorts: name, code, created_at.
      * Pinned courses always come first; the sort applies within pinned and unpinned courses.
      * Includes: brand, axes, versions, publishedVersion, draftVersion.
      */
     #[Authorize('viewAny', Course::class)]
     public function index(Request $request): AnonymousResourceCollection
     {
-        $courses = QueryBuilder::for(
-            Course::query()
-                ->pinnedFirst()
-                ->withCount(['institutions as enabled_institutions_count' => fn (Builder $query) => $query->where('institution_course.is_enabled', true)])
-                ->with('contentTypes:content_types.id')
-        )
+        $schoolId = $this->schoolId($request);
+
+        $query = Course::query()
+            ->pinnedFirst()
+            ->withCount(['institutions as enabled_institutions_count' => fn (Builder $query) => $query->where('institution_course.is_enabled', true)])
+            ->with('contentTypes:content_types.id');
+
+        if ($schoolId !== null) {
+            $query->whereHas('institutions', fn (Builder $institutions) => $institutions
+                ->where('institutions.id', $schoolId)
+                ->where('institution_course.is_enabled', true));
+        }
+
+        $courses = QueryBuilder::for($query)
             ->allowedFilters(
                 AllowedFilter::exact('status'),
                 AllowedFilter::exact('category'),
@@ -167,6 +177,32 @@ class CourseController extends Controller
         $delete->handle($course);
 
         return response()->noContent();
+    }
+
+    /**
+     * Optional school id. `institution_id` and `school_id` mean the same school.
+     */
+    private function schoolId(Request $request): ?int
+    {
+        if (! $request->filled('institution_id') && ! $request->filled('school_id')) {
+            return null;
+        }
+
+        $validated = $request->validate([
+            'institution_id' => ['sometimes', 'integer', 'exists:institutions,id'],
+            'school_id' => ['sometimes', 'integer', 'exists:institutions,id'],
+        ]);
+
+        $institutionId = isset($validated['institution_id']) ? (int) $validated['institution_id'] : null;
+        $schoolId = isset($validated['school_id']) ? (int) $validated['school_id'] : null;
+
+        if ($institutionId !== null && $schoolId !== null && $institutionId !== $schoolId) {
+            throw ValidationException::withMessages([
+                'school_id' => __('validation.custom.school_id.same_institution'),
+            ]);
+        }
+
+        return $institutionId ?? $schoolId;
     }
 
     /**

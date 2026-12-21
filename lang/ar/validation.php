@@ -70,6 +70,7 @@ return [
         'unit_outcome_uid' => ['same_unit' => 'يجب أن يكون ناتج الوحدة من وحدة هذا الدرس نفسها.'],
         'lesson_outcome_uid' => ['same_lesson' => 'يجب أن يكون ناتج الدرس من هذا الدرس نفسه.'],
         'vocabulary_item_uids' => ['same_division' => 'يجب أن تكون المفردات من قائمة مستوى هذا الدرس.'],
+        'school_id' => ['same_institution' => 'school_id و institution_id لازم يكونوا لنفس المدرسة.'],
     ],
 
     'attributes' => [

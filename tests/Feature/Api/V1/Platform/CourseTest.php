@@ -110,6 +110,34 @@ class CourseTest extends TestCase
     }
 
     #[Test]
+    public function the_course_list_can_keep_only_the_courses_a_school_has_switched_on(): void
+    {
+        $school = Institution::factory()->create();
+        $on = Course::factory()->create(['name' => 'بارق', 'code' => 'BRQ']);
+        $off = Course::factory()->create(['name' => 'نور', 'code' => 'NUR']);
+        Course::factory()->create(['name' => 'حكايات', 'code' => 'HKY']);
+        $school->courses()->attach($on->id, ['is_enabled' => true, 'enabled_at' => now()]);
+        $school->courses()->attach($off->id, ['is_enabled' => false, 'disabled_at' => now()]);
+
+        $this->getJson('/api/v1/platform/courses')
+            ->assertOk()
+            ->assertJsonCount(3, 'data');
+
+        $this->getJson('/api/v1/platform/courses?institution_id='.$school->id)
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.attributes.code', 'BRQ');
+
+        $this->getJson('/api/v1/platform/courses?school_id='.$school->id)
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.id', (string) $on->id);
+
+        $this->getJson('/api/v1/platform/courses?institution_id=999999')
+            ->assertUnprocessable();
+    }
+
+    #[Test]
     public function the_course_list_filters_and_searches(): void
     {
         Course::factory()->create(['name' => 'المستويات', 'code' => 'MST', 'category' => 'all_ages']);
