@@ -1,0 +1,1246 @@
+openapi: 3.1.0
+info:
+  title: Kalemon Teacher Portal API
+  version: 1.0.0
+  description: |
+    API of the **teacher portal**. A teacher logs in with POST /portal/auth/login and uses the token
+    whose `meta.role` is `teacher`. The teacher sees only the groups assigned to them.
+
+    Responses are JSON:API (`application/vnd.api+json`). Request bodies are plain JSON.
+    Updates use PATCH. The school admin docs are at [/docs/school](/docs/school).
+servers:
+- url: /api/v1
+  description: This server
+tags:
+- name: Teacher · Dashboard
+- name: Teacher · Groups
+- name: Teacher · Tasks
+- name: Teacher · Sessions
+- name: Teacher · Posts
+- name: Teacher · Badges & Certificates
+- name: Teacher · Messages
+- name: Teacher · Notifications
+security:
+- bearerAuth: []
+paths:
+  /portal/teacher/dashboard:
+    get:
+      tags:
+      - Teacher · Dashboard
+      summary: Teacher home
+      parameters:
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/InstitutionId'
+      responses:
+        '200':
+          description: OK.
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+  /portal/teacher/dashboard/at-risk:
+    get:
+      tags:
+      - Teacher · Dashboard
+      summary: Students who need attention
+      parameters:
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/InstitutionId'
+      responses:
+        '200':
+          description: OK.
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+  /portal/teacher/groups:
+    get:
+      tags:
+      - Teacher · Groups
+      summary: Groups of the logged-in teacher
+      parameters:
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/InstitutionId'
+      responses:
+        '200':
+          description: OK.
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+  /portal/teacher/groups/stats:
+    get:
+      tags:
+      - Teacher · Groups
+      summary: Group and student counts
+      parameters:
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/InstitutionId'
+      responses:
+        '200':
+          description: OK.
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+  /portal/teacher/groups/{group}:
+    get:
+      tags:
+      - Teacher · Groups
+      summary: One group
+      parameters:
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/InstitutionId'
+      - name: group
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: OK.
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+  /portal/teacher/groups/{group}/students:
+    get:
+      tags:
+      - Teacher · Groups
+      summary: Students in the group
+      parameters:
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/InstitutionId'
+      - name: group
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: OK.
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+  /portal/teacher/groups/{group}/presence:
+    get:
+      tags:
+      - Teacher · Groups
+      summary: Who is online now
+      parameters:
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/InstitutionId'
+      - name: group
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: OK.
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+  /portal/teacher/groups/{group}/skill-map:
+    get:
+      tags:
+      - Teacher · Groups
+      summary: Skill map
+      parameters:
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/InstitutionId'
+      - name: group
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: OK.
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+  /portal/teacher/groups/{group}/curriculum:
+    get:
+      tags:
+      - Teacher · Groups
+      summary: Published curriculum and assigned tasks
+      parameters:
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/InstitutionId'
+      - name: group
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: OK.
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+  /portal/teacher/groups/{group}/task-report:
+    get:
+      tags:
+      - Teacher · Groups
+      summary: Task completion matrix
+      parameters:
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/InstitutionId'
+      - name: group
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: OK.
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+  /portal/teacher/groups/{group}/students/{student}:
+    get:
+      tags:
+      - Teacher · Groups
+      summary: Student profile
+      parameters:
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/InstitutionId'
+      - name: group
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: student
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: OK.
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+  /portal/teacher/groups/{group}/students/{student}/reports:
+    get:
+      tags:
+      - Teacher · Groups
+      summary: Student exam reports
+      parameters:
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/InstitutionId'
+      - name: group
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: student
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: OK.
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+  /portal/teacher/groups/{group}/students/{student}/tasks:
+    get:
+      tags:
+      - Teacher · Groups
+      summary: Student tasks
+      parameters:
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/InstitutionId'
+      - name: group
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: student
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: OK.
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+  /portal/teacher/groups/{group}/students/{student}/attendance:
+    get:
+      tags:
+      - Teacher · Groups
+      summary: Student attendance
+      parameters:
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/InstitutionId'
+      - name: group
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: student
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: OK.
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+  /portal/teacher/groups/{group}/students/{student}/audit:
+    get:
+      tags:
+      - Teacher · Groups
+      summary: Student audit log
+      parameters:
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/InstitutionId'
+      - name: group
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: student
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: OK.
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+  /portal/teacher/groups/{group}/students/{student}/guardian-invite:
+    post:
+      tags:
+      - Teacher · Groups
+      summary: Create a guardian link code
+      parameters:
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/InstitutionId'
+      - name: group
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: student
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '201':
+          description: OK.
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+  /portal/teacher/groups/{group}/posts:
+    get:
+      tags:
+      - Teacher · Posts
+      summary: Group posts
+      parameters:
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/InstitutionId'
+      - name: group
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: OK.
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+    post:
+      tags:
+      - Teacher · Posts
+      summary: Publish a post
+      parameters:
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/InstitutionId'
+      - name: group
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '201':
+          description: OK.
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+  /portal/teacher/posts/{post}:
+    patch:
+      tags:
+      - Teacher · Posts
+      summary: Edit a post
+      parameters:
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/InstitutionId'
+      - name: post
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: OK.
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+    delete:
+      tags:
+      - Teacher · Posts
+      summary: Delete a post
+      parameters:
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/InstitutionId'
+      - name: post
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '204':
+          description: OK.
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+  /portal/teacher/posts/{post}/readers:
+    get:
+      tags:
+      - Teacher · Posts
+      summary: Who read a post
+      parameters:
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/InstitutionId'
+      - name: post
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: OK.
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+  /portal/teacher/tasks:
+    get:
+      tags:
+      - Teacher · Tasks
+      summary: Tasks of the teacher groups
+      parameters:
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/InstitutionId'
+      responses:
+        '200':
+          description: OK.
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+    post:
+      tags:
+      - Teacher · Tasks
+      summary: Assign tasks
+      parameters:
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/InstitutionId'
+      responses:
+        '201':
+          description: OK.
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+  /portal/teacher/tasks/{task}:
+    patch:
+      tags:
+      - Teacher · Tasks
+      summary: Change a task date
+      parameters:
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/InstitutionId'
+      - name: task
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: OK.
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+    delete:
+      tags:
+      - Teacher · Tasks
+      summary: Delete a task
+      parameters:
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/InstitutionId'
+      - name: task
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '204':
+          description: OK.
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+  /portal/teacher/sessions:
+    get:
+      tags:
+      - Teacher · Sessions
+      summary: Sessions of the teacher groups
+      parameters:
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/InstitutionId'
+      responses:
+        '200':
+          description: OK.
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+    post:
+      tags:
+      - Teacher · Sessions
+      summary: Create a session
+      parameters:
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/InstitutionId'
+      responses:
+        '201':
+          description: OK.
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+  /portal/teacher/sessions/{session}:
+    patch:
+      tags:
+      - Teacher · Sessions
+      summary: Edit a session
+      parameters:
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/InstitutionId'
+      - name: session
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: OK.
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+    delete:
+      tags:
+      - Teacher · Sessions
+      summary: Delete a session
+      parameters:
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/InstitutionId'
+      - name: session
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '204':
+          description: OK.
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+  /portal/teacher/sessions/{session}/join:
+    post:
+      tags:
+      - Teacher · Sessions
+      summary: Join link of a virtual session
+      parameters:
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/InstitutionId'
+      - name: session
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: OK.
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+  /portal/teacher/sessions/{session}/attendance:
+    get:
+      tags:
+      - Teacher · Sessions
+      summary: Session attendance
+      parameters:
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/InstitutionId'
+      - name: session
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: OK.
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+  /portal/teacher/submissions/{submission}/report:
+    get:
+      tags:
+      - Teacher · Groups
+      summary: Per-question submission report
+      parameters:
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/InstitutionId'
+      - name: submission
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: OK.
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+  /portal/teacher/badges:
+    get:
+      tags:
+      - Teacher · Badges & Certificates
+      summary: Badges the teacher can award
+      parameters:
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/InstitutionId'
+      responses:
+        '200':
+          description: OK.
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+    post:
+      tags:
+      - Teacher · Badges & Certificates
+      summary: Upload a badge
+      parameters:
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/InstitutionId'
+      responses:
+        '201':
+          description: OK.
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+  /portal/teacher/badges/upload-image:
+    post:
+      tags:
+      - Teacher · Badges & Certificates
+      summary: Upload a badge image
+      parameters:
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/InstitutionId'
+      responses:
+        '200':
+          description: OK.
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+  /portal/teacher/badges/{badge}:
+    patch:
+      tags:
+      - Teacher · Badges & Certificates
+      summary: Edit an own badge
+      parameters:
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/InstitutionId'
+      - name: badge
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: OK.
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+  /portal/teacher/badge-grants:
+    get:
+      tags:
+      - Teacher · Badges & Certificates
+      summary: Badges this teacher granted
+      parameters:
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/InstitutionId'
+      responses:
+        '200':
+          description: OK.
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+    post:
+      tags:
+      - Teacher · Badges & Certificates
+      summary: Grant a badge
+      parameters:
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/InstitutionId'
+      responses:
+        '201':
+          description: OK.
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+  /portal/teacher/badge-grants/{grant}:
+    delete:
+      tags:
+      - Teacher · Badges & Certificates
+      summary: Withdraw a grant until tomorrow
+      parameters:
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/InstitutionId'
+      - name: grant
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '204':
+          description: OK.
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+  /portal/teacher/certificates:
+    get:
+      tags:
+      - Teacher · Badges & Certificates
+      summary: Certificates of the teacher students
+      parameters:
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/InstitutionId'
+      responses:
+        '200':
+          description: OK.
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+    post:
+      tags:
+      - Teacher · Badges & Certificates
+      summary: Issue an excellence certificate
+      parameters:
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/InstitutionId'
+      responses:
+        '201':
+          description: OK.
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+  /portal/teacher/certificates/{certificate}/download:
+    get:
+      tags:
+      - Teacher · Badges & Certificates
+      summary: Download a certificate PDF
+      parameters:
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/InstitutionId'
+      - name: certificate
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: OK.
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+  /portal/teacher/certificates/{certificate}/preview:
+    get:
+      tags:
+      - Teacher · Badges & Certificates
+      summary: Preview a certificate
+      parameters:
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/InstitutionId'
+      - name: certificate
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: OK.
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+  /portal/teacher/certificates/{certificate}/send-guardian:
+    post:
+      tags:
+      - Teacher · Badges & Certificates
+      summary: Send a certificate to the guardian
+      parameters:
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/InstitutionId'
+      - name: certificate
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: OK.
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+  /portal/teacher/threads:
+    get:
+      tags:
+      - Teacher · Messages
+      summary: Message threads
+      parameters:
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/InstitutionId'
+      responses:
+        '200':
+          description: OK.
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+  /portal/teacher/threads/{thread}/messages:
+    get:
+      tags:
+      - Teacher · Messages
+      summary: Messages in a thread
+      parameters:
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/InstitutionId'
+      - name: thread
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: OK.
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+    post:
+      tags:
+      - Teacher · Messages
+      summary: Reply in a thread
+      parameters:
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/InstitutionId'
+      - name: thread
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '201':
+          description: OK.
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+  /portal/teacher/threads/{thread}/read:
+    post:
+      tags:
+      - Teacher · Messages
+      summary: Mark a thread read
+      parameters:
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/InstitutionId'
+      - name: thread
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: OK.
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+  /portal/teacher/messages:
+    post:
+      tags:
+      - Teacher · Messages
+      summary: Start a conversation
+      parameters:
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/InstitutionId'
+      responses:
+        '201':
+          description: OK.
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+  /portal/teacher/recipients:
+    get:
+      tags:
+      - Teacher · Messages
+      summary: Students and guardians the teacher can message
+      parameters:
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/InstitutionId'
+      responses:
+        '200':
+          description: OK.
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+  /portal/teacher/notifications:
+    get:
+      tags:
+      - Teacher · Notifications
+      summary: Teacher notifications
+      parameters:
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/InstitutionId'
+      responses:
+        '200':
+          description: OK.
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+  /portal/teacher/notifications/{notification}/read:
+    post:
+      tags:
+      - Teacher · Notifications
+      summary: Mark one notification read
+      parameters:
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/InstitutionId'
+      - name: notification
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: OK.
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+  /portal/teacher/notifications/read-all:
+    post:
+      tags:
+      - Teacher · Notifications
+      summary: Mark all notifications read
+      parameters:
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/InstitutionId'
+      responses:
+        '200':
+          description: OK.
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+  parameters:
+    InstitutionId:
+      name: X-Institution-Id
+      in: header
+      required: false
+      schema:
+        type: integer
+    AcceptLanguage:
+      name: Accept-Language
+      in: header
+      required: false
+      schema:
+        type: string
+        enum: [ar, en]
+        default: ar
+  responses:
+    Unauthenticated:
+      description: Missing or invalid token.
+    Forbidden:
+      description: The token is not a teacher of this school.
+    NotFound:
+      description: Not found, or not one of this teacher's groups.
+    UnprocessableEntity:
+      description: Validation failed.

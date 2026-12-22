@@ -32,7 +32,15 @@ use App\Http\Controllers\Api\V1\Portal\School\TeacherImportController;
 use App\Http\Controllers\Api\V1\Portal\SharedCertificateController;
 use App\Http\Controllers\Api\V1\Portal\Student\PromoCodeController;
 use App\Http\Controllers\Api\V1\Portal\Teacher\BadgeController as TeacherBadgeController;
+use App\Http\Controllers\Api\V1\Portal\Teacher\BadgeGrantController as TeacherBadgeGrantController;
 use App\Http\Controllers\Api\V1\Portal\Teacher\CertificateController as TeacherCertificateController;
+use App\Http\Controllers\Api\V1\Portal\Teacher\DashboardController as TeacherDashboardController;
+use App\Http\Controllers\Api\V1\Portal\Teacher\GroupController as TeacherGroupController;
+use App\Http\Controllers\Api\V1\Portal\Teacher\MessageController as TeacherMessageController;
+use App\Http\Controllers\Api\V1\Portal\Teacher\NotificationController as TeacherNotificationController;
+use App\Http\Controllers\Api\V1\Portal\Teacher\PostController as TeacherPostController;
+use App\Http\Controllers\Api\V1\Portal\Teacher\SessionController as TeacherSessionController;
+use App\Http\Controllers\Api\V1\Portal\Teacher\TaskController as TeacherTaskController;
 use App\Services\Portal\SchoolPermissions as P;
 use Illuminate\Support\Facades\Route;
 
@@ -344,11 +352,57 @@ Route::prefix('guardian')->name('guardian.')
     });
 
 /*
-| /api/v1/portal/teacher — the teacher's dashboard (badges and certificates so far).
+| /api/v1/portal/teacher — the teacher's dashboard.
 */
 Route::prefix('teacher')->name('teacher.')
     ->middleware(['auth:sanctum', 'abilities:school', 'active', 'portal.role:teacher', 'portal.school'])
     ->group(function (): void {
+        Route::get('dashboard', [TeacherDashboardController::class, 'show'])->name('dashboard');
+        Route::get('dashboard/at-risk', [TeacherDashboardController::class, 'atRisk'])->name('dashboard.at-risk');
+
+        Route::prefix('groups')->name('groups.')->controller(TeacherGroupController::class)->group(function (): void {
+            Route::get('/', 'index')->name('index');
+            Route::get('stats', 'stats')->name('stats');
+            Route::get('{group}', 'show')->name('show')->whereNumber('group');
+            Route::get('{group}/students', 'students')->name('students')->whereNumber('group');
+            Route::get('{group}/presence', 'presence')->name('presence')->whereNumber('group');
+            Route::get('{group}/skill-map', 'skillMap')->name('skill-map')->whereNumber('group');
+            Route::get('{group}/curriculum', 'curriculum')->name('curriculum')->whereNumber('group');
+            Route::get('{group}/task-report', 'taskReport')->name('task-report')->whereNumber('group');
+            Route::get('{group}/students/{student}', 'student')->name('student')->whereNumber(['group', 'student']);
+            Route::get('{group}/students/{student}/reports', 'reports')->name('student.reports')->whereNumber(['group', 'student']);
+            Route::get('{group}/students/{student}/tasks', 'tasks')->name('student.tasks')->whereNumber(['group', 'student']);
+            Route::get('{group}/students/{student}/attendance', 'attendance')->name('student.attendance')->whereNumber(['group', 'student']);
+            Route::get('{group}/students/{student}/audit', 'audit')->name('student.audit')->whereNumber(['group', 'student']);
+            Route::post('{group}/students/{student}/guardian-invite', 'guardianInvite')->name('student.guardian-invite')->whereNumber(['group', 'student']);
+            Route::get('{group}/posts', [TeacherPostController::class, 'index'])->name('posts')->whereNumber('group');
+            Route::post('{group}/posts', [TeacherPostController::class, 'store'])->name('posts.store')->whereNumber('group');
+        });
+
+        Route::prefix('tasks')->name('tasks.')->controller(TeacherTaskController::class)->group(function (): void {
+            Route::get('/', 'index')->name('index');
+            Route::post('/', 'store')->name('store');
+            Route::patch('{task}', 'update')->name('update')->whereNumber('task');
+            Route::delete('{task}', 'destroy')->name('destroy')->whereNumber('task');
+        });
+
+        Route::prefix('sessions')->name('sessions.')->controller(TeacherSessionController::class)->group(function (): void {
+            Route::get('/', 'index')->name('index');
+            Route::post('/', 'store')->name('store');
+            Route::patch('{session}', 'update')->name('update')->whereNumber('session');
+            Route::delete('{session}', 'destroy')->name('destroy')->whereNumber('session');
+            Route::post('{session}/join', 'join')->name('join')->whereNumber('session');
+            Route::get('{session}/attendance', 'attendance')->name('attendance')->whereNumber('session');
+        });
+
+        Route::prefix('posts')->name('posts.')->controller(TeacherPostController::class)->group(function (): void {
+            Route::patch('{post}', 'update')->name('update')->whereNumber('post');
+            Route::delete('{post}', 'destroy')->name('destroy')->whereNumber('post');
+            Route::get('{post}/readers', 'readers')->name('readers')->whereNumber('post');
+        });
+
+        Route::get('submissions/{submission}/report', [TeacherGroupController::class, 'submissionReport'])->name('submissions.report')->whereNumber('submission');
+
         Route::prefix('badges')->name('badges.')->controller(TeacherBadgeController::class)->group(function (): void {
             Route::get('/', 'index')->name('index');
             Route::post('upload-image', 'uploadImage')->name('upload-image');
@@ -356,10 +410,30 @@ Route::prefix('teacher')->name('teacher.')
             Route::patch('{badge}', 'update')->name('update')->where('badge', 's\\d+');
         });
 
+        Route::prefix('badge-grants')->name('badge-grants.')->controller(TeacherBadgeGrantController::class)->group(function (): void {
+            Route::get('/', 'index')->name('index');
+            Route::post('/', 'store')->name('store');
+            Route::delete('{grant}', 'destroy')->name('destroy')->whereNumber('grant');
+        });
+
         Route::prefix('certificates')->name('certificates.')->controller(TeacherCertificateController::class)->group(function (): void {
             Route::get('/', 'index')->name('index');
             Route::post('/', 'store')->name('store');
+            Route::get('{certificate}/download', 'download')->name('download')->whereNumber('certificate');
+            Route::get('{certificate}/preview', 'preview')->name('preview')->whereNumber('certificate');
+            Route::post('{certificate}/send-guardian', 'sendGuardian')->name('send-guardian')->whereNumber('certificate');
         });
+
+        Route::get('threads', [TeacherMessageController::class, 'threads'])->name('threads');
+        Route::get('threads/{thread}/messages', [TeacherMessageController::class, 'messages'])->name('threads.messages')->whereNumber('thread');
+        Route::post('threads/{thread}/messages', [TeacherMessageController::class, 'reply'])->name('threads.reply')->whereNumber('thread');
+        Route::post('threads/{thread}/read', [TeacherMessageController::class, 'read'])->name('threads.read')->whereNumber('thread');
+        Route::post('messages', [TeacherMessageController::class, 'store'])->name('messages.store');
+        Route::get('recipients', [TeacherMessageController::class, 'recipients'])->name('recipients');
+
+        Route::get('notifications', [TeacherNotificationController::class, 'index'])->name('notifications');
+        Route::post('notifications/read-all', [TeacherNotificationController::class, 'readAll'])->name('notifications.read-all');
+        Route::post('notifications/{notification}/read', [TeacherNotificationController::class, 'read'])->name('notifications.read');
     });
 
 /*

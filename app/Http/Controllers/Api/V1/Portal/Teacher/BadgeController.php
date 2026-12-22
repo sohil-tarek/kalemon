@@ -19,15 +19,25 @@ class BadgeController extends Controller
 {
     public function __construct(private ManageSchoolBadges $badges) {}
 
-    public function index(): JsonResponse
+    public function index(Request $request): JsonResponse
     {
         $context = $this->context();
         $mine = SchoolBadge::query()->where('institution_id', $context->schoolId())->where('uploaded_by_member_id', $context->member->id)
             ->with('uploader.user:id,name')->withCount('awards')->latest()->get()
             ->map(fn (SchoolBadge $b): array => ManageSchoolBadges::schoolRow($b));
 
+        $library = $this->badges->library($context->school())->where('attributes.status', SchoolBadge::AVAILABLE)->values();
+        $source = $request->query('source');
+        if ($source === 'bareq') {
+            $library = $library->where('attributes.origin', 'platform')->values();
+        } elseif ($source === 'school') {
+            $library = $library->where('attributes.origin', 'school')->values();
+        } elseif ($source === 'mine') {
+            $library = collect($mine)->values();
+        }
+
         return new JsonResponse([
-            'data' => $this->badges->library($context->school())->where('attributes.status', SchoolBadge::AVAILABLE)->values()->all(),
+            'data' => $library->all(),
             'meta' => [
                 'my_uploads' => $mine->all(),
                 'upload_policy' => $context->school()->badge_upload_policy,

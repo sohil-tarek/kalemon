@@ -9,7 +9,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 /**
  * A badge a learner earned. Kept when the badge is disabled.
  */
-#[Fillable(['badge_id', 'school_badge_id', 'learner_id', 'awarded_by', 'awarded_at'])]
+#[Fillable(['badge_id', 'school_badge_id', 'learner_id', 'learner_group_id', 'awarded_by', 'reason', 'awarded_at', 'revocable_until', 'revoked_at'])]
 class BadgeAward extends Model
 {
     /**
@@ -17,7 +17,11 @@ class BadgeAward extends Model
      */
     protected function casts(): array
     {
-        return ['awarded_at' => 'datetime'];
+        return [
+            'awarded_at' => 'datetime',
+            'revocable_until' => 'datetime',
+            'revoked_at' => 'datetime',
+        ];
     }
 
     /**

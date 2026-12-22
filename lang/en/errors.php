@@ -137,5 +137,10 @@ return [
         'LOGO_TOO_SMALL' => 'A PNG logo must be at least 128×128 pixels.',
         'LOGO_UNSAFE' => 'The logo file contains content that is not allowed.',
         'LOGO_UNREADABLE' => 'The logo file could not be read.',
+        'TEACHER_ITEM_NOT_FOUND' => 'That curriculum item is not in this group\'s course.',
+        'SESSION_ONSITE' => 'This session is in class, so it has no join link.',
+        'BADGE_ALREADY_GRANTED' => 'This student already has that badge.',
+        'BADGE_REVOKE_CLOSED' => 'This badge can no longer be withdrawn.',
+        'NO_GUARDIAN_LINKED' => 'This student has no linked guardian.',
     ],
 ];

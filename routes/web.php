@@ -44,6 +44,13 @@ if (config('kalemon.api_docs_enabled')) {
         'Content-Type' => 'application/yaml; charset=utf-8',
         'Cache-Control' => 'no-cache',
     ]))->name('api-docs.school.spec');
+
+    // Teacher portal: docs/openapi-teacher.yaml.
+    Route::view('/docs/school/teacher', 'api-docs', ['specRoute' => 'api-docs.teacher.spec', 'title' => 'Teacher portal'])->name('api-docs.teacher');
+    Route::get('/docs/school/teacher/openapi.yaml', fn () => response(File::get(base_path('docs/openapi-teacher.yaml')), 200, [
+        'Content-Type' => 'application/yaml; charset=utf-8',
+        'Cache-Control' => 'no-cache',
+    ]))->name('api-docs.teacher.spec');
 }
 
 /*

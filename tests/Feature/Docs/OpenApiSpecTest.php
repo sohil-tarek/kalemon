@@ -11,7 +11,8 @@ use Tests\TestCase;
 /**
  * Keeps the two specs in step with routes/api: every API endpoint must be documented, and a spec
  * must not document endpoints that do not exist. /portal/* (school portal) lives in
- * docs/openapi-school.yaml; everything else (admin dashboard) in docs/openapi.yaml.
+ * docs/openapi-school.yaml; /portal/teacher/* in docs/openapi-teacher.yaml; everything else
+ * (admin dashboard) in docs/openapi.yaml.
  */
 class OpenApiSpecTest extends TestCase
 {
@@ -22,16 +23,19 @@ class OpenApiSpecTest extends TestCase
         $this->get('/docs/openapi.yaml')->assertOk()->assertSee('openapi: 3.1.0', false);
         $this->get('/docs/school')->assertOk()->assertSee('school\\/openapi.yaml', false);
         $this->get('/docs/school/openapi.yaml')->assertOk()->assertSee('Kalemon School Portal API', false);
+        $this->get('/docs/school/teacher')->assertOk()->assertSee('teacher\\/openapi.yaml', false);
+        $this->get('/docs/school/teacher/openapi.yaml')->assertOk()->assertSee('Kalemon Teacher Portal API', false);
     }
 
     #[Test]
     public function every_api_route_is_documented_and_nothing_else_is(): void
     {
         $routes = $this->apiOperations();
-        $portal = array_values(array_filter($routes, fn (string $operation): bool => $this->isPortal($operation)));
-        $admin = array_values(array_diff($routes, $portal));
+        $teacher = array_values(array_filter($routes, fn (string $operation): bool => $this->isTeacher($operation)));
+        $portal = array_values(array_filter($routes, fn (string $operation): bool => $this->isPortal($operation) && ! $this->isTeacher($operation)));
+        $admin = array_values(array_diff($routes, $portal, $teacher));
 
-        foreach (['openapi.yaml' => $admin, 'openapi-school.yaml' => $portal] as $file => $expected) {
+        foreach (['openapi.yaml' => $admin, 'openapi-school.yaml' => $portal, 'openapi-teacher.yaml' => $teacher] as $file => $expected) {
             $documented = $this->documentedOperations($file);
 
             $this->assertSame([], array_values(array_diff($expected, $documented)), "These API routes are missing from docs/{$file}.");
@@ -42,6 +46,11 @@ class OpenApiSpecTest extends TestCase
     private function isPortal(string $operation): bool
     {
         return Str::startsWith(Str::after($operation, ' '), '/portal/');
+    }
+
+    private function isTeacher(string $operation): bool
+    {
+        return Str::startsWith(Str::after($operation, ' '), '/portal/teacher/');
     }
 
     /**
