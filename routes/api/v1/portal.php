@@ -464,6 +464,7 @@ Route::prefix('teacher')->name('teacher.')
             Route::get('policy', 'policy')->name('policy');
             Route::post('upload-image', 'uploadImage')->name('upload-image');
             Route::post('/', 'store')->name('store');
+            Route::get('{badge}', 'show')->name('show')->where('badge', '[ps]\\d+');
             Route::patch('{badge}', 'update')->name('update')->where('badge', 's\\d+');
             Route::delete('{badge}', 'destroy')->name('destroy')->where('badge', 's\\d+');
             Route::post('{badge}/stop', 'stop')->name('stop')->where('badge', 's\\d+');
@@ -480,6 +481,7 @@ Route::prefix('teacher')->name('teacher.')
         Route::prefix('certificates')->name('certificates.')->controller(TeacherCertificateController::class)->group(function (): void {
             Route::get('/', 'index')->name('index');
             Route::post('/', 'store')->name('store');
+            Route::get('{certificate}', 'show')->name('show')->whereNumber('certificate');
             Route::get('{certificate}/download', 'download')->name('download')->whereNumber('certificate');
             Route::get('{certificate}/preview', 'preview')->name('preview')->whereNumber('certificate');
             Route::post('{certificate}/send-guardian', 'sendGuardian')->name('send-guardian')->whereNumber('certificate');

@@ -35,11 +35,18 @@ class CertificateController extends Controller
             ->where(function ($query) use ($request, $studentIds): void {
                 $query->where('issued_by', $request->user()->id)->orWhereIn('learner_id', $studentIds);
             })
-            ->latest()->limit(200)->get();
+            ->with('issuer:id,name')->latest()->limit(200)->get();
 
         return new JsonResponse([
-            'data' => $rows->map(fn (Certificate $c): array => CertificatePresenter::row($c))->all(),
+            'data' => $rows->map(fn (Certificate $c): array => CertificatePresenter::row($c, true))->all(),
             'meta' => ['issue_policy' => $this->context()->school()->certificate_issue_policy],
+        ], 200, ['Content-Type' => 'application/vnd.api+json']);
+    }
+
+    public function show(string $certificate): JsonResponse
+    {
+        return new JsonResponse([
+            'data' => CertificatePresenter::row($this->find($certificate), true),
         ], 200, ['Content-Type' => 'application/vnd.api+json']);
     }
 
@@ -98,6 +105,7 @@ class CertificateController extends Controller
             ->where(function ($query) use ($studentIds): void {
                 $query->whereIn('learner_id', $studentIds)->orWhere('issued_by', request()->user()->id);
             })
+            ->with('issuer:id,name')
             ->findOrFail((int) $id);
     }
 
@@ -111,7 +119,7 @@ class CertificateController extends Controller
 
         $certificate = $this->certificates->issueExcellence($school, Learner::query()->findOrFail($request->integer('student_id')), (string) $request->input('reason'), $request->user(), $this->context()->member);
 
-        return new JsonResponse(['data' => CertificatePresenter::row($certificate, true)], 201, ['Content-Type' => 'application/vnd.api+json']);
+        return new JsonResponse(['data' => CertificatePresenter::row($certificate->load('issuer:id,name'), true)], 201, ['Content-Type' => 'application/vnd.api+json']);
     }
 
     private function context(): SchoolContext

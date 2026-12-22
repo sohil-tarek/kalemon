@@ -1101,6 +1101,32 @@ paths:
         422:
           $ref: '#/components/responses/UnprocessableEntity'
   '/portal/teacher/badges/{badge}':
+    get:
+      tags:
+        - 'Teacher · Badges & Certificates'
+      summary: 'Badge detail'
+      parameters:
+        -
+          $ref: '#/components/parameters/AcceptLanguage'
+        -
+          $ref: '#/components/parameters/InstitutionId'
+        -
+          name: badge
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        200:
+          description: OK.
+        401:
+          $ref: '#/components/responses/Unauthenticated'
+        403:
+          $ref: '#/components/responses/Forbidden'
+        404:
+          $ref: '#/components/responses/NotFound'
+        422:
+          $ref: '#/components/responses/UnprocessableEntity'
     patch:
       tags:
         - 'Teacher · Badges & Certificates'
@@ -1253,6 +1279,33 @@ paths:
           $ref: '#/components/parameters/InstitutionId'
       responses:
         201:
+          description: OK.
+        401:
+          $ref: '#/components/responses/Unauthenticated'
+        403:
+          $ref: '#/components/responses/Forbidden'
+        404:
+          $ref: '#/components/responses/NotFound'
+        422:
+          $ref: '#/components/responses/UnprocessableEntity'
+  '/portal/teacher/certificates/{certificate}':
+    get:
+      tags:
+        - 'Teacher · Badges & Certificates'
+      summary: 'Certificate detail'
+      parameters:
+        -
+          $ref: '#/components/parameters/AcceptLanguage'
+        -
+          $ref: '#/components/parameters/InstitutionId'
+        -
+          name: certificate
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        200:
           description: OK.
         401:
           $ref: '#/components/responses/Unauthenticated'

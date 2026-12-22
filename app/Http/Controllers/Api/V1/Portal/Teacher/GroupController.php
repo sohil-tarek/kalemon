@@ -170,7 +170,11 @@ class GroupController extends Controller
         $learner = $this->scope->student($this->scope->group($group), $student);
         $meta = $codes->generate($learner, app(SchoolContext::class)->school());
 
-        return $this->json('students', $learner->id, ['name' => $learner->name], $meta, 201);
+        return $this->json('students', $learner->id, [
+            'name' => $learner->name,
+            'code' => $meta['code'],
+            'expires_at' => $meta['expires_at'],
+        ], $meta, 201);
     }
 
     public function submissionReport(string $submission): JsonResponse

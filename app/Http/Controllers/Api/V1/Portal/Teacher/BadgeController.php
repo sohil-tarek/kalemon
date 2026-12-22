@@ -45,6 +45,21 @@ class BadgeController extends Controller
         ], 200, ['Content-Type' => 'application/vnd.api+json']);
     }
 
+    public function show(string $badge): JsonResponse
+    {
+        $found = $this->badges->find($this->context()->school(), $badge);
+        if ($found instanceof SchoolBadge) {
+            $found->load('uploader.user')->loadCount('awards');
+
+            return new JsonResponse(['data' => ManageSchoolBadges::schoolRow($found)], 200, ['Content-Type' => 'application/vnd.api+json']);
+        }
+
+        $stopped = $this->badges->library($this->context()->school())
+            ->first(fn (array $row): bool => $row['id'] === 'p'.$found->id);
+
+        return new JsonResponse(['data' => $stopped ?? ManageSchoolBadges::platformRow($found, false, 0)], 200, ['Content-Type' => 'application/vnd.api+json']);
+    }
+
     public function uploadImage(Request $request): JsonResponse
     {
         $this->ensureUploadsAllowed();
