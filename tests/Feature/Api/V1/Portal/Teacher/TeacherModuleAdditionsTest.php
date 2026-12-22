@@ -243,7 +243,7 @@ class TeacherModuleAdditionsTest extends TestCase
     }
 
     #[Test]
-    public function a_teacher_can_broadcast_archive_and_save_a_message_template(): void
+    public function a_teacher_can_broadcast_delete_a_student_thread_and_save_a_message_template(): void
     {
         $this->postJson('/api/v1/portal/teacher/messages/broadcast', [
             'group_id' => $this->group->id,
@@ -253,8 +253,8 @@ class TeacherModuleAdditionsTest extends TestCase
         ])->assertCreated()->assertJsonPath('meta.created', 1);
 
         $threadId = $this->getJson('/api/v1/portal/teacher/threads')->assertOk()->json('data.0.id');
-        $this->postJson('/api/v1/portal/teacher/threads/'.$threadId.'/archive')->assertOk();
-        $this->deleteJson('/api/v1/portal/teacher/threads/'.$threadId)->assertStatus(409);
+        $this->deleteJson('/api/v1/portal/teacher/threads/'.$threadId)->assertNoContent();
+        $this->getJson('/api/v1/portal/teacher/threads')->assertOk()->assertJsonCount(0, 'data');
 
         $templateId = $this->postJson('/api/v1/portal/teacher/message-templates', [
             'title' => 'تذكير',

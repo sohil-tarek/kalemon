@@ -492,8 +492,6 @@ Route::prefix('teacher')->name('teacher.')
         Route::get('threads/{thread}/messages', [TeacherMessageController::class, 'messages'])->name('threads.messages')->whereNumber('thread');
         Route::post('threads/{thread}/messages', [TeacherMessageController::class, 'reply'])->name('threads.reply')->whereNumber('thread');
         Route::post('threads/{thread}/read', [TeacherMessageController::class, 'read'])->name('threads.read')->whereNumber('thread');
-        Route::post('threads/{thread}/archive', [TeacherMessageController::class, 'archive'])->name('threads.archive')->whereNumber('thread');
-        Route::post('threads/{thread}/unarchive', [TeacherMessageController::class, 'unarchive'])->name('threads.unarchive')->whereNumber('thread');
         Route::delete('threads/{thread}', [TeacherMessageController::class, 'destroy'])->name('threads.destroy')->whereNumber('thread');
         Route::post('messages', [TeacherMessageController::class, 'store'])->name('messages.store');
         Route::post('messages/broadcast', [TeacherMessageController::class, 'broadcast'])->name('messages.broadcast');

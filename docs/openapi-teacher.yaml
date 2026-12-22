@@ -2659,65 +2659,11 @@ paths:
           $ref: '#/components/responses/NotFound'
         422:
           $ref: '#/components/responses/UnprocessableEntity'
-  '/portal/teacher/threads/{thread}/archive':
-    post:
-      tags:
-        - 'Teacher · Messages'
-      summary: 'Archive a thread'
-      parameters:
-        -
-          $ref: '#/components/parameters/AcceptLanguage'
-        -
-          $ref: '#/components/parameters/InstitutionId'
-        -
-          name: thread
-          in: path
-          required: true
-          schema:
-            type: string
-      responses:
-        200:
-          description: OK.
-        401:
-          $ref: '#/components/responses/Unauthenticated'
-        403:
-          $ref: '#/components/responses/Forbidden'
-        404:
-          $ref: '#/components/responses/NotFound'
-        422:
-          $ref: '#/components/responses/UnprocessableEntity'
-  '/portal/teacher/threads/{thread}/unarchive':
-    post:
-      tags:
-        - 'Teacher · Messages'
-      summary: 'Unarchive a thread'
-      parameters:
-        -
-          $ref: '#/components/parameters/AcceptLanguage'
-        -
-          $ref: '#/components/parameters/InstitutionId'
-        -
-          name: thread
-          in: path
-          required: true
-          schema:
-            type: string
-      responses:
-        200:
-          description: OK.
-        401:
-          $ref: '#/components/responses/Unauthenticated'
-        403:
-          $ref: '#/components/responses/Forbidden'
-        404:
-          $ref: '#/components/responses/NotFound'
-        422:
-          $ref: '#/components/responses/UnprocessableEntity'
   '/portal/teacher/threads/{thread}':
     delete:
       tags:
         - 'Teacher · Messages'
-      summary: 'Delete a guardian thread'
+      summary: 'Delete a thread'
       parameters:
         -
           $ref: '#/components/parameters/AcceptLanguage'

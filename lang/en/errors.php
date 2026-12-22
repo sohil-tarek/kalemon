@@ -147,6 +147,5 @@ return [
         'SUBMISSION_ATTEMPTS_EXHAUSTED' => 'This item has reached the maximum number of attempts (:max).',
         'GRADING_ITEM_HAS_SUBMISSIONS' => 'This grading item has submissions, so it cannot be deleted. Unpublish it instead.',
         'TASK_HAS_SUBMISSIONS' => 'A submitted item cannot be removed from this task.',
-        'STUDENT_THREAD_NOT_DELETABLE' => 'A student conversation cannot be deleted. Archive it instead.',
     ],
 ];

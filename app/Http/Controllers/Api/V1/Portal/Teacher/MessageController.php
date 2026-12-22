@@ -144,29 +144,9 @@ class MessageController extends Controller
         return $this->json('teacher-broadcast', $group->id, ['created' => $created], ['created' => $created], 201);
     }
 
-    public function archive(string $thread): JsonResponse
-    {
-        $found = $this->scope->thread($thread);
-        $found->update(['archived_at' => now()]);
-
-        return $this->json('teacher-threads', $found->id, $this->threadAttributes($found->fresh(['learner', 'participant', 'group'])));
-    }
-
-    public function unarchive(string $thread): JsonResponse
-    {
-        $found = $this->scope->thread($thread);
-        $found->update(['archived_at' => null]);
-
-        return $this->json('teacher-threads', $found->id, $this->threadAttributes($found->fresh(['learner', 'participant', 'group'])));
-    }
-
     public function destroy(string $thread): JsonResponse
     {
-        $found = $this->scope->thread($thread);
-        if ($found->participant_role === 'student') {
-            throw BusinessRuleException::make('STUDENT_THREAD_NOT_DELETABLE', 409);
-        }
-        $found->delete();
+        $this->scope->thread($thread)->delete();
 
         return new JsonResponse(null, 204);
     }

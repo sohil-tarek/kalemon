@@ -147,6 +147,5 @@ return [
         'SUBMISSION_ATTEMPTS_EXHAUSTED' => 'العنصر وصل للحد الأقصى للمحاولات (:max).',
         'GRADING_ITEM_HAS_SUBMISSIONS' => 'لا يمكن حذف عنصر عليه تسليمات. أوقف نشره بدلاً من ذلك.',
         'TASK_HAS_SUBMISSIONS' => 'لا يمكن إزالة عنصر عليه تسليمات.',
-        'STUDENT_THREAD_NOT_DELETABLE' => 'محادثة الطالب لا تُحذف. يمكن أرشفتها.',
     ],
 ];

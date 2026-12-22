@@ -7,7 +7,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
-#[Fillable(['institution_id', 'teacher_member_id', 'learner_group_id', 'participant_role', 'participant_user_id', 'learner_id', 'subject', 'request_read_receipt', 'teacher_read_at', 'last_message_at', 'archived_at'])]
+#[Fillable(['institution_id', 'teacher_member_id', 'learner_group_id', 'participant_role', 'participant_user_id', 'learner_id', 'subject', 'request_read_receipt', 'teacher_read_at', 'last_message_at'])]
 class TeacherThread extends Model
 {
     /**
@@ -19,7 +19,6 @@ class TeacherThread extends Model
             'request_read_receipt' => 'boolean',
             'teacher_read_at' => 'datetime',
             'last_message_at' => 'datetime',
-            'archived_at' => 'datetime',
         ];
     }
 
