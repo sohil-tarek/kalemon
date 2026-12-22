@@ -86,6 +86,62 @@ class BadgeController extends Controller
         return new JsonResponse(['data' => ManageSchoolBadges::schoolRow($this->badges->update($context->school(), $found, $data, $context->member)->load('uploader.user'))], 200, ['Content-Type' => 'application/vnd.api+json']);
     }
 
+    public function policy(): JsonResponse
+    {
+        $policy = $this->context()->school()->badge_upload_policy;
+
+        return new JsonResponse(['data' => [
+            'type' => 'teacher-badge-policy',
+            'id' => (string) $this->context()->schoolId(),
+            'attributes' => [
+                'upload_policy' => $policy,
+                'requires_approval' => $policy === 'with_approval',
+            ],
+        ]], 200, ['Content-Type' => 'application/vnd.api+json']);
+    }
+
+    public function destroy(string $badge): JsonResponse
+    {
+        $found = $this->ownBadge($badge);
+        $this->badges->delete($this->context()->school(), $found);
+
+        return new JsonResponse(null, 204);
+    }
+
+    public function stop(string $badge): JsonResponse
+    {
+        $found = $this->ownBadge($badge);
+        $this->badges->stop($this->context()->school(), $found);
+
+        return new JsonResponse(['data' => ManageSchoolBadges::schoolRow($found->fresh())], 200, ['Content-Type' => 'application/vnd.api+json']);
+    }
+
+    public function resume(string $badge): JsonResponse
+    {
+        $found = $this->ownBadge($badge);
+        $this->badges->resume($this->context()->school(), $found);
+
+        return new JsonResponse(['data' => ManageSchoolBadges::schoolRow($found->fresh())], 200, ['Content-Type' => 'application/vnd.api+json']);
+    }
+
+    public function requestApproval(string $badge): JsonResponse
+    {
+        $found = $this->ownBadge($badge);
+        $found->update(['approval_status' => SchoolBadge::PENDING, 'rejection_note' => null]);
+
+        return new JsonResponse(['data' => ManageSchoolBadges::schoolRow($found->fresh())], 200, ['Content-Type' => 'application/vnd.api+json']);
+    }
+
+    private function ownBadge(string $badge): SchoolBadge
+    {
+        $found = $this->badges->find($this->context()->school(), $badge);
+        if (! $found instanceof SchoolBadge || (int) $found->uploaded_by_member_id !== (int) $this->context()->member->id) {
+            throw BusinessRuleException::make('PLATFORM_BADGE_READ_ONLY', 403);
+        }
+
+        return $found;
+    }
+
     private function ensureUploadsAllowed(): void
     {
         if ($this->context()->school()->badge_upload_policy === 'none') {

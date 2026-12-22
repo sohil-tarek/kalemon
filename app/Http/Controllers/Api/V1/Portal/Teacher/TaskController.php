@@ -102,6 +102,52 @@ class TaskController extends Controller
         return $this->json('teacher-tasks', $found->id, $this->classroom->taskRow($found->fresh()));
     }
 
+    public function replace(Request $request, string $task): JsonResponse
+    {
+        $found = $this->scope->task($task);
+        $data = $request->validate([
+            'item_ids' => ['sometimes', 'array', 'min:1'],
+            'item_ids.*' => ['string'],
+            'audience' => ['sometimes', Rule::in(['all', 'selected'])],
+            'student_ids' => ['required_if:audience,selected', 'array'],
+            'student_ids.*' => ['integer'],
+            'start_at' => ['sometimes', 'date'],
+            'due_at' => ['nullable', 'date'],
+        ]);
+
+        if (isset($data['item_ids'])) {
+            $nextItemId = $data['item_ids'][0];
+            if ($nextItemId !== $found->item_id && $found->progress()->exists()) {
+                throw BusinessRuleException::make('TASK_HAS_SUBMISSIONS', 409);
+            }
+            $item = $this->classroom->findItem($this->scope->group($found->learner_group_id), $nextItemId);
+            if ($item === null) {
+                throw BusinessRuleException::make('TEACHER_ITEM_NOT_FOUND', 422);
+            }
+            $found->item_id = $item['id'];
+            $found->item_kind = $item['kind'];
+            $found->title = $item['title'];
+        }
+
+        if (isset($data['audience'])) {
+            $found->audience = $data['audience'];
+            if ($data['audience'] === 'selected') {
+                $found->students()->sync($data['student_ids'] ?? []);
+            } else {
+                $found->students()->detach();
+            }
+        }
+        if (isset($data['start_at'])) {
+            $found->start_at = $data['start_at'];
+        }
+        if (array_key_exists('due_at', $data)) {
+            $found->due_at = $data['due_at'];
+        }
+        $found->save();
+
+        return $this->json('teacher-tasks', $found->id, $this->classroom->taskRow($found->fresh()));
+    }
+
     public function destroy(string $task): Response
     {
         $this->scope->task($task)->delete();

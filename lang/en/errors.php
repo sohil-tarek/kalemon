@@ -142,5 +142,11 @@ return [
         'BADGE_ALREADY_GRANTED' => 'This student already has that badge.',
         'BADGE_REVOKE_CLOSED' => 'This badge can no longer be withdrawn.',
         'NO_GUARDIAN_LINKED' => 'This student has no linked guardian.',
+        'UPLOAD_TOO_LARGE' => 'The file is larger than the allowed limit.',
+        'UPLOAD_TYPE_UNSUPPORTED' => 'This file type is not supported.',
+        'SUBMISSION_ATTEMPTS_EXHAUSTED' => 'This item has reached the maximum number of attempts (:max).',
+        'GRADING_ITEM_HAS_SUBMISSIONS' => 'This grading item has submissions, so it cannot be deleted. Unpublish it instead.',
+        'TASK_HAS_SUBMISSIONS' => 'A submitted item cannot be removed from this task.',
+        'STUDENT_THREAD_NOT_DELETABLE' => 'A student conversation cannot be deleted. Archive it instead.',
     ],
 ];

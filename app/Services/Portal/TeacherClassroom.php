@@ -389,6 +389,7 @@ class TeacherClassroom
                 'student_id' => $student->id,
                 'name' => $student->name,
                 'status' => $row?->status ?? 'absent',
+                'note' => $row?->note,
                 'watched_recording_at' => $row?->watched_recording_at?->toIso8601String(),
             ];
         })->values()->all();
@@ -464,9 +465,17 @@ class TeacherClassroom
      */
     public function atRiskStudents(?LearnerGroup $group = null): Collection
     {
+        return $this->atRiskDetails($group)->map(fn (array $row): Learner => $row['student'])->values();
+    }
+
+    /**
+     * @return Collection<int, array{student: Learner, keys: list<string>, reasons: list<string>}>
+     */
+    public function atRiskDetails(?LearnerGroup $group = null): Collection
+    {
         $groups = $group === null ? $this->scope->groups()->with('learners')->get() : collect([$group->loadMissing('learners')]);
         $ids = $groups->flatMap(fn (LearnerGroup $item) => $item->learners->pluck('id'))->unique();
-        $failed = ExamAttempt::query()->whereIn('learner_id', $ids)->where('passed', false)->where('submitted_at', '>=', now()->subDays(14))->pluck('learner_id');
+        $failed = ExamAttempt::query()->whereIn('learner_id', $ids)->where('passed', false)->where('submitted_at', '>=', now()->subDays(14))->pluck('learner_id')->unique();
         $absent = TeacherSessionAttendance::query()->whereIn('learner_id', $ids)->where('status', 'absent')->where('created_at', '>=', now()->subDays(30))
             ->select('learner_id', DB::raw('count(*) as total'))->groupBy('learner_id')->having('total', '>=', 2)->pluck('learner_id');
         $openTasks = TeacherTask::query()->whereIn('learner_group_id', $groups->pluck('id'))->where('start_at', '<=', now())->get();
@@ -478,10 +487,33 @@ class TeacherClassroom
                 }
             }
         }
+        $openIds = $openIds->unique();
 
-        $risk = $failed->merge($absent)->merge($openIds)->unique();
+        $labels = [
+            'failed_attempts' => 'محاولات فاشلة',
+            'open_tasks' => 'مهام مفتوحة',
+            'repeated_absence' => 'غياب متكرر',
+        ];
 
-        return Learner::query()->whereIn('id', $risk)->get();
+        return Learner::query()->whereIn('id', $failed->merge($absent)->merge($openIds)->unique())->get()
+            ->map(function (Learner $student) use ($failed, $absent, $openIds, $labels): array {
+                $keys = [];
+                if ($failed->contains($student->id)) {
+                    $keys[] = 'failed_attempts';
+                }
+                if ($openIds->contains($student->id)) {
+                    $keys[] = 'open_tasks';
+                }
+                if ($absent->contains($student->id)) {
+                    $keys[] = 'repeated_absence';
+                }
+
+                return [
+                    'student' => $student,
+                    'keys' => $keys,
+                    'reasons' => array_map(fn (string $key): string => $labels[$key], $keys),
+                ];
+            })->values();
     }
 
     public function isOnline(Learner $student): bool

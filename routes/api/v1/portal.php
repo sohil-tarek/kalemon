@@ -34,13 +34,18 @@ use App\Http\Controllers\Api\V1\Portal\Student\PromoCodeController;
 use App\Http\Controllers\Api\V1\Portal\Teacher\BadgeController as TeacherBadgeController;
 use App\Http\Controllers\Api\V1\Portal\Teacher\BadgeGrantController as TeacherBadgeGrantController;
 use App\Http\Controllers\Api\V1\Portal\Teacher\CertificateController as TeacherCertificateController;
+use App\Http\Controllers\Api\V1\Portal\Teacher\CurriculumController as TeacherCurriculumController;
 use App\Http\Controllers\Api\V1\Portal\Teacher\DashboardController as TeacherDashboardController;
 use App\Http\Controllers\Api\V1\Portal\Teacher\GroupController as TeacherGroupController;
+use App\Http\Controllers\Api\V1\Portal\Teacher\LibraryController as TeacherLibraryController;
 use App\Http\Controllers\Api\V1\Portal\Teacher\MessageController as TeacherMessageController;
+use App\Http\Controllers\Api\V1\Portal\Teacher\MessageTemplateController as TeacherMessageTemplateController;
 use App\Http\Controllers\Api\V1\Portal\Teacher\NotificationController as TeacherNotificationController;
 use App\Http\Controllers\Api\V1\Portal\Teacher\PostController as TeacherPostController;
 use App\Http\Controllers\Api\V1\Portal\Teacher\SessionController as TeacherSessionController;
+use App\Http\Controllers\Api\V1\Portal\Teacher\SubmissionController as TeacherSubmissionController;
 use App\Http\Controllers\Api\V1\Portal\Teacher\TaskController as TeacherTaskController;
+use App\Http\Controllers\Api\V1\Portal\Teacher\UploadController as TeacherUploadController;
 use App\Services\Portal\SchoolPermissions as P;
 use Illuminate\Support\Facades\Route;
 
@@ -383,6 +388,7 @@ Route::prefix('teacher')->name('teacher.')
             Route::get('/', 'index')->name('index');
             Route::post('/', 'store')->name('store');
             Route::patch('{task}', 'update')->name('update')->whereNumber('task');
+            Route::put('{task}', 'replace')->name('replace')->whereNumber('task');
             Route::delete('{task}', 'destroy')->name('destroy')->whereNumber('task');
         });
 
@@ -390,24 +396,79 @@ Route::prefix('teacher')->name('teacher.')
             Route::get('/', 'index')->name('index');
             Route::post('/', 'store')->name('store');
             Route::patch('{session}', 'update')->name('update')->whereNumber('session');
+            Route::put('{session}', 'update')->name('replace')->whereNumber('session');
             Route::delete('{session}', 'destroy')->name('destroy')->whereNumber('session');
             Route::post('{session}/join', 'join')->name('join')->whereNumber('session');
             Route::get('{session}/attendance', 'attendance')->name('attendance')->whereNumber('session');
+            Route::post('{session}/attendance', 'saveAttendance')->name('attendance.save')->whereNumber('session');
+            Route::put('{session}/attendance', 'saveAttendance')->name('attendance.replace')->whereNumber('session');
+            Route::patch('{session}/attendance', 'saveAttendance')->name('attendance.update')->whereNumber('session');
         });
 
         Route::prefix('posts')->name('posts.')->controller(TeacherPostController::class)->group(function (): void {
             Route::patch('{post}', 'update')->name('update')->whereNumber('post');
+            Route::put('{post}', 'update')->name('replace')->whereNumber('post');
             Route::delete('{post}', 'destroy')->name('destroy')->whereNumber('post');
             Route::get('{post}/readers', 'readers')->name('readers')->whereNumber('post');
         });
 
-        Route::get('submissions/{submission}/report', [TeacherGroupController::class, 'submissionReport'])->name('submissions.report')->whereNumber('submission');
+        Route::get('submissions', [TeacherSubmissionController::class, 'index'])->name('submissions.index');
+        Route::get('submissions/pending-count', [TeacherSubmissionController::class, 'pendingCount'])->name('submissions.pending-count');
+        Route::get('submissions/{submission}', [TeacherSubmissionController::class, 'show'])->name('submissions.show')->whereNumber('submission');
+        Route::get('submissions/{submission}/report', [TeacherSubmissionController::class, 'report'])->name('submissions.report')->whereNumber('submission');
+        Route::post('submissions/{submission}/grade', [TeacherSubmissionController::class, 'grade'])->name('submissions.grade')->whereNumber('submission');
+        Route::post('submissions/{submission}/reopen', [TeacherSubmissionController::class, 'reopen'])->name('submissions.reopen')->whereNumber('submission');
+
+        Route::post('uploads', [TeacherUploadController::class, 'store'])->name('uploads.store');
+
+        Route::get('curriculum', [TeacherCurriculumController::class, 'index'])->name('curriculum');
+        Route::get('curriculum/lessons/{lessonKey}', [TeacherCurriculumController::class, 'lesson'])->name('curriculum.lesson');
+        Route::get('curriculum/lessons/{lessonKey}/items', [TeacherCurriculumController::class, 'items'])->name('curriculum.items');
+
+        Route::controller(TeacherLibraryController::class)->group(function (): void {
+            Route::get('quizzes', 'quizzes')->name('quizzes.index');
+            Route::post('quizzes', 'storeQuiz')->name('quizzes.store');
+            Route::get('quizzes/{quiz}', 'showQuiz')->name('quizzes.show')->whereNumber('quiz');
+            Route::put('quizzes/{quiz}', 'updateQuiz')->name('quizzes.update')->whereNumber('quiz');
+            Route::patch('quizzes/{quiz}', 'updateQuiz')->name('quizzes.patch')->whereNumber('quiz');
+            Route::delete('quizzes/{quiz}', 'destroyQuiz')->name('quizzes.destroy')->whereNumber('quiz');
+            Route::post('quizzes/{quiz}/publish', 'publishQuiz')->name('quizzes.publish')->whereNumber('quiz');
+            Route::post('quizzes/{quiz}/unpublish', 'unpublishQuiz')->name('quizzes.unpublish')->whereNumber('quiz');
+            Route::post('quizzes/{quiz}/duplicate', 'duplicateQuiz')->name('quizzes.duplicate')->whereNumber('quiz');
+            Route::put('quizzes/{quiz}/groups', 'quizGroups')->name('quizzes.groups')->whereNumber('quiz');
+
+            Route::get('grading-items', 'gradingItems')->name('grading-items.index');
+            Route::post('grading-items', 'storeGradingItem')->name('grading-items.store');
+            Route::put('grading-items/{item}', 'updateGradingItem')->name('grading-items.update')->whereNumber('item');
+            Route::patch('grading-items/{item}', 'updateGradingItem')->name('grading-items.patch')->whereNumber('item');
+            Route::delete('grading-items/{item}', 'destroyGradingItem')->name('grading-items.destroy')->whereNumber('item');
+            Route::post('grading-items/{item}/publish', 'publishGradingItem')->name('grading-items.publish')->whereNumber('item');
+            Route::post('grading-items/{item}/unpublish', 'unpublishGradingItem')->name('grading-items.unpublish')->whereNumber('item');
+
+            Route::get('resources', 'resources')->name('resources.index');
+            Route::post('resources', 'storeResource')->name('resources.store');
+            Route::put('resources/{resource}', 'updateResource')->name('resources.update')->whereNumber('resource');
+            Route::patch('resources/{resource}', 'updateResource')->name('resources.patch')->whereNumber('resource');
+            Route::delete('resources/{resource}', 'destroyResource')->name('resources.destroy')->whereNumber('resource');
+            Route::post('resources/{resource}/publish', 'publishResource')->name('resources.publish')->whereNumber('resource');
+            Route::post('resources/{resource}/unpublish', 'unpublishResource')->name('resources.unpublish')->whereNumber('resource');
+            Route::post('resources/{resource}/share-school', 'shareResource')->name('resources.share')->whereNumber('resource');
+            Route::delete('resources/{resource}/share-school', 'unshareResource')->name('resources.unshare')->whereNumber('resource');
+
+            Route::get('school-library', 'schoolLibrary')->name('school-library.index');
+            Route::post('school-library/{resource}/adopt', 'adopt')->name('school-library.adopt')->whereNumber('resource');
+        });
 
         Route::prefix('badges')->name('badges.')->controller(TeacherBadgeController::class)->group(function (): void {
             Route::get('/', 'index')->name('index');
+            Route::get('policy', 'policy')->name('policy');
             Route::post('upload-image', 'uploadImage')->name('upload-image');
             Route::post('/', 'store')->name('store');
             Route::patch('{badge}', 'update')->name('update')->where('badge', 's\\d+');
+            Route::delete('{badge}', 'destroy')->name('destroy')->where('badge', 's\\d+');
+            Route::post('{badge}/stop', 'stop')->name('stop')->where('badge', 's\\d+');
+            Route::post('{badge}/resume', 'resume')->name('resume')->where('badge', 's\\d+');
+            Route::post('{badge}/request-approval', 'requestApproval')->name('request-approval')->where('badge', 's\\d+');
         });
 
         Route::prefix('badge-grants')->name('badge-grants.')->controller(TeacherBadgeGrantController::class)->group(function (): void {
@@ -422,14 +483,25 @@ Route::prefix('teacher')->name('teacher.')
             Route::get('{certificate}/download', 'download')->name('download')->whereNumber('certificate');
             Route::get('{certificate}/preview', 'preview')->name('preview')->whereNumber('certificate');
             Route::post('{certificate}/send-guardian', 'sendGuardian')->name('send-guardian')->whereNumber('certificate');
+            Route::post('{certificate}/revoke', 'revoke')->name('revoke')->whereNumber('certificate');
         });
 
         Route::get('threads', [TeacherMessageController::class, 'threads'])->name('threads');
         Route::get('threads/{thread}/messages', [TeacherMessageController::class, 'messages'])->name('threads.messages')->whereNumber('thread');
         Route::post('threads/{thread}/messages', [TeacherMessageController::class, 'reply'])->name('threads.reply')->whereNumber('thread');
         Route::post('threads/{thread}/read', [TeacherMessageController::class, 'read'])->name('threads.read')->whereNumber('thread');
+        Route::post('threads/{thread}/archive', [TeacherMessageController::class, 'archive'])->name('threads.archive')->whereNumber('thread');
+        Route::post('threads/{thread}/unarchive', [TeacherMessageController::class, 'unarchive'])->name('threads.unarchive')->whereNumber('thread');
+        Route::delete('threads/{thread}', [TeacherMessageController::class, 'destroy'])->name('threads.destroy')->whereNumber('thread');
         Route::post('messages', [TeacherMessageController::class, 'store'])->name('messages.store');
+        Route::post('messages/broadcast', [TeacherMessageController::class, 'broadcast'])->name('messages.broadcast');
         Route::get('recipients', [TeacherMessageController::class, 'recipients'])->name('recipients');
+
+        Route::get('message-templates', [TeacherMessageTemplateController::class, 'index'])->name('message-templates.index');
+        Route::post('message-templates', [TeacherMessageTemplateController::class, 'store'])->name('message-templates.store');
+        Route::put('message-templates/{template}', [TeacherMessageTemplateController::class, 'update'])->name('message-templates.update')->whereNumber('template');
+        Route::patch('message-templates/{template}', [TeacherMessageTemplateController::class, 'update'])->name('message-templates.patch')->whereNumber('template');
+        Route::delete('message-templates/{template}', [TeacherMessageTemplateController::class, 'destroy'])->name('message-templates.destroy')->whereNumber('template');
 
         Route::get('notifications', [TeacherNotificationController::class, 'index'])->name('notifications');
         Route::post('notifications/read-all', [TeacherNotificationController::class, 'readAll'])->name('notifications.read-all');

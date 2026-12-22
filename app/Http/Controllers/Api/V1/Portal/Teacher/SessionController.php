@@ -121,6 +121,30 @@ class SessionController extends Controller
         return $this->json('teacher-attendance', $found->id, ['students' => $this->classroom->attendance($found)]);
     }
 
+    public function saveAttendance(Request $request, string $session): JsonResponse
+    {
+        $found = $this->scope->session($session);
+        $records = $request->validate([
+            'records' => ['required', 'array'],
+            'records.*.student_id' => ['required', 'integer'],
+            'records.*.status' => ['required', Rule::in(['present', 'late', 'absent'])],
+            'records.*.note' => ['nullable', 'string', 'max:240'],
+        ])['records'];
+
+        $allowed = $found->group->learners()->pluck('learners.id');
+        foreach ($records as $record) {
+            if (! $allowed->contains((int) $record['student_id'])) {
+                throw BusinessRuleException::make('NOT_YOUR_STUDENT', 403);
+            }
+            $found->attendance()->updateOrCreate(
+                ['learner_id' => (int) $record['student_id']],
+                ['status' => $record['status'], 'note' => $record['note'] ?? null],
+            );
+        }
+
+        return $this->json('teacher-attendance', $found->id, ['students' => $this->classroom->attendance($found->fresh())]);
+    }
+
     /**
      * @return array<string, mixed>
      */

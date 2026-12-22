@@ -57,6 +57,19 @@ class CertificateController extends Controller
         return response($renderer->html($this->find($certificate)), 200, ['Content-Type' => 'text/html; charset=UTF-8']);
     }
 
+    public function revoke(Request $request, string $certificate): JsonResponse
+    {
+        $found = $this->find($certificate);
+        if ((int) $found->issued_by !== (int) $request->user()->id) {
+            throw BusinessRuleException::make('FORBIDDEN', 403);
+        }
+        $request->validate(['reason' => ['required', 'string', 'min:3', 'max:500']]);
+
+        return new JsonResponse([
+            'data' => CertificatePresenter::row($this->certificates->revoke($this->context()->school(), $found, (string) $request->input('reason')), true),
+        ], 200, ['Content-Type' => 'application/vnd.api+json']);
+    }
+
     public function sendGuardian(string $certificate): JsonResponse
     {
         $found = $this->find($certificate);

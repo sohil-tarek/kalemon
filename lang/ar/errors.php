@@ -142,5 +142,11 @@ return [
         'BADGE_ALREADY_GRANTED' => 'الطالب عنده الشارة دي بالفعل.',
         'BADGE_REVOKE_CLOSED' => 'ما ينفعش سحب الشارة دي دلوقتي.',
         'NO_GUARDIAN_LINKED' => 'الطالب ده مالوش ولي أمر مرتبط.',
+        'UPLOAD_TOO_LARGE' => 'الملف أكبر من الحد المسموح.',
+        'UPLOAD_TYPE_UNSUPPORTED' => 'نوع الملف غير مدعوم.',
+        'SUBMISSION_ATTEMPTS_EXHAUSTED' => 'العنصر وصل للحد الأقصى للمحاولات (:max).',
+        'GRADING_ITEM_HAS_SUBMISSIONS' => 'لا يمكن حذف عنصر عليه تسليمات. أوقف نشره بدلاً من ذلك.',
+        'TASK_HAS_SUBMISSIONS' => 'لا يمكن إزالة عنصر عليه تسليمات.',
+        'STUDENT_THREAD_NOT_DELETABLE' => 'محادثة الطالب لا تُحذف. يمكن أرشفتها.',
     ],
 ];

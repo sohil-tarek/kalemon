@@ -106,6 +106,71 @@ class MessageController extends Controller
         return $this->json('teacher-threads', $thread->id, $this->threadAttributes($thread->fresh(['learner', 'participant', 'group'])), [], 201);
     }
 
+    public function broadcast(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'group_id' => ['required', 'integer'],
+            'audience' => ['required', 'in:students,guardians'],
+            'subject' => ['required', 'string', 'max:190'],
+            'body' => ['required', 'string', 'max:4000'],
+            'request_read_receipt' => ['sometimes', 'boolean'],
+        ]);
+        $group = $this->scope->group($data['group_id']);
+        $created = 0;
+        foreach ($group->learners()->with(['guardian', 'guardianLinks.guardian', 'user'])->get() as $student) {
+            $recipientId = $data['audience'] === 'students'
+                ? $student->id
+                : ($student->guardian ?? $student->guardianLinks->first()?->guardian)?->id;
+            if ($recipientId === null) {
+                continue;
+            }
+            [$learner, $user, $groupId] = $this->recipient($data['audience'] === 'students' ? 'student' : 'guardian', (int) $recipientId);
+            $thread = TeacherThread::query()->create([
+                'institution_id' => $this->scope->schoolId(),
+                'teacher_member_id' => $this->scope->memberId(),
+                'learner_group_id' => $groupId,
+                'participant_role' => $data['audience'] === 'students' ? 'student' : 'guardian',
+                'participant_user_id' => $user?->id,
+                'learner_id' => $learner->id,
+                'subject' => $data['subject'],
+                'request_read_receipt' => (bool) ($data['request_read_receipt'] ?? false),
+                'teacher_read_at' => now(),
+                'last_message_at' => now(),
+            ]);
+            $this->append($thread, $request->user(), $data['body'], $user);
+            $created++;
+        }
+
+        return $this->json('teacher-broadcast', $group->id, ['created' => $created], ['created' => $created], 201);
+    }
+
+    public function archive(string $thread): JsonResponse
+    {
+        $found = $this->scope->thread($thread);
+        $found->update(['archived_at' => now()]);
+
+        return $this->json('teacher-threads', $found->id, $this->threadAttributes($found->fresh(['learner', 'participant', 'group'])));
+    }
+
+    public function unarchive(string $thread): JsonResponse
+    {
+        $found = $this->scope->thread($thread);
+        $found->update(['archived_at' => null]);
+
+        return $this->json('teacher-threads', $found->id, $this->threadAttributes($found->fresh(['learner', 'participant', 'group'])));
+    }
+
+    public function destroy(string $thread): JsonResponse
+    {
+        $found = $this->scope->thread($thread);
+        if ($found->participant_role === 'student') {
+            throw BusinessRuleException::make('STUDENT_THREAD_NOT_DELETABLE', 409);
+        }
+        $found->delete();
+
+        return new JsonResponse(null, 204);
+    }
+
     public function recipients(Request $request): JsonResponse
     {
         $type = $request->validate(['type' => ['required', 'in:guardian,student']])['type'];
