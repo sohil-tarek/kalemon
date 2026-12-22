@@ -167,6 +167,33 @@ class TeacherModuleAdditionsTest extends TestCase
     }
 
     #[Test]
+    public function a_teacher_can_create_sample_submissions_for_the_grading_page(): void
+    {
+        $this->postJson('/api/v1/portal/teacher/submissions/samples')
+            ->assertCreated()
+            ->assertJsonPath('meta.counts.pending', 2)
+            ->assertJsonPath('meta.counts.graded', 1)
+            ->assertJsonPath('meta.counts.supervisor', 1);
+
+        $pending = $this->getJson('/api/v1/portal/teacher/submissions?status=pending')
+            ->assertOk()
+            ->assertJsonPath('meta.counts.pending', 2)
+            ->json('data');
+
+        $this->assertCount(2, $pending);
+        $this->assertSame('عائشة يونس', $pending[0]['attributes']['student_name']);
+        $this->assertSame('شجرة أسرتي', $pending[0]['attributes']['title']);
+        $this->assertContains($pending[0]['attributes']['response_type'], ['text', 'audio']);
+        $this->assertSame('بارق', $pending[0]['attributes']['course_name']);
+
+        $this->postJson('/api/v1/portal/teacher/submissions/samples')
+            ->assertOk()
+            ->assertJsonPath('meta.created', 0);
+
+        $this->assertSame(4, TeacherSubmission::query()->count());
+    }
+
+    #[Test]
     public function a_teacher_can_manage_library_quizzes_and_resources(): void
     {
         $quizId = $this->postJson('/api/v1/portal/teacher/quizzes', [

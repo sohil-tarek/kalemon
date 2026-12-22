@@ -414,6 +414,7 @@ Route::prefix('teacher')->name('teacher.')
 
         Route::get('submissions', [TeacherSubmissionController::class, 'index'])->name('submissions.index');
         Route::get('submissions/pending-count', [TeacherSubmissionController::class, 'pendingCount'])->name('submissions.pending-count');
+        Route::post('submissions/samples', [TeacherSubmissionController::class, 'samples'])->name('submissions.samples');
         Route::get('submissions/{submission}', [TeacherSubmissionController::class, 'show'])->name('submissions.show')->whereNumber('submission');
         Route::get('submissions/{submission}/report', [TeacherSubmissionController::class, 'report'])->name('submissions.report')->whereNumber('submission');
         Route::post('submissions/{submission}/grade', [TeacherSubmissionController::class, 'grade'])->name('submissions.grade')->whereNumber('submission');

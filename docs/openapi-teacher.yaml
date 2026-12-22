@@ -1629,6 +1629,29 @@ paths:
           $ref: '#/components/responses/NotFound'
         422:
           $ref: '#/components/responses/UnprocessableEntity'
+  /portal/teacher/submissions/samples:
+    post:
+      tags:
+        - 'Teacher · Grading'
+      summary: 'Create sample grading submissions'
+      parameters:
+        -
+          $ref: '#/components/parameters/AcceptLanguage'
+        -
+          $ref: '#/components/parameters/InstitutionId'
+      responses:
+        200:
+          description: Sample submissions already exist.
+        201:
+          description: Sample submissions created.
+        401:
+          $ref: '#/components/responses/Unauthenticated'
+        403:
+          $ref: '#/components/responses/Forbidden'
+        404:
+          $ref: '#/components/responses/NotFound'
+        422:
+          $ref: '#/components/responses/UnprocessableEntity'
   /portal/teacher/submissions/pending-count:
     get:
       tags:

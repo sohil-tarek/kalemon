@@ -77,6 +77,7 @@ return [
         'CERTIFICATE_TYPE_DISABLED' => 'This certificate type is switched off for the school.',
         'CERTIFICATE_ISSUE_ADMIN_ONLY' => 'Only the administration issues certificates in this school.',
         'NOT_YOUR_STUDENT' => 'This student is not in any of your groups.',
+        'NO_GROUP_STUDENTS' => 'None of your groups has a student, so sample submissions cannot be created.',
         'CERTIFICATE_NOT_PENDING' => 'This certificate is not waiting for approval.',
         'CERTIFICATE_NOT_ISSUED' => 'This certificate is not issued (pending, rejected or revoked).',
         'CERTIFICATE_LINK_INVALID' => 'This certificate link is invalid or was turned off.',

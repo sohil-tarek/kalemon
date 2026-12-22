@@ -77,6 +77,7 @@ return [
         'CERTIFICATE_TYPE_DISABLED' => 'النوع ده من الشهادات موقوف في المدرسة.',
         'CERTIFICATE_ISSUE_ADMIN_ONLY' => 'إصدار الشهادات في المدرسة دي للإدارة بس.',
         'NOT_YOUR_STUDENT' => 'الطالب ده مش في أي مجموعة من مجموعاتك.',
+        'NO_GROUP_STUDENTS' => 'مفيش طلاب في مجموعاتك علشان نعمل تسليمات تجريبية.',
         'CERTIFICATE_NOT_PENDING' => 'الشهادة دي مش بانتظار الاعتماد.',
         'CERTIFICATE_NOT_ISSUED' => 'الشهادة دي مش صادرة (معلّقة أو مردودة أو مسحوبة).',
         'CERTIFICATE_LINK_INVALID' => 'رابط الشهادة غير صالح أو اتلغى.',
