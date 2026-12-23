@@ -1,0 +1,253 @@
+openapi: 3.1.0
+info:
+  title: Kalemon Student Portal API
+  version: 1.0.0
+  description: |
+    API of the **student portal**. A student logs in with POST /portal/auth/login and uses the token
+    whose `meta.role` is `student`.
+
+    Responses are JSON:API (`application/vnd.api+json`). Request bodies are plain JSON.
+    The school admin docs are at [/docs/school](/docs/school). The teacher docs are at [/docs/school/teacher](/docs/school/teacher).
+
+    In this page, click **Authorize** and paste the token from login.
+servers:
+  - url: /api/v1
+    description: This server
+tags:
+  - name: Student · Auth
+    description: Login and the logged-in student account.
+  - name: Student · Group
+    description: Join a group with the promo code the school shared.
+security:
+  - bearerAuth: []
+paths:
+  /portal/auth/login:
+    post:
+      tags:
+        - Student · Auth
+      summary: Log in as a student
+      description: |
+        Email + password. The answer says who logged in: `meta.role` is `student` for a student account.
+        Refusals: `422 INVALID_CREDENTIALS`, `403 ACCOUNT_NOT_ACTIVATED`, `403 ACCOUNT_SUSPENDED`,
+        `403 SCHOOL_SUSPENDED`, `403 PORTAL_NO_ACCESS`, `403 USE_PLATFORM_LOGIN`.
+      security: []
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - email
+                - password
+              properties:
+                email:
+                  type: string
+                  format: email
+                  example: student@demo-school.kalemon.app
+                password:
+                  type: string
+                  example: password
+      responses:
+        '200':
+          description: Logged in. Copy the token and click Authorize.
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /portal/auth/me:
+    get:
+      tags:
+        - Student · Auth
+      summary: The logged-in student
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+      responses:
+        '200':
+          description: OK.
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    patch:
+      tags:
+        - Student · Auth
+      summary: Change my name, gender or language
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name:
+                  type: string
+                  maxLength: 150
+                gender:
+                  type:
+                    - string
+                    - 'null'
+                  enum:
+                    - m
+                    - f
+                    - null
+                locale:
+                  type: string
+                  enum:
+                    - ar
+                    - en
+      responses:
+        '200':
+          description: OK.
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+  /portal/auth/password:
+    put:
+      tags:
+        - Student · Auth
+      summary: Change my password
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - current_password
+                - password
+                - password_confirmation
+              properties:
+                current_password:
+                  type: string
+                password:
+                  type: string
+                password_confirmation:
+                  type: string
+      responses:
+        '200':
+          description: Password changed.
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+  /portal/auth/logout:
+    post:
+      tags:
+        - Student · Auth
+      summary: Log out
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+      responses:
+        '204':
+          description: Logged out.
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+  /portal/student/promo-code:
+    post:
+      tags:
+        - Student · Group
+      summary: Join a group with its promo code
+      description: |
+        The logged-in student sends the code the school shared for a group. The student is added to that group.
+        A student already in another group of the same course is moved. An independent learner also becomes a
+        student of the group's school when a seat is free (`source` = `promo_code`).
+
+        Wrong code: `422 PROMO_CODE_INVALID`. Archived group: `409 GROUP_ARCHIVED`. Account already in another
+        school: `409 PROMO_CODE_OTHER_SCHOOL`. Course switched off: `409 PROMO_CODE_COURSE_OFF`. No seat left:
+        `409 SEATS_EXCEEDED`. Rate-limited.
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - code
+              properties:
+                code:
+                  type: string
+                  example: K7QM3XRP
+      responses:
+        '200':
+          description: Joined the group.
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      type:
+                        type: string
+                        example: groups
+                      id:
+                        type: string
+                      attributes:
+                        type: object
+                        properties:
+                          name:
+                            type: string
+                          course_id:
+                            type: integer
+                          institution:
+                            type: object
+                            properties:
+                              id:
+                                type: integer
+                              name:
+                                type: string
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      description: Token from POST /portal/auth/login (the part after "Bearer ").
+  parameters:
+    AcceptLanguage:
+      name: Accept-Language
+      in: header
+      required: false
+      schema:
+        type: string
+        enum:
+          - ar
+          - en
+        default: ar
+  responses:
+    Unauthenticated:
+      description: Missing or invalid token.
+    Forbidden:
+      description: The token is not a student account.
+    Conflict:
+      description: The request conflicts with the current group or school.
+    UnprocessableEntity:
+      description: Validation failed.
+    TooManyRequests:
+      description: Too many attempts.

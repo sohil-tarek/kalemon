@@ -57,6 +57,7 @@ class CachedRoutesTest extends TestCase
             // Closure routes must still work from the cache (the docs specs gave 500 once).
             $this->get('/docs/openapi.yaml')->assertOk();
             $this->get('/docs/school/openapi.yaml')->assertOk();
+            $this->get('/docs/school/student/openapi.yaml')->assertOk();
             $this->getJson('/api')->assertOk();
             $this->get('/school/login')->assertNotFound(); // no school build here: 404, not 500
         });

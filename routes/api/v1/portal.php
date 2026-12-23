@@ -331,6 +331,7 @@ Route::prefix('school')->name('school.')
 
 /*
 | /api/v1/portal/student — the student's dashboard. A promo code joins the school and the group.
+| Documented separately in docs/openapi-student.yaml (/docs/school/student).
 */
 Route::prefix('student')->name('student.')
     ->middleware(['auth:sanctum', 'abilities:learner', 'active', 'portal.role:student'])
