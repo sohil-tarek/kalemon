@@ -37,9 +37,14 @@ class MessageController extends Controller
         $input = $request->validate([
             'body' => ['nullable', 'string', 'max:4000'],
             'upload_id' => ['nullable', 'integer'],
+            'audio_url' => ['nullable', 'string', 'max:500'],
+            'duration_sec' => ['nullable', 'integer', 'min:1', 'max:60'],
+            'audio' => ['nullable', 'file'],
+            'file' => ['nullable', 'file'],
         ]);
-        abort_if(($input['body'] ?? '') === '' && ! isset($input['upload_id']), 422);
-        $payload = $this->messages->send($this->learner($request), $thread, $input);
+        $file = $request->file('audio') ?? $request->file('file');
+        abort_if(($input['body'] ?? '') === '' && ! isset($input['upload_id']) && ! isset($input['audio_url']) && $file === null, 422);
+        $payload = $this->messages->send($this->learner($request), $thread, $input, $file);
 
         return $this->json('messages', $payload['id'], $payload, [], 201);
     }

@@ -8,12 +8,17 @@ use App\Models\BadgeAward;
 use App\Models\Certificate;
 use App\Models\ExamAttempt;
 use App\Models\Learner;
+use App\Models\LearnerElementProgress;
 use App\Models\LessonOutcome;
 use App\Models\OutcomeMastery;
+use App\Models\SchoolBadge;
+use App\Models\TeacherMessage;
 use App\Models\TeacherSession;
 use App\Models\TeacherSessionAttendance;
 use App\Models\TeacherSubmission;
+use App\Models\TeacherTask;
 use App\Models\TeacherTaskProgress;
+use Illuminate\Support\Collection;
 
 /**
  * Progress, certificates, reports and the 7-day activity feed.
@@ -66,14 +71,34 @@ class StudentAchievements
                 'reason' => $award?->reason,
                 'granted_at' => $award?->awarded_at?->toIso8601String(),
             ];
-        })->all();
+        });
+        $schoolBadges = $learner->institution_id === null
+            ? collect()
+            : SchoolBadge::query()
+                ->where('institution_id', $learner->institution_id)
+                ->where('approval_status', SchoolBadge::APPROVED)
+                ->where('status', SchoolBadge::AVAILABLE)
+                ->orderBy('id')
+                ->get()
+                ->map(function (SchoolBadge $badge) use ($awards): array {
+                    $award = $awards->firstWhere('school_badge_id', $badge->id);
+
+                    return [
+                        'id' => 's'.$badge->id,
+                        'name' => $badge->name,
+                        'unlocked' => $award !== null,
+                        'reason' => $award?->reason,
+                        'granted_at' => $award?->awarded_at?->toIso8601String(),
+                    ];
+                });
+        $badges = $badges->concat($schoolBadges)->values()->all();
 
         $certificates = Certificate::query()->issued()->where('learner_id', $learner->id)->latest('issued_at')->get();
 
         return [
             'stars' => (int) $learner->stars,
             'can_do_count' => count($canDos),
-            'badges_unlocked' => $awards->count(),
+            'badges_unlocked' => collect($badges)->where('unlocked', true)->count(),
             'badges_total' => count($badges),
             'level' => $resume['division_uid'],
             'unit_uid' => $resume['unit_uid'],
@@ -193,28 +218,7 @@ class StudentAchievements
     public function activity(Learner $learner, ?string $category = null, int $page = 1): array
     {
         $from = now()->subDays(7);
-        $query = AuditLog::query()
-            ->where('actor_id', $learner->user_id)
-            ->where('occurred_at', '>=', $from)
-            ->orderByDesc('occurred_at');
-
-        $rows = $query->get()->map(function (AuditLog $log): array {
-            $bucket = match (true) {
-                str_contains($log->action, 'lesson') || str_contains($log->action, 'element') => 'lessons',
-                str_contains($log->action, 'task') => 'tasks',
-                str_contains($log->action, 'session') => 'sessions',
-                str_contains($log->action, 'message') => 'messages',
-                default => 'account',
-            };
-
-            return [
-                'id' => $log->id,
-                'category' => $bucket,
-                'action' => $log->action,
-                'detail' => $log->target_label,
-                'at' => $log->occurred_at?->toIso8601String(),
-            ];
-        });
+        $rows = $this->activityRows($learner, $from);
 
         if ($category !== null && $category !== '' && $category !== 'all') {
             $rows = $rows->where('category', $category)->values();
@@ -237,5 +241,86 @@ class StudentAchievements
             'events' => $slice->all(),
             'page' => $page,
         ];
+    }
+
+    /**
+     * @return Collection<int, array<string, mixed>>
+     */
+    private function activityRows(Learner $learner, mixed $from): Collection
+    {
+        $audit = AuditLog::query()
+            ->where('actor_id', $learner->user_id)
+            ->where('occurred_at', '>=', $from)
+            ->get()
+            ->map(function (AuditLog $log): array {
+                $bucket = match (true) {
+                    str_contains($log->action, 'lesson') || str_contains($log->action, 'element') => 'lessons',
+                    str_contains($log->action, 'task') => 'tasks',
+                    str_contains($log->action, 'session') => 'sessions',
+                    str_contains($log->action, 'message') => 'messages',
+                    default => 'account',
+                };
+
+                return [
+                    'id' => $log->id,
+                    'category' => $bucket,
+                    'action' => $log->action,
+                    'detail' => $log->target_label,
+                    'at' => $log->occurred_at?->toIso8601String(),
+                ];
+            });
+
+        $messages = TeacherMessage::query()
+            ->whereHas('thread', fn ($query) => $query->where('learner_id', $learner->id)->where('participant_role', 'student'))
+            ->where('created_at', '>=', $from)
+            ->get()
+            ->map(fn (TeacherMessage $message): array => [
+                'id' => 'message-'.$message->id,
+                'category' => 'messages',
+                'action' => $message->direction === 'out' ? 'message.received' : 'message.sent',
+                'detail' => $message->audio_url ? 'رسالة صوتية' : $message->body,
+                'at' => $message->created_at?->toIso8601String(),
+            ]);
+
+        $tasks = $this->tasks->tasks($learner)
+            ->filter(fn (TeacherTask $task): bool => $task->start_at !== null && $task->start_at->gte($from))
+            ->map(fn (TeacherTask $task): array => [
+                'id' => 'task-'.$task->id,
+                'category' => 'tasks',
+                'action' => 'task.assigned',
+                'detail' => $task->title,
+                'at' => $task->start_at?->toIso8601String(),
+            ]);
+
+        $lessons = LearnerElementProgress::query()
+            ->where('learner_id', $learner->id)
+            ->where('completed_at', '>=', $from)
+            ->get()
+            ->map(fn (LearnerElementProgress $progress): array => [
+                'id' => 'element-'.$progress->id,
+                'category' => 'lessons',
+                'action' => 'element.completed',
+                'detail' => $progress->element_uid,
+                'at' => $progress->completed_at?->toIso8601String(),
+            ]);
+
+        $records = TeacherSessionAttendance::query()
+            ->where('learner_id', $learner->id)
+            ->where('created_at', '>=', $from)
+            ->get();
+        $sessionTitles = TeacherSession::query()
+            ->whereIn('id', $records->pluck('teacher_session_id'))
+            ->pluck('title', 'id');
+        $sessions = $records->map(fn (TeacherSessionAttendance $record): array => [
+            'id' => 'session-'.$record->id,
+            'category' => 'sessions',
+            'action' => 'session.attendance',
+            'detail' => $sessionTitles[$record->teacher_session_id] ?? null,
+            'at' => $record->created_at?->toIso8601String(),
+        ]);
+
+        return $audit->concat($messages)->concat($tasks)->concat($lessons)->concat($sessions)
+            ->sortByDesc('at')
+            ->values();
     }
 }

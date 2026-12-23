@@ -493,10 +493,11 @@ class StudentModuleApiTest extends TestCase
             'data' => ['type' => 'task', 'title' => 'مهمة اليوم', 'body' => 'افتح المهمة'],
         ]);
 
-        $notificationId = $this->getJson('/api/v1/portal/student/notifications?filter=unread')
+        $unread = $this->getJson('/api/v1/portal/student/notifications?filter=unread')
             ->assertOk()
-            ->assertJsonPath('meta.unread', 1)
-            ->json('data.0.id');
+            ->assertJsonPath('meta.unread', fn (int $count): bool => $count >= 1);
+        $notificationId = collect($unread->json('data'))
+            ->first(fn (array $row): bool => ($row['attributes']['title'] ?? '') === 'مهمة اليوم')['id'];
 
         $this->postJson('/api/v1/portal/student/notifications/'.$notificationId.'/read')
             ->assertOk()

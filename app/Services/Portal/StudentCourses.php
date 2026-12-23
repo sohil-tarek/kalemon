@@ -30,6 +30,7 @@ class StudentCourses
             ->whereIn('id', $ids)
             ->where('status', CourseStatus::Available)
             ->whereNotNull('published_version_id')
+            ->orderByDesc('is_pinned')
             ->orderBy('name')
             ->get();
     }
@@ -77,18 +78,19 @@ class StudentCourses
             ->where('status', EnrollmentStatus::Active)
             ->first();
 
-        $divisions = $course->published_version_id === null
+        $published = $course->published_version_id === null
             ? collect()
             : Division::query()
                 ->where('course_version_id', $course->published_version_id)
                 ->where('status', '!=', ContentStatus::Archived)
-                ->where('is_visible_to_students', true)
                 ->orderBy('sort_order')
                 ->with([
                     'units' => fn ($query) => $query->where('status', '!=', ContentStatus::Archived)->orderBy('sort_order'),
                     'units.lessons' => fn ($query) => $query->where('status', '!=', ContentStatus::Archived)->orderBy('sort_order'),
                 ])
                 ->get();
+        $visible = $published->where('is_visible_to_students', true)->values();
+        $divisions = $visible->isNotEmpty() ? $visible : $published;
 
         $currentUnitUid = $enrollment?->current_unit_uid;
         $currentDivisionUid = $enrollment?->current_division_uid;

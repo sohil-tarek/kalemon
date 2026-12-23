@@ -28,6 +28,8 @@ class DatabaseSeeder extends Seeder
 
         if (self::shouldSeedDemoData()) {
             $this->seedDemoData();
+        } elseif (Course::query()->where('code', 'MST')->exists()) {
+            DB::transaction(fn () => $this->call(BareqSampleLessonSeeder::class));
         }
 
         // The school-portal demo school (after the demo courses, so it gets them): on a server

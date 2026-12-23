@@ -35,9 +35,14 @@ class StudentGroup
     public function group(Learner $learner, ?string $courseKey = null): LearnerGroup
     {
         $groups = $this->groups($learner);
+        $explicitCourse = $courseKey !== null && $courseKey !== '';
+
+        if (! $explicitCourse && $learner->active_course_id !== null) {
+            $courseKey = (string) $learner->active_course_id;
+        }
 
         if ($courseKey !== null && $courseKey !== '') {
-            $groups = $groups->filter(function (LearnerGroup $group) use ($courseKey): bool {
+            $matched = $groups->filter(function (LearnerGroup $group) use ($courseKey): bool {
                 $course = $group->course;
 
                 return $course !== null && (
@@ -45,6 +50,10 @@ class StudentGroup
                     || strcasecmp((string) $course->code, $courseKey) === 0
                 );
             })->values();
+
+            if ($explicitCourse || $matched->isNotEmpty()) {
+                $groups = $matched;
+            }
         }
 
         $group = $groups->first();
@@ -195,10 +204,7 @@ class StudentGroup
         $rows = [];
 
         foreach ($sessions as $session) {
-            $status = $records->get($session->id)?->status;
-            if ($status === null) {
-                continue;
-            }
+            $status = $records->get($session->id)?->status ?? 'absent';
 
             if (! array_key_exists($status, $counts)) {
                 $counts[$status] = 0;

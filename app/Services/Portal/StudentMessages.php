@@ -6,6 +6,7 @@ use App\Models\Learner;
 use App\Models\LearnerUpload;
 use App\Models\TeacherMessage;
 use App\Models\TeacherThread;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 
 /**
@@ -13,6 +14,8 @@ use Illuminate\Support\Facades\Storage;
  */
 class StudentMessages
 {
+    public function __construct(private StudentAccount $account) {}
+
     /**
      * @return list<array<string, mixed>>
      */
@@ -70,11 +73,15 @@ class StudentMessages
      * @param  array<string, mixed>  $input
      * @return array<string, mixed>
      */
-    public function send(Learner $learner, string $threadId, array $input): array
+    public function send(Learner $learner, string $threadId, array $input, ?UploadedFile $file = null): array
     {
         $thread = $this->threadFor($learner, $threadId);
-        $audioUrl = null;
-        $duration = null;
+        $audioUrl = $input['audio_url'] ?? null;
+        $duration = isset($input['duration_sec']) ? (int) $input['duration_sec'] : null;
+        if ($file !== null) {
+            $upload = $this->account->upload($learner, 'message_audio', $file);
+            $input['upload_id'] = $upload['id'];
+        }
         if (isset($input['upload_id'])) {
             $upload = LearnerUpload::query()
                 ->where('learner_id', $learner->id)
@@ -82,7 +89,7 @@ class StudentMessages
                 ->first();
             abort_if($upload === null, 404);
             $audioUrl = Storage::disk(config('kalemon.media.disk'))->url($upload->path);
-            $duration = $upload->duration_sec;
+            $duration = $upload->duration_sec ?? $duration;
         }
 
         $message = TeacherMessage::query()->create([
@@ -103,6 +110,7 @@ class StudentMessages
             'direction' => 'out',
             'body' => $message->body,
             'audio_url' => $message->audio_url,
+            'duration_sec' => $message->duration_sec,
             'sent_at' => $message->created_at?->toIso8601String(),
         ];
     }
