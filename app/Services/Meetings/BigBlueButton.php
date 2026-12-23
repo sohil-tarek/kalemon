@@ -28,6 +28,23 @@ class BigBlueButton
         ]);
     }
 
+    public function attendeeJoinUrl(TeacherSession $session, string $fullName, string $userId): string
+    {
+        $this->ensureConfigured();
+
+        $meetingId = 'kalemon-session-'.$session->id;
+        $this->createMeeting($session, $meetingId);
+
+        return $this->signedUrl('join', [
+            'fullName' => $fullName,
+            'meetingID' => $meetingId,
+            'role' => 'VIEWER',
+            'userID' => $userId,
+            'redirect' => 'true',
+            'logoutURL' => rtrim((string) config('kalemon.portal_frontend_url'), '/').'/student/schedule',
+        ]);
+    }
+
     private function createMeeting(TeacherSession $session, string $meetingId): void
     {
         $minutes = 30;

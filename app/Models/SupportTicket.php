@@ -12,7 +12,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 /**
  * A support ticket. An open ticket is the only way support staff may see a student's data (rule 18).
  */
-#[Fillable(['ticket_no', 'institution_id', 'learner_id', 'school_request_id', 'opened_by', 'assigned_to', 'reason', 'status', 'opened_at', 'closed_at'])]
+#[Fillable(['ticket_no', 'institution_id', 'learner_id', 'school_request_id', 'opened_by', 'assigned_to', 'reason', 'topic', 'body', 'status', 'opened_at', 'closed_at'])]
 class SupportTicket extends Model
 {
     /**

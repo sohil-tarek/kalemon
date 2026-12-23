@@ -1,0 +1,184 @@
+<?php
+
+namespace Tests\Feature\Api\V1\Portal\Student;
+
+use App\Enums\ContentStatus;
+use App\Models\Course;
+use App\Models\Division;
+use App\Models\Enrollment;
+use App\Models\Institution;
+use App\Models\InstitutionMember;
+use App\Models\Learner;
+use App\Models\LearnerGroup;
+use App\Models\Lesson;
+use App\Models\Unit;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Laravel\Sanctum\Sanctum;
+use PHPUnit\Framework\Attributes\Test;
+use Tests\TestCase;
+
+class StudentCourseTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private Institution $school;
+
+    private Learner $student;
+
+    private Course $course;
+
+    private Division $level;
+
+    private Unit $unit;
+
+    private Lesson $lesson;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->withHeader('Accept-Language', 'ar');
+        $this->school = Institution::factory()->create();
+        $this->student = Learner::factory()->student($this->school)->create([
+            'name' => 'علي',
+            'user_id' => User::factory()->learner()->create()->id,
+        ]);
+        $this->course = Course::factory()->published()->create([
+            'name' => 'بارق',
+            'code' => 'BAREQ',
+        ]);
+        $this->school->courses()->attach($this->course->id, ['is_enabled' => true, 'enabled_at' => now()]);
+
+        $versionId = $this->course->published_version_id;
+        $this->level = Division::factory()->create([
+            'course_version_id' => $versionId,
+            'status' => ContentStatus::Published,
+            'code' => 'L1',
+            'name' => 'تعلم الحروف',
+            'sort_order' => 1,
+            'is_visible_to_students' => true,
+        ]);
+        $this->unit = Unit::factory()->create([
+            'course_version_id' => $versionId,
+            'division_id' => $this->level->id,
+            'status' => ContentStatus::Published,
+            'title' => 'أصوات حولي',
+            'sort_order' => 1,
+        ]);
+        $this->lesson = Lesson::factory()->create([
+            'course_version_id' => $versionId,
+            'unit_id' => $this->unit->id,
+            'status' => ContentStatus::Published,
+            'title' => 'صوت م',
+            'sort_order' => 1,
+        ]);
+
+        Enrollment::factory()->create([
+            'learner_id' => $this->student->id,
+            'course_id' => $this->course->id,
+            'current_division_uid' => $this->level->uid,
+            'current_unit_uid' => $this->unit->uid,
+            'progress_percent' => 18,
+        ]);
+
+        Sanctum::actingAs($this->student->user, ['learner', 'portal:student']);
+    }
+
+    #[Test]
+    public function a_student_lists_only_their_courses(): void
+    {
+        $other = Course::factory()->published()->create(['name' => 'كورس آخر']);
+        $this->school->courses()->attach($other->id, ['is_enabled' => true, 'enabled_at' => now()]);
+
+        $this->getJson('/api/v1/portal/student/courses')
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.id', (string) $this->course->id)
+            ->assertJsonPath('data.0.attributes.name', 'بارق')
+            ->assertJsonPath('data.0.attributes.code', 'BAREQ')
+            ->assertJsonPath('data.0.attributes.levels_count', 1)
+            ->assertJsonPath('data.0.attributes.units_count', 1)
+            ->assertJsonPath('data.0.attributes.lessons_count', 1)
+            ->assertJsonPath('data.0.attributes.progress_percent', 18);
+    }
+
+    #[Test]
+    public function a_student_opens_a_course_tree_by_code(): void
+    {
+        $later = Unit::factory()->create([
+            'course_version_id' => $this->course->published_version_id,
+            'division_id' => $this->level->id,
+            'status' => ContentStatus::Published,
+            'title' => 'في الجزيرة',
+            'sort_order' => 2,
+        ]);
+        Lesson::factory()->create([
+            'course_version_id' => $this->course->published_version_id,
+            'unit_id' => $later->id,
+            'status' => ContentStatus::Published,
+            'title' => 'صوت ب',
+            'sort_order' => 1,
+        ]);
+
+        $this->getJson('/api/v1/portal/student/courses/bareq')
+            ->assertOk()
+            ->assertJsonPath('data.attributes.name', 'بارق')
+            ->assertJsonPath('data.attributes.current.division_uid', $this->level->uid)
+            ->assertJsonPath('data.attributes.current.unit_uid', $this->unit->uid)
+            ->assertJsonPath('data.attributes.divisions.0.uid', $this->level->uid)
+            ->assertJsonPath('data.attributes.divisions.0.units.0.uid', $this->unit->uid)
+            ->assertJsonPath('data.attributes.divisions.0.units.0.locked', false)
+            ->assertJsonPath('data.attributes.divisions.0.units.0.lessons.0.uid', $this->lesson->uid)
+            ->assertJsonPath('data.attributes.divisions.0.units.1.locked', true)
+            ->assertJsonPath('data.attributes.divisions.0.units.1.lessons.0.locked', true);
+    }
+
+    #[Test]
+    public function a_hidden_level_is_not_shown_to_the_student(): void
+    {
+        Division::factory()->create([
+            'course_version_id' => $this->course->published_version_id,
+            'status' => ContentStatus::Published,
+            'name' => 'مستوى مخفي',
+            'sort_order' => 2,
+            'is_visible_to_students' => false,
+        ]);
+
+        $this->getJson('/api/v1/portal/student/courses/'.$this->course->id)
+            ->assertOk()
+            ->assertJsonCount(1, 'data.attributes.divisions');
+    }
+
+    #[Test]
+    public function a_course_the_student_does_not_study_is_not_found(): void
+    {
+        $other = Course::factory()->published()->create(['code' => 'OTHER']);
+
+        $this->getJson('/api/v1/portal/student/courses/'.$other->id)->assertNotFound();
+    }
+
+    #[Test]
+    public function a_teacher_cannot_open_the_student_course_list(): void
+    {
+        $teacher = InstitutionMember::factory()->create(['institution_id' => $this->school->id]);
+        Sanctum::actingAs($teacher->user, ['school', 'portal:teacher']);
+
+        $this->getJson('/api/v1/portal/student/courses')->assertForbidden();
+    }
+
+    #[Test]
+    public function a_student_in_a_group_sees_that_group_course(): void
+    {
+        Enrollment::query()->where('learner_id', $this->student->id)->delete();
+        $group = LearnerGroup::factory()->create([
+            'institution_id' => $this->school->id,
+            'course_id' => $this->course->id,
+        ]);
+        $group->learners()->attach($this->student->id);
+
+        $this->getJson('/api/v1/portal/student/courses')
+            ->assertOk()
+            ->assertJsonPath('data.0.attributes.code', 'BAREQ');
+    }
+}

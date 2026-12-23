@@ -15,7 +15,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 /**
  * A school student (institution_id set) or an independent learner (institution_id null).
  */
-#[Fillable(['user_id', 'institution_id', 'guardian_id', 'name', 'birth_year', 'is_adult', 'country_code', 'status', 'source', 'link_code_hash', 'link_code_expires_at', 'last_active_at'])]
+#[Fillable(['user_id', 'institution_id', 'active_course_id', 'stars', 'gloss_lang', 'timezone', 'guardian_id', 'name', 'birth_year', 'is_adult', 'country_code', 'status', 'source', 'link_code_hash', 'link_code_expires_at', 'last_active_at'])]
 class Learner extends Model
 {
     /** @use HasFactory<LearnerFactory> */
@@ -33,6 +33,8 @@ class Learner extends Model
             'is_adult' => 'boolean',
             'birth_year' => 'integer',
             'last_active_at' => 'datetime',
+            'stars' => 'integer',
+            'active_course_id' => 'integer',
         ];
     }
 
@@ -116,5 +118,13 @@ class Learner extends Model
     public function isIndependent(): bool
     {
         return $this->institution_id === null;
+    }
+
+    /**
+     * @return BelongsTo<Course, $this>
+     */
+    public function activeCourse(): BelongsTo
+    {
+        return $this->belongsTo(Course::class, 'active_course_id');
     }
 }

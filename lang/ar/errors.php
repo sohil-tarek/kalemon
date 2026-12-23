@@ -150,5 +150,10 @@ return [
         'SUBMISSION_ATTEMPTS_EXHAUSTED' => 'العنصر وصل للحد الأقصى للمحاولات (:max).',
         'GRADING_ITEM_HAS_SUBMISSIONS' => 'لا يمكن حذف عنصر عليه تسليمات. أوقف نشره بدلاً من ذلك.',
         'TASK_HAS_SUBMISSIONS' => 'لا يمكن إزالة عنصر عليه تسليمات.',
+        'TASK_NOT_OPEN' => 'هذه المهمة لم تُفتح بعد.',
+        'SESSION_JOIN_CLOSED' => 'زر الدخول يظهر قبل الحصة بعشر دقائق ويختفي عند انتهائها.',
+        'QUIZ_ATTEMPTS_EXHAUSTED' => 'بلغت الحد الأقصى للمحاولات. تحدّث مع معلمتك.',
+        'QUIZ_ATTEMPT_FINISHED' => 'انتهت محاولة الاختبار هذه.',
+        'QUIZ_ANSWER_LOCKED' => 'تمت الإجابة عن هذا السؤال.',
     ],
 ];

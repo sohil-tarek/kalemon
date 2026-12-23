@@ -17,7 +17,29 @@ tags:
   - name: Student · Auth
     description: Login and the logged-in student account.
   - name: Student · Group
-    description: Join a group with the promo code the school shared.
+    description: The student's class group page, and joining a group with the promo code the school shared.
+  - name: Student · Tasks
+    description: Tasks the teacher assigned, with list, calendar, details, completion, and feedback.
+  - name: Student · Courses
+    description: Courses the student studies, with levels, units and lessons.
+  - name: Student · Lessons
+    description: One lesson with its elements, and one element's playable content.
+  - name: Student · Progress
+    description: Course progress, marking an element done, and saving a player attempt.
+  - name: Student · Home
+    description: Dashboard, resume, active course and the week calendar.
+  - name: Student · Player
+    description: Lesson player aliases, stories, quizzes, Can-Do ratings and teacher feedback.
+  - name: Student · Review
+    description: Daily vocabulary review.
+  - name: Student · Schedule
+    description: Class sessions, join links and calendar files.
+  - name: Student · Messages
+    description: Threads with the group teacher.
+  - name: Student · Achievements
+    description: Progress, certificates, reports and the activity feed.
+  - name: Student · Account
+    description: Account, preferences, notifications, support and uploads.
 security:
   - bearerAuth: []
 paths:
@@ -223,6 +245,1076 @@ paths:
           $ref: '#/components/responses/UnprocessableEntity'
         '429':
           $ref: '#/components/responses/TooManyRequests'
+  /portal/student/groups:
+    get:
+      tags:
+        - Student · Group
+      summary: Groups the student belongs to
+      description: |
+        Open groups of the logged-in student, ordered by course name. The group page uses this list
+        for the course switcher (بارق / نور). An empty list means the student has not joined a group yet.
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        type:
+                          type: string
+                          example: groups
+                        id:
+                          type: string
+                        attributes:
+                          type: object
+                          properties:
+                            name:
+                              type: string
+                              example: بارق L1-أ
+                            code:
+                              type: string
+                              example: BQL1A234
+                            course:
+                              type: object
+                              properties:
+                                id:
+                                  type: integer
+                                name:
+                                  type: string
+                                code:
+                                  type: string
+                            mode:
+                              type: string
+                              enum: [class, hybrid, self]
+                            student_count:
+                              type: integer
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /portal/student/group:
+    get:
+      tags:
+        - Student · Group
+      summary: The group page dashboard
+      description: |
+        Everything `/student/group` shows: group name, course and level, teacher, teaching mode,
+        promo code to copy, next session, student count, attendance, task progress, and posts.
+
+        Without `course`, the first group by course name is returned. Pass `course` as the course id
+        or code when the student is in more than one group. Copying the code is done in the browser
+        from `attributes.code`. Messaging the teacher and the session calendar live on other pages.
+
+        `404` when the student has no open group, or none for that course.
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+        - name: course
+          in: query
+          required: false
+          schema:
+            type: string
+          description: Course id or code, e.g. `BAREQ`.
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      type:
+                        type: string
+                        example: groups
+                      id:
+                        type: string
+                      attributes:
+                        type: object
+                        properties:
+                          name:
+                            type: string
+                          code:
+                            type: string
+                          course:
+                            type: object
+                            properties:
+                              id:
+                                type: integer
+                              name:
+                                type: string
+                              code:
+                                type: string
+                          level:
+                            type:
+                              - string
+                              - 'null'
+                          divisions:
+                            type: array
+                            items:
+                              type: object
+                              properties:
+                                uid:
+                                  type: string
+                                code:
+                                  type: string
+                                name:
+                                  type: string
+                          teacher:
+                            type:
+                              - object
+                              - 'null'
+                            properties:
+                              id:
+                                type: integer
+                              name:
+                                type: string
+                              short_name:
+                                type: string
+                          mode:
+                            type: string
+                            enum: [class, hybrid, self]
+                          mode_label:
+                            type: string
+                            example: داخل الفصل
+                          student_count:
+                            type: integer
+                          rhythm:
+                            type: object
+                            properties:
+                              days:
+                                type: array
+                                items:
+                                  type: integer
+                              day_labels:
+                                type: array
+                                items:
+                                  type: string
+                              time:
+                                type:
+                                  - string
+                                  - 'null'
+                          next_session:
+                            type:
+                              - object
+                              - 'null'
+                            properties:
+                              id:
+                                type: integer
+                              title:
+                                type: string
+                              start_at:
+                                type: string
+                                format: date-time
+                              end_at:
+                                type: string
+                                format: date-time
+                              mode:
+                                type: string
+                              room:
+                                type:
+                                  - string
+                                  - 'null'
+                          attendance:
+                            type: object
+                            properties:
+                              percent:
+                                type: integer
+                              attended:
+                                type: integer
+                              total:
+                                type: integer
+                              counts:
+                                type: object
+                                properties:
+                                  present:
+                                    type: integer
+                                  late:
+                                    type: integer
+                                  early:
+                                    type: integer
+                                  excused:
+                                    type: integer
+                                  absent:
+                                    type: integer
+                              sessions:
+                                type: array
+                                items:
+                                  type: object
+                                  properties:
+                                    id:
+                                      type: integer
+                                    title:
+                                      type: string
+                                    start_at:
+                                      type: string
+                                      format: date-time
+                                    status:
+                                      type: string
+                          tasks:
+                            type: object
+                            properties:
+                              done:
+                                type: integer
+                              total:
+                                type: integer
+                              percent:
+                                type: integer
+                          posts:
+                            type: array
+                            items:
+                              type: object
+                              properties:
+                                id:
+                                  type: integer
+                                type:
+                                  type: string
+                                  enum: [announcement, reminder]
+                                body:
+                                  type: string
+                                author_name:
+                                  type: string
+                                created_at:
+                                  type: string
+                                  format: date-time
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /portal/student/tasks:
+    get:
+      tags:
+        - Student · Tasks
+      summary: Tasks assigned to the student
+      description: |
+        Everything `/student/tasks` needs for the list, filters, progress ring, focus card, and calendar.
+        Each task has `bucket` (`today`, `late`, `upcoming`, `done`), `open`, and `done`.
+        `meta.counts` holds the filter chips. `meta.focus` is the first open task for today, then late.
+        `meta.sessions` fills the calendar view. Session details stay on `/student/schedule`.
+        Pass `course` as the course id or code when the student studies more than one course.
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+        - name: course
+          in: query
+          required: false
+          schema:
+            type: string
+      responses:
+        '200':
+          description: OK.
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /portal/student/tasks/{task}:
+    get:
+      tags:
+        - Student · Tasks
+      summary: One task for the details dialog
+      description: |
+        Date, due date, kind, group, teacher, detail, and status. `target` holds the course, level, unit,
+        lesson and element keys, plus the frontend `path` for ابدأ / افتح المهمة.
+        When the teacher has graded the work, `has_feedback` is true and `feedback` holds the comment.
+        The feedback page itself is `/student/feedback`.
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+        - name: task
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: OK.
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /portal/student/tasks/{task}/open:
+    get:
+      tags:
+        - Student · Tasks
+      summary: Open the lesson or course for a task
+      description: |
+        Used by ابدأ and افتح المهمة. Returns `target` (where to go), the lesson with its elements,
+        and the assigned element's playable content. A teacher-assigned lesson opens even when the
+        course tree still locks it. If the task has no lesson, `target.kind` is `course` and `course`
+        is the course tree.
+
+        A task that has not reached its start day returns `409 TASK_NOT_OPEN`.
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+        - name: task
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: OK.
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /portal/student/tasks/{task}/complete:
+    post:
+      tags:
+        - Student · Tasks
+      summary: Mark a task done
+      description: |
+        Used by تم الإنجاز. A task that has not reached its start day returns `409 TASK_NOT_OPEN`.
+        After the due date the task is stored as `done_late`.
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+        - name: task
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: OK.
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /portal/student/tasks/{task}/reopen:
+    post:
+      tags:
+        - Student · Tasks
+      summary: Reopen a completed task
+      description: Used by إعادة فتحها in the task details dialog.
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+        - name: task
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: OK.
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /portal/student/courses:
+    get:
+      tags:
+        - Student · Courses
+      summary: Courses the student studies
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+      responses:
+        '200':
+          description: OK.
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /portal/student/courses/{courseKey}:
+    get:
+      tags:
+        - Student · Courses
+      summary: One course tree
+      description: The course key is the numeric id or the course code. Later units stay locked until the current unit is reached.
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+        - name: courseKey
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: OK.
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /portal/student/courses/{courseKey}/progress:
+    get:
+      tags:
+        - Student · Progress
+      summary: Course progress for continue learning
+      description: Current lesson, items done, and percent for the course tree and أكمل التعلّم.
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+        - name: courseKey
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: OK.
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /portal/student/courses/{courseKey}/lessons/{lessonKey}:
+    get:
+      tags:
+        - Student · Lessons
+      summary: One lesson with its elements
+      description: The course key is the numeric id or the course code. The lesson key is the uid or the lesson code. A locked lesson is not found.
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+        - name: courseKey
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: lessonKey
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: OK.
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /portal/student/elements/{elementKey}:
+    get:
+      tags:
+        - Student · Lessons
+      summary: One element's playable content
+      description: The element key is the uid or the numeric id. Includes type, files, widget and exam data when the player needs them.
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+        - name: elementKey
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: OK.
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /portal/student/lessons/{lessonKey}/elements/{elementKey}/complete:
+    post:
+      tags:
+        - Student · Progress
+      summary: Mark a lesson element done
+      description: Marks the item done and returns the updated lesson progress.
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+        - name: lessonKey
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: elementKey
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: OK.
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /portal/student/lessons/{lessonKey}/elements/{elementKey}/attempts:
+    post:
+      tags:
+        - Student · Progress
+      summary: Save a lesson element attempt
+      description: Saves a quiz, recording, writing or game result from the player.
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+        - name: lessonKey
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: elementKey
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - kind
+              properties:
+                kind:
+                  type: string
+                  enum: [quiz, recording, writing, game]
+                answers:
+                  type: array
+                  items:
+                    type: object
+                    properties:
+                      question_id:
+                        type: integer
+                      option_id:
+                        type: integer
+                text:
+                  type: string
+                audio_url:
+                  type: string
+                result:
+                  type: object
+      responses:
+        '200':
+          description: OK.
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+  /portal/student/dashboard:
+    get:
+      tags: [Student · Home]
+      summary: Student home dashboard
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+      responses:
+        '200': { description: OK. }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /portal/student/resume:
+    get:
+      tags: [Student · Home]
+      summary: Resume the current lesson
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+      responses:
+        '200': { description: OK. }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /portal/student/active-course:
+    post:
+      tags: [Student · Home]
+      summary: Switch the active course
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [course_id]
+              properties:
+                course_id: { type: integer }
+      responses:
+        '200': { description: OK. }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /portal/student/week:
+    get:
+      tags: [Student · Home]
+      summary: Tasks and sessions for a week
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+        - { name: from, in: query, schema: { type: string, format: date } }
+        - { name: to, in: query, schema: { type: string, format: date } }
+      responses:
+        '200': { description: OK. }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /portal/student/group/announcements:
+    get:
+      tags: [Student · Group]
+      summary: Group announcements
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+      responses:
+        '200': { description: OK. }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /portal/student/group/announcements/{announcement}/read:
+    post:
+      tags: [Student · Group]
+      summary: Mark an announcement read
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+        - { name: announcement, in: path, required: true, schema: { type: integer } }
+      responses:
+        '200': { description: OK. }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /portal/student/courses/{courseKey}/tree:
+    get:
+      tags: [Student · Courses]
+      summary: Course tree alias
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+        - { name: courseKey, in: path, required: true, schema: { type: string } }
+      responses:
+        '200': { description: OK. }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /portal/student/lessons/{lessonKey}:
+    get:
+      tags: [Student · Lessons]
+      summary: One lesson by id, uid or code
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+        - { name: lessonKey, in: path, required: true, schema: { type: string } }
+      responses:
+        '200': { description: OK. }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /portal/student/elements/{elementKey}/start:
+    post:
+      tags: [Student · Player]
+      summary: Mark an element opened
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+        - { name: elementKey, in: path, required: true, schema: { type: string } }
+      responses:
+        '200': { description: OK. }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /portal/student/elements/{elementKey}/complete:
+    post:
+      tags: [Student · Player]
+      summary: Complete an element
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+        - { name: elementKey, in: path, required: true, schema: { type: string } }
+      responses:
+        '200': { description: OK. }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /portal/student/elements/{elementKey}/submit:
+    post:
+      tags: [Student · Player]
+      summary: Submit element work for grading
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+        - { name: elementKey, in: path, required: true, schema: { type: string } }
+      responses:
+        '201': { description: Created. }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /portal/student/stories/{storyKey}:
+    get:
+      tags: [Student · Player]
+      summary: Story pages
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+        - { name: storyKey, in: path, required: true, schema: { type: string } }
+      responses:
+        '200': { description: OK. }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /portal/student/stories/{storyKey}/complete:
+    post:
+      tags: [Student · Player]
+      summary: Complete a story
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+        - { name: storyKey, in: path, required: true, schema: { type: string } }
+      responses:
+        '200': { description: OK. }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /portal/student/quizzes/{quiz}/attempts:
+    post:
+      tags: [Student · Player]
+      summary: Start a quiz attempt
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+        - { name: quiz, in: path, required: true, schema: { type: integer } }
+      responses:
+        '201': { description: Created. }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /portal/student/quiz-attempts/{attempt}/answers:
+    post:
+      tags: [Student · Player]
+      summary: Answer one quiz question
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+        - { name: attempt, in: path, required: true, schema: { type: integer } }
+      responses:
+        '200': { description: OK. }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /portal/student/quiz-attempts/{attempt}/finish:
+    post:
+      tags: [Student · Player]
+      summary: Finish a quiz attempt
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+        - { name: attempt, in: path, required: true, schema: { type: integer } }
+      responses:
+        '200': { description: OK. }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /portal/student/quiz-attempts/{attempt}:
+    get:
+      tags: [Student · Player]
+      summary: Quiz result
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+        - { name: attempt, in: path, required: true, schema: { type: integer } }
+      responses:
+        '200': { description: OK. }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /portal/student/can-dos/{canDo}/self-rating:
+    post:
+      tags: [Student · Player]
+      summary: Rate a Can-Do
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+        - { name: canDo, in: path, required: true, schema: { type: string } }
+      responses:
+        '200': { description: OK. }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /portal/student/submissions/{submission}/feedback:
+    get:
+      tags: [Student · Player]
+      summary: Teacher feedback on a submission
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+        - { name: submission, in: path, required: true, schema: { type: integer } }
+      responses:
+        '200': { description: OK. }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /portal/student/review:
+    get:
+      tags: [Student · Review]
+      summary: Words due for review
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+      responses:
+        '200': { description: OK. }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /portal/student/review/complete:
+    post:
+      tags: [Student · Review]
+      summary: Finish today's review
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+      responses:
+        '200': { description: OK. }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /portal/student/review/{word}:
+    post:
+      tags: [Student · Review]
+      summary: Answer one review card
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+        - { name: word, in: path, required: true, schema: { type: integer } }
+      responses:
+        '200': { description: OK. }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /portal/student/sessions:
+    get:
+      tags: [Student · Schedule]
+      summary: Class sessions
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+        - { name: from, in: query, schema: { type: string, format: date } }
+        - { name: to, in: query, schema: { type: string, format: date } }
+      responses:
+        '200': { description: OK. }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /portal/student/sessions/{session}/join:
+    post:
+      tags: [Student · Schedule]
+      summary: Join a live session
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+        - { name: session, in: path, required: true, schema: { type: integer } }
+      responses:
+        '200': { description: OK. }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /portal/student/sessions/{session}/ics:
+    get:
+      tags: [Student · Schedule]
+      summary: Download a session calendar file
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+        - { name: session, in: path, required: true, schema: { type: integer } }
+      responses:
+        '200': { description: OK. }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /portal/student/threads:
+    get:
+      tags: [Student · Messages]
+      summary: Message threads
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+      responses:
+        '200': { description: OK. }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /portal/student/threads/{thread}/messages:
+    get:
+      tags: [Student · Messages]
+      summary: Messages in a thread
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+        - { name: thread, in: path, required: true, schema: { type: integer } }
+      responses:
+        '200': { description: OK. }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    post:
+      tags: [Student · Messages]
+      summary: Send a message
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+        - { name: thread, in: path, required: true, schema: { type: integer } }
+      responses:
+        '201': { description: Created. }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /portal/student/threads/{thread}/read:
+    post:
+      tags: [Student · Messages]
+      summary: Mark a thread read
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+        - { name: thread, in: path, required: true, schema: { type: integer } }
+      responses:
+        '200': { description: OK. }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /portal/student/quick-replies:
+    get:
+      tags: [Student · Messages]
+      summary: Quick reply chips
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+      responses:
+        '200': { description: OK. }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /portal/student/progress:
+    get:
+      tags: [Student · Achievements]
+      summary: Skills, Can-Dos, badges and certificates
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+      responses:
+        '200': { description: OK. }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /portal/student/certificates:
+    get:
+      tags: [Student · Achievements]
+      summary: Issued certificates
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+      responses:
+        '200': { description: OK. }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /portal/student/certificates/{certificate}/download:
+    get:
+      tags: [Student · Achievements]
+      summary: Download a certificate PDF
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+        - { name: certificate, in: path, required: true, schema: { type: integer } }
+      responses:
+        '200': { description: OK. }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /portal/student/certificates/{certificate}/share:
+    post:
+      tags: [Student · Achievements]
+      summary: Share a certificate
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+        - { name: certificate, in: path, required: true, schema: { type: integer } }
+      responses:
+        '200': { description: OK. }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /portal/student/report:
+    get:
+      tags: [Student · Achievements]
+      summary: Tasks, attendance and quizzes report
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+        - { name: period, in: query, schema: { type: string, enum: [week, month, term] } }
+      responses:
+        '200': { description: OK. }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /portal/student/activity:
+    get:
+      tags: [Student · Achievements]
+      summary: Activity for the last 7 days
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+        - { name: category, in: query, schema: { type: string } }
+        - { name: page, in: query, schema: { type: integer } }
+      responses:
+        '200': { description: OK. }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /portal/student/notifications:
+    get:
+      tags: [Student · Account]
+      summary: Notifications
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+        - { name: filter, in: query, schema: { type: string, enum: [all, unread] } }
+      responses:
+        '200': { description: OK. }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /portal/student/notifications/read-all:
+    post:
+      tags: [Student · Account]
+      summary: Mark all notifications read
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+      responses:
+        '200': { description: OK. }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /portal/student/notifications/{notification}/read:
+    post:
+      tags: [Student · Account]
+      summary: Mark one notification read
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+        - { name: notification, in: path, required: true, schema: { type: string } }
+      responses:
+        '200': { description: OK. }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /portal/student/account:
+    get:
+      tags: [Student · Account]
+      summary: Account profile
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+      responses:
+        '200': { description: OK. }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /portal/student/preferences:
+    put:
+      tags: [Student · Account]
+      summary: Update preferences
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+      responses:
+        '200': { description: OK. }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /portal/student/password:
+    post:
+      tags: [Student · Account]
+      summary: Change password
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+      responses:
+        '200': { description: OK. }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /portal/student/support-tickets:
+    post:
+      tags: [Student · Account]
+      summary: Open a support ticket
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+      responses:
+        '201': { description: Created. }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /portal/student/uploads:
+    post:
+      tags: [Student · Account]
+      summary: Upload a student file
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+      responses:
+        '201': { description: Created. }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
 components:
   securitySchemes:
     bearerAuth:
@@ -245,6 +1337,8 @@ components:
       description: Missing or invalid token.
     Forbidden:
       description: The token is not a student account.
+    NotFound:
+      description: The course, lesson, element, group or task is not one this student can open.
     Conflict:
       description: The request conflicts with the current group or school.
     UnprocessableEntity:

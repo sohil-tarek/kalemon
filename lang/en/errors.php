@@ -150,5 +150,10 @@ return [
         'SUBMISSION_ATTEMPTS_EXHAUSTED' => 'This item has reached the maximum number of attempts (:max).',
         'GRADING_ITEM_HAS_SUBMISSIONS' => 'This grading item has submissions, so it cannot be deleted. Unpublish it instead.',
         'TASK_HAS_SUBMISSIONS' => 'A submitted item cannot be removed from this task.',
+        'TASK_NOT_OPEN' => 'This task is not open yet.',
+        'SESSION_JOIN_CLOSED' => 'The join button opens 10 minutes before the session and closes when it ends.',
+        'QUIZ_ATTEMPTS_EXHAUSTED' => 'You have reached the maximum number of attempts. Talk to your teacher.',
+        'QUIZ_ATTEMPT_FINISHED' => 'This quiz attempt is already finished.',
+        'QUIZ_ANSWER_LOCKED' => 'This question is already answered.',
     ],
 ];

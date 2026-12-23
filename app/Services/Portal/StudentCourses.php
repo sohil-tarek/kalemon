@@ -1,0 +1,171 @@
+<?php
+
+namespace App\Services\Portal;
+
+use App\Enums\ContentStatus;
+use App\Enums\CourseStatus;
+use App\Enums\EnrollmentStatus;
+use App\Models\Course;
+use App\Models\Division;
+use App\Models\Enrollment;
+use App\Models\Learner;
+use App\Models\Lesson;
+use App\Models\Unit;
+use App\Support\ContentImage;
+use Illuminate\Support\Collection;
+
+/**
+ * Courses the logged-in student may open, with the published tree and lock state.
+ */
+class StudentCourses
+{
+    /**
+     * @return Collection<int, Course>
+     */
+    public function courses(Learner $learner): Collection
+    {
+        $ids = $this->courseIds($learner);
+
+        return Course::query()
+            ->whereIn('id', $ids)
+            ->where('status', CourseStatus::Available)
+            ->whereNotNull('published_version_id')
+            ->orderBy('name')
+            ->get();
+    }
+
+    public function course(Learner $learner, string $courseKey): Course
+    {
+        $course = $this->courses($learner)->first(function (Course $course) use ($courseKey): bool {
+            return (string) $course->id === $courseKey
+                || strcasecmp((string) $course->code, $courseKey) === 0;
+        });
+
+        abort_if($course === null, 404);
+
+        return $course;
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function card(Learner $learner, Course $course): array
+    {
+        $tree = $this->tree($learner, $course);
+
+        return [
+            'name' => $course->name,
+            'code' => $course->code,
+            'levels_count' => count($tree['divisions']),
+            'units_count' => collect($tree['divisions'])->sum(fn (array $division): int => count($division['units'])),
+            'lessons_count' => collect($tree['divisions'])->sum(
+                fn (array $division): int => collect($division['units'])->sum(fn (array $unit): int => count($unit['lessons']))
+            ),
+            'progress_percent' => $tree['progress_percent'],
+            'current' => $tree['current'],
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function tree(Learner $learner, Course $course): array
+    {
+        $enrollment = Enrollment::query()
+            ->where('learner_id', $learner->id)
+            ->where('course_id', $course->id)
+            ->where('status', EnrollmentStatus::Active)
+            ->first();
+
+        $divisions = $course->published_version_id === null
+            ? collect()
+            : Division::query()
+                ->where('course_version_id', $course->published_version_id)
+                ->where('status', '!=', ContentStatus::Archived)
+                ->where('is_visible_to_students', true)
+                ->orderBy('sort_order')
+                ->with([
+                    'units' => fn ($query) => $query->where('status', '!=', ContentStatus::Archived)->orderBy('sort_order'),
+                    'units.lessons' => fn ($query) => $query->where('status', '!=', ContentStatus::Archived)->orderBy('sort_order'),
+                ])
+                ->get();
+
+        $currentUnitUid = $enrollment?->current_unit_uid;
+        $currentDivisionUid = $enrollment?->current_division_uid;
+        if ($currentUnitUid === null) {
+            $firstUnit = $divisions->first()?->units->first();
+            $currentUnitUid = $firstUnit?->uid;
+            $currentDivisionUid = $divisions->first()?->uid;
+        }
+
+        $seenCurrent = false;
+        $divisionRows = $divisions->map(function (Division $division) use ($currentUnitUid, &$seenCurrent): array {
+            $units = $division->units->map(function (Unit $unit) use ($currentUnitUid, &$seenCurrent): array {
+                $locked = $seenCurrent;
+                if ($unit->uid === $currentUnitUid) {
+                    $seenCurrent = true;
+                    $locked = false;
+                }
+
+                return [
+                    'uid' => $unit->uid,
+                    'code' => $unit->code,
+                    'title' => $unit->title,
+                    'image_url' => ContentImage::url($unit->image_path),
+                    'locked' => $locked,
+                    'current' => $unit->uid === $currentUnitUid,
+                    'lessons' => $unit->lessons->map(fn (Lesson $lesson): array => [
+                        'uid' => $lesson->uid,
+                        'code' => $lesson->code,
+                        'title' => $lesson->title,
+                        'image_url' => ContentImage::url($lesson->image_path),
+                        'locked' => $locked,
+                    ])->values()->all(),
+                ];
+            })->values()->all();
+
+            return [
+                'uid' => $division->uid,
+                'code' => $division->code,
+                'name' => $division->name,
+                'image_url' => ContentImage::url($division->image_path),
+                'units' => $units,
+            ];
+        })->values()->all();
+
+        return [
+            'name' => $course->name,
+            'code' => $course->code,
+            'progress_percent' => (float) ($enrollment?->progress_percent ?? 0),
+            'current' => [
+                'division_uid' => $currentDivisionUid,
+                'unit_uid' => $currentUnitUid,
+            ],
+            'divisions' => $divisionRows,
+        ];
+    }
+
+    /**
+     * @return list<int>
+     */
+    private function courseIds(Learner $learner): array
+    {
+        $enrolled = Enrollment::query()
+            ->where('learner_id', $learner->id)
+            ->where('status', EnrollmentStatus::Active)
+            ->pluck('course_id');
+
+        $grouped = $learner->groups()->open()->pluck('learner_groups.course_id');
+        $ids = $enrolled->merge($grouped)->unique()->filter()->values();
+
+        if ($learner->institution_id === null) {
+            return $ids->map(fn ($id): int => (int) $id)->all();
+        }
+
+        $enabled = $learner->institution()->firstOrFail()->courses()
+            ->wherePivot('is_enabled', true)
+            ->pluck('courses.id');
+
+        return $ids->intersect($enabled)->map(fn ($id): int => (int) $id)->values()->all();
+    }
+}
