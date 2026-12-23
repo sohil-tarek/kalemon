@@ -883,7 +883,7 @@ paths:
     post:
       tags:
         - 'Teacher · Sessions'
-      summary: 'Join link of a virtual session'
+      summary: 'Create the BigBlueButton room and return the teacher moderator join link'
       parameters:
         -
           $ref: '#/components/parameters/AcceptLanguage'

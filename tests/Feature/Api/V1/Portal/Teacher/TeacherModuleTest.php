@@ -14,6 +14,7 @@ use App\Models\Lesson;
 use App\Models\LessonElement;
 use App\Models\Unit;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 use Laravel\Sanctum\Sanctum;
 use PHPUnit\Framework\Attributes\Test;
@@ -156,9 +157,20 @@ class TeacherModuleTest extends TestCase
             ->assertOk()
             ->assertJsonPath('data.attributes.title', 'القراءة');
 
+        config([
+            'kalemon.bbb.url' => 'https://vc.example.test/bigbluebutton/',
+            'kalemon.bbb.secret' => 'test-secret',
+        ]);
+        Http::fake([
+            'https://vc.example.test/bigbluebutton/api/create*' => Http::response(
+                '<response><returncode>SUCCESS</returncode></response>',
+                200,
+            ),
+        ]);
+
         $this->postJson('/api/v1/portal/teacher/sessions/'.$id.'/join')
             ->assertOk()
-            ->assertJsonPath('data.attributes.join_url', fn ($url) => is_string($url) && $url !== '');
+            ->assertJsonPath('data.attributes.join_url', fn ($url) => is_string($url) && str_contains($url, '/bigbluebutton/api/join?'));
 
         $this->getJson('/api/v1/portal/teacher/sessions/'.$id.'/attendance')->assertOk();
 

@@ -26,6 +26,15 @@ return [
     'portal_frontend_url' => env('PORTAL_FRONTEND_URL', env('FRONTEND_URL', 'http://localhost:3000')),
 
     /*
+    | BigBlueButton server used when a teacher joins a virtual session.
+    | The secret stays on the server and is never returned to the portal.
+    */
+    'bbb' => [
+        'url' => env('BBB_URL'),
+        'secret' => env('BBB_SECRET'),
+    ],
+
+    /*
     | Invitation links expire after this many days (business rule 13).
     */
     'invitation_ttl_days' => (int) env('INVITATION_TTL_DAYS', 7),

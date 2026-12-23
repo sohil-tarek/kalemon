@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api\V1\Portal\Teacher;
 use App\Exceptions\BusinessRuleException;
 use App\Http\Controllers\Controller;
 use App\Models\TeacherSession;
+use App\Services\Meetings\BigBlueButton;
 use App\Services\Portal\TeacherClassroom;
 use App\Services\Portal\TeacherScope;
 use Illuminate\Http\JsonResponse;
@@ -18,7 +19,11 @@ class SessionController extends Controller
 {
     use TeacherJson;
 
-    public function __construct(private TeacherScope $scope, private TeacherClassroom $classroom) {}
+    public function __construct(
+        private TeacherScope $scope,
+        private TeacherClassroom $classroom,
+        private BigBlueButton $meetings,
+    ) {}
 
     public function index(Request $request): JsonResponse
     {
@@ -101,17 +106,20 @@ class SessionController extends Controller
         return response()->noContent();
     }
 
-    public function join(string $session): JsonResponse
+    public function join(Request $request, string $session): JsonResponse
     {
         $found = $this->scope->session($session);
         if ($found->mode === 'onsite') {
             throw BusinessRuleException::make('SESSION_ONSITE', 422);
         }
-        if ($found->join_url === null) {
-            $found->update(['join_url' => rtrim((string) config('kalemon.portal_frontend_url'), '/').'/teacher/sessions/'.$found->id.'/live']);
-        }
 
-        return $this->json('teacher-sessions', $found->id, ['join_url' => $found->fresh()->join_url]);
+        $joinUrl = $this->meetings->moderatorJoinUrl(
+            $found,
+            (string) $request->user()->name,
+            'teacher-'.$this->scope->memberId(),
+        );
+
+        return $this->json('teacher-sessions', $found->id, ['join_url' => $joinUrl]);
     }
 
     public function attendance(string $session): JsonResponse
