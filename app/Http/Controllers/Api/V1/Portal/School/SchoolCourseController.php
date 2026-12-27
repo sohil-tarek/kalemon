@@ -183,6 +183,32 @@ class SchoolCourseController extends Controller
     }
 
     /**
+     * One published exam of a course switched on for the school, with its settings, quotas and questions.
+     */
+    public function examShow(Request $request, int $examId): JsonResponse
+    {
+        $school = app(SchoolContext::class)->schoolFor($request);
+        $courseIds = $school->courses()
+            ->wherePivot('is_enabled', true)
+            ->pluck('courses.id');
+
+        $found = Exam::query()
+            ->whereKey($examId)
+            ->whereIn('course_id', $courseIds)
+            ->where('status', ContentStatus::Published)
+            ->with(['quotas', 'questions.options'])
+            ->first();
+
+        abort_if($found === null, 404);
+
+        return new JsonResponse(['data' => [
+            'type' => 'exams',
+            'id' => (string) $found->id,
+            'attributes' => $this->examPayload($found),
+        ]], 200, ['Content-Type' => 'application/vnd.api+json']);
+    }
+
+    /**
      * Exam settings and questions when this element is an exam. Null otherwise.
      *
      * @return array<string, mixed>|null
@@ -202,10 +228,14 @@ class SchoolCourseController extends Controller
             ->with(['quotas', 'questions.options'])
             ->first();
 
-        if ($exam === null) {
-            return null;
-        }
+        return $exam === null ? null : $this->examPayload($exam);
+    }
 
+    /**
+     * @return array<string, mixed>
+     */
+    private function examPayload(Exam $exam): array
+    {
         return [
             'id' => $exam->id,
             'title' => $exam->title,

@@ -343,4 +343,64 @@ class SchoolCourseTest extends TestCase
             ->assertJsonPath('data.attributes.divisions.0.units.0.exam.scope', 'unit')
             ->assertJsonPath('data.attributes.divisions.0.units.1.exam', null);
     }
+
+    #[Test]
+    public function a_school_can_fetch_a_published_exam_and_its_questions(): void
+    {
+        $school = Institution::factory()->create();
+        $admin = InstitutionMember::factory()->admin()->create(['institution_id' => $school->id]);
+        $course = Course::factory()->published()->create();
+        $school->courses()->attach($course->id, ['is_enabled' => true, 'enabled_at' => now()]);
+
+        $exam = Exam::factory()->create([
+            'course_id' => $course->id,
+            'title' => 'اختبار الوحدة',
+            'scope' => ExamScope::Unit,
+            'selection_method' => ExamSelection::Manual,
+            'status' => ContentStatus::Published,
+            'pass_threshold' => 75,
+        ]);
+        $question = Question::factory()->published()->create([
+            'course_id' => $course->id,
+            'prompt' => 'اختر الإجابة الصحيحة',
+        ]);
+        QuestionOption::factory()->correct()->create([
+            'question_id' => $question->id,
+            'text' => 'الإجابة الأولى',
+            'sort_order' => 1,
+        ]);
+        $exam->questions()->attach($question->id, ['sort_order' => 1]);
+
+        $draft = Exam::factory()->create([
+            'course_id' => $course->id,
+            'status' => ContentStatus::Draft,
+        ]);
+
+        $disabledCourse = Course::factory()->published()->create();
+        $hiddenExam = Exam::factory()->create([
+            'course_id' => $disabledCourse->id,
+            'status' => ContentStatus::Published,
+        ]);
+
+        Sanctum::actingAs($admin->user, ['school', 'portal:school_admin']);
+
+        $this->getJson('/api/v1/portal/school/exams/'.$exam->id.'?school_id='.$school->id)
+            ->assertOk()
+            ->assertJsonPath('data.type', 'exams')
+            ->assertJsonPath('data.id', (string) $exam->id)
+            ->assertJsonPath('data.attributes.id', $exam->id)
+            ->assertJsonPath('data.attributes.title', 'اختبار الوحدة')
+            ->assertJsonPath('data.attributes.scope', 'unit')
+            ->assertJsonPath('data.attributes.pass_threshold', 75)
+            ->assertJsonPath('data.attributes.questions.0.id', $question->id)
+            ->assertJsonPath('data.attributes.questions.0.prompt', 'اختر الإجابة الصحيحة')
+            ->assertJsonPath('data.attributes.questions.0.options.0.text', 'الإجابة الأولى')
+            ->assertJsonPath('data.attributes.questions.0.options.0.is_correct', true);
+
+        $this->getJson('/api/v1/portal/school/exams/'.$draft->id.'?school_id='.$school->id)
+            ->assertNotFound();
+
+        $this->getJson('/api/v1/portal/school/exams/'.$hiddenExam->id.'?school_id='.$school->id)
+            ->assertNotFound();
+    }
 }

@@ -316,6 +316,7 @@ Route::prefix('school')->name('school.')
         Route::get('courses/{course}', [SchoolCourseController::class, 'show'])->name('courses.show')->whereNumber('course')->middleware('school.can:'.P::SCHOOL_VIEW);
         Route::get('courses/{course}/lessons/{lesson}', [SchoolCourseController::class, 'lesson'])->name('courses.lesson')->whereNumber('course')->middleware('school.can:'.P::SCHOOL_VIEW);
         Route::get('elements/{elementUid}', [SchoolCourseController::class, 'element'])->name('elements.show')->middleware('school.can:'.P::SCHOOL_VIEW);
+        Route::get('exams/{examId}', [SchoolCourseController::class, 'examShow'])->name('exams.show')->whereNumber('examId')->middleware('school.can:'.P::SCHOOL_VIEW);
 
         Route::controller(StaffRoleController::class)->middleware('school.can:'.P::STAFF_VIEW)->group(function (): void {
             Route::get('roles/overview', 'overview')->name('roles.overview');

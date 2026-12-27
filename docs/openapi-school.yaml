@@ -2224,6 +2224,88 @@ paths:
           $ref: '#/components/responses/NotFound'
         '422':
           $ref: '#/components/responses/UnprocessableEntity'
+  /portal/school/exams/{exam}:
+    get:
+      tags:
+      - School · Courses
+      summary: One published exam with its questions
+      description: Returns the exam settings, outcome quotas, and published questions with options. The exam must be published and belong to a course switched on for the school. Optional `school_id` reads it for that school.
+      operationId: schoolExam
+      parameters:
+      - $ref: '#/components/parameters/InstitutionId'
+      - name: exam
+        in: path
+        required: true
+        schema:
+          type: integer
+        description: Exam numeric id.
+      - name: school_id
+        in: query
+        required: false
+        schema:
+          type: integer
+      responses:
+        '200':
+          description: The exam and its questions.
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      type:
+                        type: string
+                        example: exams
+                      id:
+                        type: string
+                      attributes:
+                        type: object
+                        properties:
+                          id:
+                            type: integer
+                          title:
+                            type: string
+                          scope:
+                            type: string
+                            enum: [lesson, unit, division]
+                          division_uid:
+                            type: [string, 'null']
+                          unit_uid:
+                            type: [string, 'null']
+                          lesson_uid:
+                            type: [string, 'null']
+                          selection_method:
+                            type: string
+                            enum: [auto_by_outcomes, manual]
+                          pass_threshold:
+                            type: integer
+                          max_attempts:
+                            type: integer
+                          time_limit_minutes:
+                            type: [integer, 'null']
+                          shuffle_questions:
+                            type: boolean
+                          counts_toward_mastery:
+                            type: boolean
+                          status:
+                            type: string
+                            enum: [published]
+                          quotas:
+                            type: array
+                            items:
+                              type: object
+                          questions:
+                            type: array
+                            items:
+                              type: object
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
   /portal/school/elements/{element}:
     get:
       tags:
