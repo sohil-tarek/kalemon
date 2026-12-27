@@ -3,9 +3,11 @@
 namespace Tests\Feature\Api\V1\Portal\Student;
 
 use App\Enums\ContentStatus;
+use App\Enums\ExamScope;
 use App\Models\Course;
 use App\Models\Division;
 use App\Models\Enrollment;
+use App\Models\Exam;
 use App\Models\Institution;
 use App\Models\InstitutionMember;
 use App\Models\Learner;
@@ -180,5 +182,46 @@ class StudentCourseTest extends TestCase
         $this->getJson('/api/v1/portal/student/courses')
             ->assertOk()
             ->assertJsonPath('data.0.attributes.code', 'BAREQ');
+    }
+
+    #[Test]
+    public function a_student_course_tree_returns_published_division_and_unit_exams(): void
+    {
+        $divisionExam = Exam::factory()->create([
+            'course_id' => $this->course->id,
+            'title' => 'اختبار المستوى',
+            'scope' => ExamScope::Division,
+            'division_uid' => $this->level->uid,
+            'status' => ContentStatus::Published,
+        ]);
+        $unitExam = Exam::factory()->create([
+            'course_id' => $this->course->id,
+            'title' => 'اختبار الوحدة',
+            'scope' => ExamScope::Unit,
+            'division_uid' => $this->level->uid,
+            'unit_uid' => $this->unit->uid,
+            'status' => ContentStatus::Published,
+        ]);
+        $secondUnit = Unit::factory()->create([
+            'course_version_id' => $this->course->published_version_id,
+            'division_id' => $this->level->id,
+            'status' => ContentStatus::Published,
+            'sort_order' => 2,
+        ]);
+        Exam::factory()->create([
+            'course_id' => $this->course->id,
+            'scope' => ExamScope::Unit,
+            'division_uid' => $this->level->uid,
+            'unit_uid' => $secondUnit->uid,
+            'status' => ContentStatus::Draft,
+        ]);
+
+        $this->getJson('/api/v1/portal/student/courses/BAREQ')
+            ->assertOk()
+            ->assertJsonPath('data.attributes.divisions.0.exam.id', $divisionExam->id)
+            ->assertJsonPath('data.attributes.divisions.0.exam.scope', 'division')
+            ->assertJsonPath('data.attributes.divisions.0.units.0.exam.id', $unitExam->id)
+            ->assertJsonPath('data.attributes.divisions.0.units.0.exam.scope', 'unit')
+            ->assertJsonPath('data.attributes.divisions.0.units.1.exam', null);
     }
 }

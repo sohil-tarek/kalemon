@@ -2,10 +2,13 @@
 
 namespace Tests\Feature\Api\V1\Portal\Teacher;
 
+use App\Enums\ContentStatus;
+use App\Enums\ExamScope;
 use App\Models\Axis;
 use App\Models\Badge;
 use App\Models\Course;
 use App\Models\Division;
+use App\Models\Exam;
 use App\Models\Institution;
 use App\Models\InstitutionMember;
 use App\Models\Learner;
@@ -305,5 +308,51 @@ class TeacherModuleTest extends TestCase
 
         $this->asTeacher($this->otherTeacher);
         $this->patchJson('/api/v1/portal/teacher/tasks/'.$taskId, ['start_at' => '2026-12-25T08:00:00Z'])->assertNotFound();
+    }
+
+    #[Test]
+    public function group_curriculum_returns_published_division_and_unit_exams(): void
+    {
+        $division = Division::query()->where('course_version_id', $this->course->published_version_id)->firstOrFail();
+        $unit = Unit::query()->where('division_id', $division->id)->firstOrFail();
+        $otherUnit = Unit::factory()->create([
+            'course_version_id' => $this->course->published_version_id,
+            'division_id' => $division->id,
+            'status' => ContentStatus::Published,
+            'sort_order' => 2,
+        ]);
+
+        $divisionExam = Exam::factory()->create([
+            'course_id' => $this->course->id,
+            'title' => 'اختبار المستوى',
+            'scope' => ExamScope::Division,
+            'division_uid' => $division->uid,
+            'status' => ContentStatus::Published,
+        ]);
+        $unitExam = Exam::factory()->create([
+            'course_id' => $this->course->id,
+            'title' => 'اختبار الوحدة',
+            'scope' => ExamScope::Unit,
+            'division_uid' => $division->uid,
+            'unit_uid' => $unit->uid,
+            'status' => ContentStatus::Published,
+        ]);
+        Exam::factory()->create([
+            'course_id' => $this->course->id,
+            'scope' => ExamScope::Unit,
+            'division_uid' => $division->uid,
+            'unit_uid' => $otherUnit->uid,
+            'status' => ContentStatus::Draft,
+        ]);
+
+        $this->getJson('/api/v1/portal/teacher/groups/'.$this->group->id.'/curriculum')
+            ->assertOk()
+            ->assertJsonPath('data.attributes.levels.0.level_test.id', 'exam:'.$divisionExam->id)
+            ->assertJsonPath('data.attributes.levels.0.exam.id', $divisionExam->id)
+            ->assertJsonPath('data.attributes.levels.0.exam.scope', 'division')
+            ->assertJsonPath('data.attributes.levels.0.units.0.unit_test.id', 'exam:'.$unitExam->id)
+            ->assertJsonPath('data.attributes.levels.0.units.0.exam.id', $unitExam->id)
+            ->assertJsonPath('data.attributes.levels.0.units.0.exam.scope', 'unit')
+            ->assertJsonPath('data.attributes.levels.0.units.1.exam', null);
     }
 }

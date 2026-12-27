@@ -5,9 +5,12 @@ namespace App\Services\Portal;
 use App\Enums\ContentStatus;
 use App\Enums\CourseStatus;
 use App\Enums\EnrollmentStatus;
+use App\Enums\ExamScope;
+use App\Http\Resources\ExamResource;
 use App\Models\Course;
 use App\Models\Division;
 use App\Models\Enrollment;
+use App\Models\Exam;
 use App\Models\Learner;
 use App\Models\Lesson;
 use App\Models\Unit;
@@ -100,9 +103,18 @@ class StudentCourses
             $currentDivisionUid = $divisions->first()?->uid;
         }
 
+        $exams = Exam::query()
+            ->where('course_id', $course->id)
+            ->where('status', ContentStatus::Published)
+            ->whereIn('scope', [ExamScope::Division, ExamScope::Unit])
+            ->orderBy('id')
+            ->get();
+        $divisionExams = $exams->where('scope', ExamScope::Division)->keyBy('division_uid');
+        $unitExams = $exams->where('scope', ExamScope::Unit)->keyBy('unit_uid');
+
         $seenCurrent = false;
-        $divisionRows = $divisions->map(function (Division $division) use ($currentUnitUid, &$seenCurrent): array {
-            $units = $division->units->map(function (Unit $unit) use ($currentUnitUid, &$seenCurrent): array {
+        $divisionRows = $divisions->map(function (Division $division) use ($currentUnitUid, $divisionExams, $unitExams, &$seenCurrent): array {
+            $units = $division->units->map(function (Unit $unit) use ($currentUnitUid, $unitExams, &$seenCurrent): array {
                 $locked = $seenCurrent;
                 if ($unit->uid === $currentUnitUid) {
                     $seenCurrent = true;
@@ -116,6 +128,7 @@ class StudentCourses
                     'image_url' => ContentImage::url($unit->image_path),
                     'locked' => $locked,
                     'current' => $unit->uid === $currentUnitUid,
+                    'exam' => ExamResource::summary($unitExams->get($unit->uid)),
                     'lessons' => $unit->lessons->map(fn (Lesson $lesson): array => [
                         'uid' => $lesson->uid,
                         'code' => $lesson->code,
@@ -131,6 +144,7 @@ class StudentCourses
                 'code' => $division->code,
                 'name' => $division->name,
                 'image_url' => ContentImage::url($division->image_path),
+                'exam' => ExamResource::summary($divisionExams->get($division->uid)),
                 'units' => $units,
             ];
         })->values()->all();

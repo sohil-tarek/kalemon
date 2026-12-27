@@ -3,8 +3,12 @@
 namespace App\Http\Controllers\Api\V1\Portal\School;
 
 use App\Enums\ContentStatus;
+use App\Enums\ExamScope;
 use App\Http\Controllers\Controller;
+use App\Http\Resources\ExamResource;
 use App\Models\Division;
+use App\Models\Exam;
+use App\Models\Unit;
 use App\Queries\School\TeacherQuery;
 use App\Services\Portal\SchoolContext;
 use App\Support\ContentImage;
@@ -53,8 +57,30 @@ class SchoolInfoController extends Controller
                 ->whereIn('course_version_id', $versionIds)
                 ->where('status', '!=', ContentStatus::Archived)
                 ->orderBy('sort_order')
-                ->get(['course_version_id', 'uid', 'code', 'name', 'image_path'])
+                ->get(['id', 'course_version_id', 'uid', 'code', 'name', 'image_path'])
                 ->groupBy('course_version_id');
+
+        $divisionIds = $divisions->flatten()->pluck('id')->all();
+        $units = $divisionIds === []
+            ? collect()
+            : Unit::query()
+                ->whereIn('division_id', $divisionIds)
+                ->where('status', '!=', ContentStatus::Archived)
+                ->orderBy('sort_order')
+                ->get(['id', 'division_id', 'uid', 'code', 'title', 'image_path'])
+                ->groupBy('division_id');
+
+        $courseIds = $courses->pluck('id')->all();
+        $exams = $courseIds === []
+            ? collect()
+            : Exam::query()
+                ->whereIn('course_id', $courseIds)
+                ->where('status', ContentStatus::Published)
+                ->whereIn('scope', [ExamScope::Division, ExamScope::Unit])
+                ->orderBy('id')
+                ->get();
+        $divisionExams = $exams->where('scope', ExamScope::Division)->keyBy('division_uid');
+        $unitExams = $exams->where('scope', ExamScope::Unit)->keyBy('unit_uid');
 
         return new JsonResponse(['data' => $courses->map(fn ($course): array => [
             'type' => 'courses',
@@ -66,6 +92,14 @@ class SchoolInfoController extends Controller
                     'code' => $division->code,
                     'name' => $division->name,
                     'image_url' => ContentImage::url($division->image_path),
+                    'exam' => ExamResource::summary($divisionExams->get($division->uid)),
+                    'units' => ($units->get($division->id) ?? collect())->map(fn (Unit $unit): array => [
+                        'uid' => $unit->uid,
+                        'code' => $unit->code,
+                        'title' => $unit->title,
+                        'image_url' => ContentImage::url($unit->image_path),
+                        'exam' => ExamResource::summary($unitExams->get($unit->uid)),
+                    ])->values()->all(),
                 ])->values()->all(),
             ],
         ])->values()->all()], 200, ['Content-Type' => 'application/vnd.api+json']);

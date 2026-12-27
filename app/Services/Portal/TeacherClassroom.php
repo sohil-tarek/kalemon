@@ -4,6 +4,7 @@ namespace App\Services\Portal;
 
 use App\Enums\ContentStatus;
 use App\Enums\ExamScope;
+use App\Http\Resources\ExamResource;
 use App\Models\Axis;
 use App\Models\Division;
 use App\Models\Exam;
@@ -212,6 +213,7 @@ class TeacherClassroom
                         'id' => $unit->uid,
                         'title' => $unit->title,
                         'unit_test' => $unitTest === null ? null : $this->curriculumItem('exam:'.$unitTest->id, $unitTest->title, 'exam', $assigned),
+                        'exam' => ExamResource::summary($unitTest),
                         'lessons' => $lessons,
                         'lessons_done' => $unitLessonsDone,
                     ];
@@ -221,6 +223,7 @@ class TeacherClassroom
                     'id' => $division->uid,
                     'title' => $division->name,
                     'level_test' => $levelTest === null ? null : $this->curriculumItem('exam:'.$levelTest->id, $levelTest->title, 'exam', $assigned),
+                    'exam' => ExamResource::summary($levelTest),
                     'units' => $units,
                 ];
             }

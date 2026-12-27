@@ -3,6 +3,7 @@
 namespace Tests\Feature\Api\V1\Portal\School;
 
 use App\Enums\ContentStatus;
+use App\Enums\ExamScope;
 use App\Enums\ExamSelection;
 use App\Enums\FieldDataKind;
 use App\Models\ContentType;
@@ -272,5 +273,65 @@ class SchoolCourseTest extends TestCase
 
         $this->getJson('/api/v1/portal/school/elements/'.$element->uid)
             ->assertNotFound();
+    }
+
+    #[Test]
+    public function school_courses_list_returns_published_division_and_unit_exams(): void
+    {
+        $school = Institution::factory()->create();
+        $admin = InstitutionMember::factory()->admin()->create(['institution_id' => $school->id]);
+        $course = Course::factory()->published()->create(['name' => 'بارق', 'code' => 'BRQ']);
+        $school->courses()->attach($course->id, ['is_enabled' => true, 'enabled_at' => now()]);
+
+        $division = Division::factory()->create([
+            'course_version_id' => $course->published_version_id,
+            'status' => ContentStatus::Published,
+            'sort_order' => 1,
+        ]);
+        $unit = Unit::factory()->create([
+            'division_id' => $division->id,
+            'course_version_id' => $course->published_version_id,
+            'status' => ContentStatus::Published,
+            'sort_order' => 1,
+        ]);
+        $divisionExam = Exam::factory()->create([
+            'course_id' => $course->id,
+            'title' => 'اختبار المستوى',
+            'scope' => ExamScope::Division,
+            'division_uid' => $division->uid,
+            'status' => ContentStatus::Published,
+        ]);
+        $unitExam = Exam::factory()->create([
+            'course_id' => $course->id,
+            'title' => 'اختبار الوحدة',
+            'scope' => ExamScope::Unit,
+            'division_uid' => $division->uid,
+            'unit_uid' => $unit->uid,
+            'status' => ContentStatus::Published,
+        ]);
+        $otherUnit = Unit::factory()->create([
+            'division_id' => $division->id,
+            'course_version_id' => $course->published_version_id,
+            'status' => ContentStatus::Published,
+            'sort_order' => 2,
+        ]);
+        Exam::factory()->create([
+            'course_id' => $course->id,
+            'scope' => ExamScope::Unit,
+            'division_uid' => $division->uid,
+            'unit_uid' => $otherUnit->uid,
+            'status' => ContentStatus::Draft,
+        ]);
+
+        Sanctum::actingAs($admin->user, ['school', 'portal:school_admin']);
+
+        $this->getJson('/api/v1/portal/school/courses?school_id='.$school->id)
+            ->assertOk()
+            ->assertJsonPath('data.0.attributes.divisions.0.exam.id', $divisionExam->id)
+            ->assertJsonPath('data.0.attributes.divisions.0.exam.scope', 'division')
+            ->assertJsonPath('data.0.attributes.divisions.0.units.0.uid', $unit->uid)
+            ->assertJsonPath('data.0.attributes.divisions.0.units.0.exam.id', $unitExam->id)
+            ->assertJsonPath('data.0.attributes.divisions.0.units.0.exam.scope', 'unit')
+            ->assertJsonPath('data.0.attributes.divisions.0.units.1.exam', null);
     }
 }
