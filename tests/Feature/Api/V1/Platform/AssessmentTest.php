@@ -5,6 +5,7 @@ namespace Tests\Feature\Api\V1\Platform;
 use App\Enums\ContentStatus;
 use App\Models\AuditLog;
 use App\Models\Course;
+use App\Models\Division;
 use App\Models\Exam;
 use App\Models\Lesson;
 use App\Models\LessonElement;
@@ -145,6 +146,7 @@ class AssessmentTest extends TestCase
     public function an_editor_builds_an_auto_exam_with_quotas_inside_its_scope(): void
     {
         $unit = Unit::query()->where('course_version_id', $this->course->published_version_id)->where('code', 'L1-01')->firstOrFail();
+        Exam::query()->where('scope', 'unit')->where('unit_uid', $unit->uid)->delete();
         $outcomes = UnitOutcome::query()->where('unit_id', $unit->id)->pluck('uid');
 
         $id = $this->postJson("{$this->base}/exams", [
@@ -174,6 +176,65 @@ class AssessmentTest extends TestCase
 
         $this->postJson("{$this->base}/exams", ['title' => 'بلا نطاق', 'scope' => 'unit', 'selection_method' => 'manual'])
             ->assertUnprocessable()->assertJsonPath('errors.0.source.pointer', '/unit_uid');
+    }
+
+    #[Test]
+    public function a_division_or_unit_keeps_at_most_one_exam_of_that_scope(): void
+    {
+        $unit = Unit::query()->where('course_version_id', $this->course->published_version_id)->where('code', 'L1-01')->firstOrFail();
+        $division = Division::query()->where('course_version_id', $this->course->published_version_id)->where('code', 'L1')->firstOrFail();
+        $lesson = Lesson::query()->where('course_version_id', $this->course->published_version_id)->where('code', 'L1-01-01')->firstOrFail();
+
+        $this->postJson("{$this->base}/exams", [
+            'title' => 'اختبار وحدة ثانٍ',
+            'scope' => 'unit',
+            'unit_uid' => $unit->uid,
+            'selection_method' => 'manual',
+        ])->assertStatus(409)->assertJsonPath('errors.0.code', 'UNIT_EXAM_EXISTS');
+
+        $divisionExam = $this->postJson("{$this->base}/exams", [
+            'title' => 'اختبار المستوى',
+            'scope' => 'division',
+            'division_uid' => $division->uid,
+            'selection_method' => 'manual',
+        ])->assertCreated()->json('data.id');
+
+        $this->postJson("{$this->base}/exams", [
+            'title' => 'اختبار مستوى ثانٍ',
+            'scope' => 'division',
+            'division_uid' => $division->uid,
+            'selection_method' => 'manual',
+        ])->assertStatus(409)->assertJsonPath('errors.0.code', 'DIVISION_EXAM_EXISTS');
+
+        $this->postJson("{$this->base}/exams/{$divisionExam}/archive")->assertOk();
+        $this->postJson("{$this->base}/exams", [
+            'title' => 'اختبار مستوى بعد الأرشفة',
+            'scope' => 'division',
+            'division_uid' => $division->uid,
+            'selection_method' => 'manual',
+        ])->assertStatus(409)->assertJsonPath('errors.0.code', 'DIVISION_EXAM_EXISTS');
+
+        $this->patchJson("{$this->base}/exams/{$divisionExam}", ['title' => 'اختبار المستوى المحدّث'])->assertOk();
+        $this->deleteJson("{$this->base}/exams/{$divisionExam}")->assertNoContent();
+
+        $this->postJson("{$this->base}/exams", [
+            'title' => 'اختبار المستوى من جديد',
+            'scope' => 'division',
+            'division_uid' => $division->uid,
+            'selection_method' => 'manual',
+        ])->assertCreated();
+
+        $unitExam = Exam::query()->where('scope', 'unit')->where('unit_uid', $unit->uid)->firstOrFail();
+        $this->postJson("{$this->base}/exams/{$unitExam->id}/duplicate")
+            ->assertStatus(409)
+            ->assertJsonPath('errors.0.code', 'UNIT_EXAM_EXISTS');
+
+        $this->postJson("{$this->base}/exams", [
+            'title' => 'اختبار درس إضافي',
+            'scope' => 'lesson',
+            'lesson_uid' => $lesson->uid,
+            'selection_method' => 'manual',
+        ])->assertCreated();
     }
 
     #[Test]

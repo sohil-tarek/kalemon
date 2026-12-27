@@ -100,6 +100,8 @@ return [
         'QUESTION_STRUCTURE_INVALID' => 'The question\'s options do not fit its type.',
         'EXAM_IN_USE' => 'This exam is used by a "test yourself" element in a lesson or was attempted by learners; unlink it from the element first or archive it.',
         'EXAM_NOT_EDITABLE' => 'An exam\'s scope or questions cannot change after it is published.',
+        'UNIT_EXAM_EXISTS' => 'This unit already has a unit exam. Edit or delete that exam instead of creating another.',
+        'DIVISION_EXAM_EXISTS' => 'This division already has a division exam. Edit or delete that exam instead of creating another.',
         'IMPORT_NOT_VALIDATED' => 'The file must pass the check without errors before it can be imported.',
         'IMPORT_ALREADY_APPLIED' => 'This file was already imported.',
         'IMPORT_FILE_MISSING' => 'The Excel file is no longer on the server; upload it again.',

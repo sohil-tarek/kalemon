@@ -24,6 +24,7 @@ use Illuminate\Validation\ValidationException;
 /**
  * Exams (الاختبارات): lesson ("اختبر نفسك"), unit and division exams drawn from the bank —
  * automatically by outcome quotas, or from a manual pick (rule 16).
+ * A division keeps at most one division exam, and a unit keeps at most one unit exam.
  */
 class ManageExams
 {
@@ -37,10 +38,14 @@ class ManageExams
     public function create(Course $course, array $data): Exam
     {
         return DB::transaction(function () use ($course, $data): Exam {
+            $scope = ExamScope::from($data['scope']);
+            $uids = $this->scopeUids($course, $scope, $data);
+            $this->ensureSingleScopeExam($course, $scope, $uids);
+
             $exam = $course->exams()->create([
                 ...array_intersect_key($data, array_flip(self::SETTINGS)),
-                ...$this->scopeUids($course, ExamScope::from($data['scope']), $data),
-                'scope' => $data['scope'],
+                ...$uids,
+                'scope' => $scope,
                 'selection_method' => $data['selection_method'],
                 'status' => ContentStatus::Draft,
                 'created_by' => request()->user()?->getKey(),
@@ -66,7 +71,10 @@ class ManageExams
             $exam->fill(array_intersect_key($changes, array_flip([...self::SETTINGS, 'selection_method'])));
 
             if (isset($changes['scope'])) {
-                $exam->fill([...$this->scopeUids($exam->course, ExamScope::from($changes['scope']), $changes), 'scope' => $changes['scope']]);
+                $scope = ExamScope::from($changes['scope']);
+                $uids = $this->scopeUids($exam->course, $scope, $changes);
+                $this->ensureSingleScopeExam($exam->course, $scope, $uids, $exam->id);
+                $exam->fill([...$uids, 'scope' => $scope]);
             }
 
             $exam->save();
@@ -86,6 +94,12 @@ class ManageExams
      */
     public function duplicate(Exam $exam): Exam
     {
+        $this->ensureSingleScopeExam($exam->course, $exam->scope, [
+            'division_uid' => $exam->division_uid,
+            'unit_uid' => $exam->unit_uid,
+            'lesson_uid' => $exam->lesson_uid,
+        ]);
+
         return DB::transaction(function () use ($exam): Exam {
             $copy = $exam->replicate(['status']);
             $copy->fill([
@@ -189,6 +203,32 @@ class ManageExams
         };
 
         return $outcomes?->pluck('uid')->all() ?? [];
+    }
+
+    /**
+     * A division keeps at most one division exam, and a unit keeps at most one unit exam.
+     * Archived exams still occupy the slot. Lesson exams are not limited.
+     *
+     * @param  array{division_uid: string|null, unit_uid: string|null, lesson_uid: string|null}  $uids
+     */
+    private function ensureSingleScopeExam(Course $course, ExamScope $scope, array $uids, ?int $exceptId = null): void
+    {
+        if ($scope === ExamScope::Lesson) {
+            return;
+        }
+
+        $query = Exam::query()
+            ->where('course_id', $course->id)
+            ->where('scope', $scope)
+            ->when($exceptId !== null, fn ($query) => $query->whereKeyNot($exceptId));
+
+        $taken = $scope === ExamScope::Unit
+            ? $query->where('unit_uid', $uids['unit_uid'])->exists()
+            : $query->where('division_uid', $uids['division_uid'])->exists();
+
+        if ($taken) {
+            throw BusinessRuleException::make($scope === ExamScope::Unit ? 'UNIT_EXAM_EXISTS' : 'DIVISION_EXAM_EXISTS');
+        }
     }
 
     /**
