@@ -3,9 +3,11 @@
 namespace App\Http\Controllers\Api\V1\Portal\School;
 
 use App\Enums\ContentStatus;
+use App\Enums\ExamScope;
 use App\Enums\ExamSelection;
 use App\Enums\FieldDataKind;
 use App\Http\Controllers\Controller;
+use App\Http\Resources\ExamResource;
 use App\Models\Course;
 use App\Models\CourseVersion;
 use App\Models\Division;
@@ -48,6 +50,15 @@ class SchoolCourseController extends Controller
                 ])
                 ->get();
 
+        $exams = Exam::query()
+            ->where('course_id', $course->id)
+            ->where('status', ContentStatus::Published)
+            ->whereIn('scope', [ExamScope::Division, ExamScope::Unit])
+            ->orderBy('id')
+            ->get();
+        $divisionExams = $exams->where('scope', ExamScope::Division)->keyBy('division_uid');
+        $unitExams = $exams->where('scope', ExamScope::Unit)->keyBy('unit_uid');
+
         return new JsonResponse(['data' => [
             'type' => 'courses',
             'id' => (string) $course->id,
@@ -59,11 +70,13 @@ class SchoolCourseController extends Controller
                     'code' => $division->code,
                     'name' => $division->name,
                     'image_url' => ContentImage::url($division->image_path),
+                    'exam' => ExamResource::summary($divisionExams->get($division->uid)),
                     'units' => $division->units->map(fn (Unit $unit): array => [
                         'uid' => $unit->uid,
                         'code' => $unit->code,
                         'title' => $unit->title,
                         'image_url' => ContentImage::url($unit->image_path),
+                        'exam' => ExamResource::summary($unitExams->get($unit->uid)),
                         'lessons' => $unit->lessons->map(fn (Lesson $lesson): array => [
                             'uid' => $lesson->uid,
                             'code' => $lesson->code,

@@ -333,5 +333,14 @@ class SchoolCourseTest extends TestCase
             ->assertJsonPath('data.0.attributes.divisions.0.units.0.exam.id', $unitExam->id)
             ->assertJsonPath('data.0.attributes.divisions.0.units.0.exam.scope', 'unit')
             ->assertJsonPath('data.0.attributes.divisions.0.units.1.exam', null);
+
+        $this->getJson('/api/v1/portal/school/courses/'.$course->id.'?school_id='.$school->id)
+            ->assertOk()
+            ->assertJsonPath('data.attributes.divisions.0.exam.id', $divisionExam->id)
+            ->assertJsonPath('data.attributes.divisions.0.exam.scope', 'division')
+            ->assertJsonPath('data.attributes.divisions.0.units.0.uid', $unit->uid)
+            ->assertJsonPath('data.attributes.divisions.0.units.0.exam.id', $unitExam->id)
+            ->assertJsonPath('data.attributes.divisions.0.units.0.exam.scope', 'unit')
+            ->assertJsonPath('data.attributes.divisions.0.units.1.exam', null);
     }
 }
