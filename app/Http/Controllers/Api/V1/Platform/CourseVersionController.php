@@ -9,6 +9,7 @@ use App\Http\Resources\CourseVersionResource;
 use App\Models\Course;
 use App\Models\CourseVersion;
 use App\Queries\CompareVersionsQuery;
+use App\Services\Content\ContentPreloader;
 use App\Services\CourseVersionService;
 use App\Services\VersionPublishChecker;
 use Illuminate\Http\JsonResponse;
@@ -43,6 +44,7 @@ class CourseVersionController extends Controller
 
         if (in_array('divisions', explode(',', (string) $request->query('include', '')), true)) {
             $version->load(['divisions' => fn ($query) => $query->withCount('units')]);
+            app(ContentPreloader::class)->prepare($version->divisions);
         }
 
         return new CourseVersionResource($version);

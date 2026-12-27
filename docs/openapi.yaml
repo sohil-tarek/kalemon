@@ -5375,6 +5375,11 @@ components:
             status: { type: string, enum: [draft, published, archived] }
             status_label: { type: string }
             units_count: { type: integer }
+            exam:
+              oneOf:
+                - $ref: '#/components/schemas/ScopeExamSummary'
+                - { type: 'null' }
+              description: "The division's exam (scope=division), or null if none exists."
         relationships: { type: object }
     UnitResource:
       type: object
@@ -5398,7 +5403,32 @@ components:
             lessons_count: { type: integer }
             outcomes_count: { type: integer }
             gaps_count: { type: integer }
+            exam:
+              oneOf:
+                - $ref: '#/components/schemas/ScopeExamSummary'
+                - { type: 'null' }
+              description: "The unit's exam (scope=unit), or null if none exists."
         relationships: { type: object }
+    ScopeExamSummary:
+      type: object
+      properties:
+        id: { type: integer }
+        course_id: { type: integer }
+        title: { type: string }
+        scope: { type: string, enum: [division, unit] }
+        scope_label: { type: string }
+        division_uid: { type: [string, 'null'] }
+        unit_uid: { type: [string, 'null'] }
+        selection_method: { type: string, enum: [auto_by_outcomes, manual] }
+        selection_method_label: { type: string }
+        pass_threshold: { type: integer }
+        max_attempts: { type: integer }
+        time_limit_minutes: { type: [integer, 'null'] }
+        shuffle_questions: { type: boolean }
+        counts_toward_mastery: { type: boolean }
+        status: { type: string, enum: [draft, published, archived] }
+        status_label: { type: string }
+        created_at: { type: [string, 'null'], format: date-time }
     UnitOutcomeResource:
       type: object
       properties:

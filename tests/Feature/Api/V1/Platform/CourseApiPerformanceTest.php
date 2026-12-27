@@ -71,7 +71,7 @@ class CourseApiPerformanceTest extends TestCase
 
         $this->assertLessThanOrEqual(2, $this->queriesFor("{$base}/versions"));
         $this->assertLessThanOrEqual(3, $this->queriesFor("{$base}/versions/draft"));
-        $this->assertLessThanOrEqual(4, $this->queriesFor("{$base}/versions/draft?include=divisions"));
+        $this->assertLessThanOrEqual(5, $this->queriesFor("{$base}/versions/draft?include=divisions"));
         $this->assertLessThanOrEqual(10, $this->queriesFor("{$base}/versions/compare?from=published&to=draft"));
     }
 

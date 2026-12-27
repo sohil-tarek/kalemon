@@ -2,10 +2,12 @@
 
 namespace App\Services\Content;
 
+use App\Enums\ExamScope;
 use App\Http\Resources\Concerns\Preloaded;
 use App\Models\Axis;
 use App\Models\ContentType;
 use App\Models\Division;
+use App\Models\Exam;
 use App\Models\Lesson;
 use App\Models\LessonElement;
 use App\Models\LessonOutcome;
@@ -96,7 +98,7 @@ class ContentPreloader
         match ($class) {
             Axis::class => $this->count($models, ['unitOutcomes']),
             ContentType::class => $this->count($models, ['elements']),
-            Division::class => $this->count($models, ['units']),
+            Division::class => $this->divisions($models),
             Unit::class => $this->units($models),
             UnitOutcome::class => $this->unitOutcomes($models),
             Lesson::class => $this->lessons($models),
@@ -105,6 +107,15 @@ class ContentPreloader
             VocabularyItem::class => $this->parentUid($models, 'division', 'divisions', 'division_uid'),
             default => null,
         };
+    }
+
+    /**
+     * @param  Collection<int, Division>  $divisions
+     */
+    private function divisions(Collection $divisions): void
+    {
+        $this->count($divisions, ['units']);
+        $this->scopeExams($divisions, ExamScope::Division, 'division_uid');
     }
 
     /**
@@ -120,6 +131,30 @@ class ContentPreloader
 
         foreach ($units as $unit) {
             Preloaded::put($unit, ['gaps_count' => (int) ($gaps[$unit->id] ?? 0)]);
+        }
+
+        $this->scopeExams($units, ExamScope::Unit, 'unit_uid');
+    }
+
+    /**
+     * Preloads the division or unit exam for each row in one query.
+     *
+     * @param  Collection<int, Model>  $rows
+     */
+    private function scopeExams(Collection $rows, ExamScope $scope, string $column): void
+    {
+        $uids = $rows->pluck('uid')->filter()->unique()->values()->all();
+        $exams = $uids === []
+            ? collect()
+            : Exam::query()
+                ->where('scope', $scope)
+                ->whereIn($column, $uids)
+                ->orderBy('id')
+                ->get()
+                ->keyBy($column);
+
+        foreach ($rows as $row) {
+            Preloaded::put($row, ['exam' => $exams->get($row->uid)]);
         }
     }
 

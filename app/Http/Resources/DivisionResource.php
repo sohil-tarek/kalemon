@@ -2,8 +2,10 @@
 
 namespace App\Http\Resources;
 
+use App\Http\Resources\Concerns\Preloaded;
 use App\Http\Resources\Concerns\VersionedResource;
 use App\Models\Division;
+use App\Models\Exam;
 use App\Support\ContentImage;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\JsonApi\JsonApiResource;
@@ -38,6 +40,9 @@ class DivisionResource extends JsonApiResource
             'is_visible_to_students' => $this->is_visible_to_students,
             'image_url' => ContentImage::url($this->image_path),
             'units_count' => fn (): int => $this->units_count ?? $this->units()->count(),
+            'exam' => fn (): ?array => ExamResource::summary(
+                Preloaded::get($this->resource, 'exam', fn (): ?Exam => $this->resource->relationLoaded('exam') ? $this->resource->exam : $this->resource->exam()->first()),
+            ),
         ];
     }
 }

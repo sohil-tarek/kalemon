@@ -3,12 +3,14 @@
 namespace App\Models;
 
 use App\Enums\ContentStatus;
+use App\Enums\ExamScope;
 use App\Models\Concerns\Versioned;
 use Database\Factories\DivisionFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 /**
  * A level, grade or stage of a course version.
@@ -45,5 +47,16 @@ class Division extends Model
     public function vocabularyItems(): HasMany
     {
         return $this->hasMany(VocabularyItem::class);
+    }
+
+    /**
+     * The division's exam (at most one per division in the course).
+     *
+     * @return HasOne<Exam, $this>
+     */
+    public function exam(): HasOne
+    {
+        return $this->hasOne(Exam::class, 'division_uid', 'uid')
+            ->where('scope', ExamScope::Division);
     }
 }

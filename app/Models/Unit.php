@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Enums\ChangeState;
 use App\Enums\ContentStatus;
+use App\Enums\ExamScope;
 use App\Models\Concerns\Versioned;
 use Database\Factories\UnitFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -11,6 +12,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 /**
  * A unit inside a division.
@@ -71,5 +73,16 @@ class Unit extends Model
     public function lessons(): HasMany
     {
         return $this->hasMany(Lesson::class)->orderBy('sort_order');
+    }
+
+    /**
+     * The unit's exam (at most one per unit in the course).
+     *
+     * @return HasOne<Exam, $this>
+     */
+    public function exam(): HasOne
+    {
+        return $this->hasOne(Exam::class, 'unit_uid', 'uid')
+            ->where('scope', ExamScope::Unit);
     }
 }

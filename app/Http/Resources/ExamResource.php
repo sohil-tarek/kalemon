@@ -15,6 +15,39 @@ use Illuminate\Http\Resources\JsonApi\JsonApiResource;
 class ExamResource extends JsonApiResource
 {
     /**
+     * Lightweight exam representation embedded in division and unit responses
+     * without running extra queries per exam.
+     *
+     * @return array<string, mixed>|null
+     */
+    public static function summary(?Exam $exam): ?array
+    {
+        if ($exam === null) {
+            return null;
+        }
+
+        return [
+            'id' => $exam->id,
+            'course_id' => $exam->course_id,
+            'title' => $exam->title,
+            'scope' => $exam->scope->value,
+            'scope_label' => $exam->scope->label(),
+            'division_uid' => $exam->division_uid,
+            'unit_uid' => $exam->unit_uid,
+            'selection_method' => $exam->selection_method->value,
+            'selection_method_label' => $exam->selection_method->label(),
+            'pass_threshold' => $exam->pass_threshold,
+            'max_attempts' => $exam->max_attempts,
+            'time_limit_minutes' => $exam->time_limit_minutes,
+            'shuffle_questions' => $exam->shuffle_questions,
+            'counts_toward_mastery' => $exam->counts_toward_mastery,
+            'status' => $exam->status->value,
+            'status_label' => $exam->status->label(),
+            'created_at' => $exam->created_at?->toIso8601ZuluString(),
+        ];
+    }
+
+    /**
      * @return array<string, mixed>
      */
     public function toAttributes(Request $request): array

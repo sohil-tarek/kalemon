@@ -356,6 +356,64 @@ class AssessmentTest extends TestCase
         $this->postJson("{$this->base}/questions/{$question->id}/archive")->assertOk();
     }
 
+    #[Test]
+    public function division_and_unit_endpoints_return_their_matching_scope_exam(): void
+    {
+        $versionBase = "{$this->base}/versions/published";
+        $division = Division::query()->where('course_version_id', $this->course->published_version_id)->where('code', 'L1')->firstOrFail();
+        $otherDivision = Division::query()->where('course_version_id', $this->course->published_version_id)->where('code', 'L2')->firstOrFail();
+        $unitWithExam = Unit::query()->where('course_version_id', $this->course->published_version_id)->where('code', 'L1-01')->firstOrFail();
+        $unitWithoutExam = Unit::query()->where('course_version_id', $this->course->published_version_id)->where('code', 'L1-02')->firstOrFail();
+        $unitExam = Exam::query()->where('scope', 'unit')->where('unit_uid', $unitWithExam->uid)->firstOrFail();
+
+        $divisionExamId = (int) $this->postJson("{$this->base}/exams", [
+            'title' => 'اختبار المستوى الأول',
+            'scope' => 'division',
+            'division_uid' => $division->uid,
+            'selection_method' => 'manual',
+        ])->assertCreated()->json('data.id');
+
+        $divisionsResponse = $this->getJson("{$versionBase}/divisions?include=units")->assertOk();
+        $divisions = collect($divisionsResponse->json('data'))->keyBy('id');
+        $includedUnits = collect($divisionsResponse->json('included'))->where('type', 'units')->keyBy('id');
+
+        $this->assertSame($divisionExamId, $divisions[$division->uid]['attributes']['exam']['id']);
+        $this->assertSame('division', $divisions[$division->uid]['attributes']['exam']['scope']);
+        $this->assertSame('اختبار المستوى الأول', $divisions[$division->uid]['attributes']['exam']['title']);
+        $this->assertNull($divisions[$otherDivision->uid]['attributes']['exam']);
+
+        $this->assertSame($unitExam->id, $includedUnits[$unitWithExam->uid]['attributes']['exam']['id']);
+        $this->assertSame('unit', $includedUnits[$unitWithExam->uid]['attributes']['exam']['scope']);
+        $this->assertNull($includedUnits[$unitWithoutExam->uid]['attributes']['exam']);
+
+        $this->getJson("{$versionBase}/divisions/{$division->uid}")
+            ->assertOk()
+            ->assertJsonPath('data.attributes.exam.id', $divisionExamId)
+            ->assertJsonPath('data.attributes.exam.scope', 'division');
+
+        $unitsResponse = $this->getJson("{$versionBase}/units?filter[division]={$division->uid}")->assertOk();
+        $units = collect($unitsResponse->json('data'))->keyBy('id');
+        $this->assertSame($unitExam->id, $units[$unitWithExam->uid]['attributes']['exam']['id']);
+        $this->assertNull($units[$unitWithoutExam->uid]['attributes']['exam']);
+
+        $this->getJson("{$versionBase}/units/{$unitWithExam->uid}")
+            ->assertOk()
+            ->assertJsonPath('data.attributes.exam.id', $unitExam->id)
+            ->assertJsonPath('data.attributes.exam.scope', 'unit');
+
+        $versionResponse = $this->getJson("{$versionBase}?include=divisions")->assertOk();
+        $versionDivisions = collect($versionResponse->json('included'))->where('type', 'divisions')->keyBy('id');
+        $this->assertSame($divisionExamId, $versionDivisions[$division->uid]['attributes']['exam']['id']);
+        $this->assertNull($versionDivisions[$otherDivision->uid]['attributes']['exam']);
+
+        // Archived exams still occupy the single slot and stay visible on platform endpoints.
+        $this->postJson("{$this->base}/exams/{$divisionExamId}/archive")->assertOk();
+        $this->getJson("{$versionBase}/divisions/{$division->uid}")
+            ->assertOk()
+            ->assertJsonPath('data.attributes.exam.id', $divisionExamId)
+            ->assertJsonPath('data.attributes.exam.status', 'archived');
+    }
+
     private function lessonOutcome(string $lessonCode, int $number): LessonOutcome
     {
         $lesson = Lesson::query()->where('course_version_id', $this->course->published_version_id)->where('code', $lessonCode)->firstOrFail();

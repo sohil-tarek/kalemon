@@ -4,6 +4,7 @@ namespace App\Http\Resources;
 
 use App\Http\Resources\Concerns\Preloaded;
 use App\Http\Resources\Concerns\VersionedResource;
+use App\Models\Exam;
 use App\Models\Unit;
 use App\Models\UnitOutcome;
 use App\Support\ContentImage;
@@ -43,6 +44,9 @@ class UnitResource extends JsonApiResource
             'lessons_count' => fn (): int => $this->lessons_count ?? $this->lessons()->count(),
             'outcomes_count' => fn (): int => $this->outcomes_count ?? $this->outcomes()->count(),
             'gaps_count' => fn (): int => Preloaded::get($this->resource, 'gaps_count', fn () => UnitOutcome::query()->where('unit_id', $this->id)->gaps()->count()),
+            'exam' => fn (): ?array => ExamResource::summary(
+                Preloaded::get($this->resource, 'exam', fn (): ?Exam => $this->resource->relationLoaded('exam') ? $this->resource->exam : $this->resource->exam()->first()),
+            ),
         ];
     }
 }
