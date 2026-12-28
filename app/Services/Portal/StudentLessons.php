@@ -99,7 +99,7 @@ class StudentLessons
         abort_if($course === null, 404);
 
         $allowed = $this->courses->courses($learner)->contains(fn (Course $row): bool => $row->id === $course->id);
-        abort_if(! $allowed || ! $this->isOpen($learner, $course, $element->lesson), 404);
+        abort_if(! $allowed || ! $this->courses->access($learner, $course)->elementOpen($element), 404);
 
         return $element;
     }
@@ -147,11 +147,15 @@ class StudentLessons
             ->pluck('element_uid')
             ->all();
 
-        $payload['elements'] = collect($payload['elements'])
-            ->map(function (array $element) use ($done): array {
-                $element['completed'] = in_array($element['uid'], $done, true);
+        $access = $this->courses->access($learner, $this->courseForLesson($lesson));
 
-                return $element;
+        // In class mode only the assigned elements are open; the others are listed without content.
+        $payload['elements'] = collect($payload['elements'])
+            ->map(function (array $element) use ($done, $access): array {
+                $element['completed'] = in_array($element['uid'], $done, true);
+                $element['locked'] = ! $access->sequential && ! isset($access->elements[$element['uid']]);
+
+                return $element['locked'] ? [...$element, 'data' => []] : $element;
             })
             ->values()
             ->all();
@@ -162,9 +166,17 @@ class StudentLessons
     /**
      * @return array<string, mixed>
      */
-    public function elementPayload(LessonElement $element): array
+    public function elementPayload(LessonElement $element, Learner $learner): array
     {
-        return $this->content->element($element);
+        $payload = $this->content->element($element);
+
+        if ($payload['exam'] !== null) {
+            $payload['exam']['max_attempts'] = $this->courses
+                ->access($learner, $this->courseForLesson($element->lesson))
+                ->maxAttempts($payload['exam']['max_attempts']);
+        }
+
+        return $payload;
     }
 
     private function findLesson(Course $course, string $lessonKey): ?Lesson
@@ -193,19 +205,6 @@ class StudentLessons
             return false;
         }
 
-        $lesson->loadMissing(['unit.division']);
-        $tree = $this->courses->tree($learner, $course);
-
-        foreach ($tree['divisions'] as $division) {
-            foreach ($division['units'] as $unit) {
-                foreach ($unit['lessons'] as $row) {
-                    if ($row['uid'] === $lesson->uid) {
-                        return $row['locked'] === false;
-                    }
-                }
-            }
-        }
-
-        return false;
+        return $this->courses->access($learner, $course)->lessonOpen($lesson->uid);
     }
 }

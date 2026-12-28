@@ -13,6 +13,7 @@ use App\Models\InstitutionMember;
 use App\Models\Learner;
 use App\Models\LearnerGroup;
 use App\Models\Lesson;
+use App\Models\LessonElement;
 use App\Models\Unit;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -74,6 +75,12 @@ class StudentCourseTest extends TestCase
             'status' => ContentStatus::Published,
             'title' => 'صوت م',
             'sort_order' => 1,
+        ]);
+
+        LessonElement::factory()->create([
+            'course_version_id' => $versionId,
+            'lesson_id' => $this->lesson->id,
+            'status' => ContentStatus::Published,
         ]);
 
         Enrollment::factory()->create([

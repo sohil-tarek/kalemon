@@ -23,7 +23,7 @@ use Illuminate\Support\Collection;
  */
 class StudentQuizzes
 {
-    public function __construct(private StudentCourses $courses) {}
+    public function __construct(private StudentCourses $courses, private StudentProgress $progress) {}
 
     /**
      * @return array<string, mixed>
@@ -31,6 +31,7 @@ class StudentQuizzes
     public function start(Learner $learner, string $quizId): array
     {
         $exam = $this->exam($learner, $quizId);
+        $this->ensureOpen($learner, $exam);
         $open = ExamAttempt::query()
             ->where('exam_id', $exam->id)
             ->where('learner_id', $learner->id)
@@ -48,7 +49,9 @@ class StudentQuizzes
             ->whereNotNull('submitted_at')
             ->count();
 
-        if ($exam->max_attempts !== null && $used >= $exam->max_attempts) {
+        $maxAttempts = $this->courses->access($learner, $exam->course)->maxAttempts($exam->max_attempts);
+
+        if ($maxAttempts !== null && $used >= $maxAttempts) {
             throw BusinessRuleException::make('QUIZ_ATTEMPTS_EXHAUSTED', 409);
         }
 
@@ -73,6 +76,7 @@ class StudentQuizzes
         if ($attempt->submitted_at !== null) {
             throw BusinessRuleException::make('QUIZ_ATTEMPT_FINISHED', 409);
         }
+        $this->ensureOpen($learner, $attempt->exam);
 
         $questionId = (int) $input['question_id'];
         $existing = AttemptAnswer::query()
@@ -134,6 +138,9 @@ class StudentQuizzes
 
         if ($passed) {
             $learner->increment('stars');
+        }
+        if ($passed !== false) {
+            $this->progress->syncEnrollment($learner, $attempt->exam->course);
         }
 
         return $this->payload($attempt->fresh(['answers', 'exam']), true);
@@ -315,6 +322,16 @@ class StudentQuizzes
         ];
     }
 
+    /**
+     * The exam must be open for the student: reached (self / hybrid) or assigned and not closed (class).
+     */
+    private function ensureOpen(Learner $learner, Exam $exam): void
+    {
+        if (! $this->courses->access($learner, $exam->course)->examOpen($exam->id)) {
+            throw BusinessRuleException::make('EXAM_LOCKED', 409);
+        }
+    }
+
     private function exam(Learner $learner, string $quizId): Exam
     {
         $exam = Exam::query()
@@ -347,7 +364,7 @@ class StudentQuizzes
      */
     private function payload(ExamAttempt $attempt, bool $reveal): array
     {
-        $attempt->loadMissing(['exam', 'answers']);
+        $attempt->loadMissing(['exam.course', 'answers', 'learner']);
         $questions = $this->questions($attempt->exam);
 
         return [
@@ -356,7 +373,7 @@ class StudentQuizzes
             'title' => $attempt->exam->title,
             'attempt_no' => $attempt->attempt_no,
             'pass_threshold' => $attempt->exam->pass_threshold,
-            'max_attempts' => $attempt->exam->max_attempts,
+            'max_attempts' => $this->courses->access($attempt->learner, $attempt->exam->course)->maxAttempts($attempt->exam->max_attempts),
             'started_at' => $attempt->started_at?->toIso8601String(),
             'submitted_at' => $attempt->submitted_at?->toIso8601String(),
             'passed' => $attempt->passed,

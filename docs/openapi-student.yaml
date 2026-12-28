@@ -554,7 +554,8 @@ paths:
         course tree still locks it. If the task has no lesson, `target.kind` is `course` and `course`
         is the course tree.
 
-        A task that has not reached its start day returns `409 TASK_NOT_OPEN`.
+        A task that has not reached its start day returns `409 TASK_NOT_OPEN`. In a class group a task
+        past its due_at returns `409 TASK_CLOSED` (`closed` is true on the task).
       parameters:
         - $ref: '#/components/parameters/AcceptLanguage'
         - name: task
@@ -580,7 +581,8 @@ paths:
       summary: Mark a task done
       description: |
         Used by تم الإنجاز. A task that has not reached its start day returns `409 TASK_NOT_OPEN`.
-        After the due date the task is stored as `done_late`.
+        After the due date the task is stored as `done_late`; in a class group it is closed instead
+        (`409 TASK_CLOSED`).
       parameters:
         - $ref: '#/components/parameters/AcceptLanguage'
         - name: task
@@ -640,7 +642,13 @@ paths:
       tags:
         - Student · Courses
       summary: One course tree
-      description: The course key is the numeric id or the course code. Later units stay locked until the current unit is reached.
+      description: |
+        The course key is the numeric id or the course code. Everything visible is listed; `locked` follows the learning mode of the student's group:
+
+        - **class**: only what a teacher's task opens is open, from its start_at until its due_at (when it has one). An element opens with its lesson, unit and division; the other elements of the lesson stay locked. An exam opens only when it is assigned. After due_at it is locked for everyone.
+        - **self / hybrid** (and a student without a group): one lesson after the other. The next lesson opens when all elements of the lesson are completed and its exam is passed; the next unit when the unit's lessons are finished and its exam is passed; the next division when its units are finished and its exam is passed. An exam that is not published is skipped. Everything before the unit the student was placed in is open.
+
+        Every exam has `locked` too. Its `max_attempts` counts in class mode only; in self / hybrid it is null (no limit). In class mode `current` is the place of the latest open task (null when nothing is open).
       parameters:
         - $ref: '#/components/parameters/AcceptLanguage'
         - name: courseKey
@@ -662,7 +670,7 @@ paths:
       tags:
         - Student · Courses
       summary: Divisions of a course
-      description: The divisions the student may see, in order, without their exam, units and lessons (GET /portal/student/divisions/{divisionUid} returns the exam and units). The course key is the numeric id or the course code. Divisions after the current one are locked.
+      description: The divisions the student may see, in order, without their exam, units and lessons (GET /portal/student/divisions/{divisionUid} returns the exam and units). The course key is the numeric id or the course code. `locked` follows the learning mode (see GET /portal/student/courses/{courseKey}).
       parameters:
         - $ref: '#/components/parameters/AcceptLanguage'
         - name: courseKey
@@ -716,7 +724,7 @@ paths:
       tags:
         - Student · Courses
       summary: One division with its exam and units
-      description: The division id is the `id` (uid) from GET /portal/student/courses/{courseKey}/divisions. Units come in order, without their lessons; units after the current one are locked. A division the student may not see is not found.
+      description: The division id is the `id` (uid) from GET /portal/student/courses/{courseKey}/divisions. Units come in order, without their lessons; `locked` follows the learning mode (see GET /portal/student/courses/{courseKey}). A division the student may not see is not found.
       parameters:
         - $ref: '#/components/parameters/AcceptLanguage'
         - name: divisionUid
@@ -782,7 +790,7 @@ paths:
       tags:
         - Student · Courses
       summary: One unit with its exam and lessons
-      description: The unit id is the `uid` of a unit from GET /portal/student/divisions/{divisionUid}. All lessons come in order; they are locked when the unit is locked. Open a lesson with GET /portal/student/lessons/{uid}. A unit the student may not see is not found.
+      description: The unit id is the `uid` of a unit from GET /portal/student/divisions/{divisionUid}. All lessons come in order, each with its own `locked` and exam (see GET /portal/student/courses/{courseKey}). Open a lesson with GET /portal/student/lessons/{uid}. A unit the student may not see is not found.
       parameters:
         - $ref: '#/components/parameters/AcceptLanguage'
         - name: unitUid
@@ -825,6 +833,7 @@ paths:
                                 title: { type: string, example: صوت م }
                                 image_url: { type: [string, 'null'] }
                                 locked: { type: boolean }
+                                exam: { type: [object, 'null'], description: 'The published lesson exam, with its own locked.' }
                   meta:
                     type: object
                     properties:
@@ -867,7 +876,7 @@ paths:
       tags:
         - Student · Lessons
       summary: One lesson with its elements
-      description: The course key is the numeric id or the course code. The lesson key is the uid or the lesson code. A locked lesson is not found.
+      description: The course key is the numeric id or the course code. The lesson key is the uid or the lesson code. A locked lesson is not found. Each element has `locked`; in class mode the elements that are not assigned are listed with locked = true and empty data.
       parameters:
         - $ref: '#/components/parameters/AcceptLanguage'
         - name: courseKey
@@ -1170,6 +1179,7 @@ paths:
     post:
       tags: [Student · Player]
       summary: Start a quiz attempt
+      description: "`409 EXAM_LOCKED` when the exam is not open for the student: not reached yet (self / hybrid), or not assigned or already closed (class). `409 QUIZ_ATTEMPTS_EXHAUSTED` after max_attempts, in class groups only; in self / hybrid attempts have no limit and max_attempts is null."
       parameters:
         - $ref: '#/components/parameters/AcceptLanguage'
         - { name: quiz, in: path, required: true, schema: { type: integer } }
@@ -1178,10 +1188,12 @@ paths:
         '401': { $ref: '#/components/responses/Unauthenticated' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
   /portal/student/quiz-attempts/{attempt}/answers:
     post:
       tags: [Student · Player]
       summary: Answer one quiz question
+      description: "`409 EXAM_LOCKED` when the exam closed meanwhile; the attempt can still be finished with the answers it has."
       parameters:
         - $ref: '#/components/parameters/AcceptLanguage'
         - { name: attempt, in: path, required: true, schema: { type: integer } }
@@ -1214,6 +1226,7 @@ paths:
         '401': { $ref: '#/components/responses/Unauthenticated' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
   /portal/student/quiz-attempts/{attempt}/finish:
     post:
       tags: [Student · Player]

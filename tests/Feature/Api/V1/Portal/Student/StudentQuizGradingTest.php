@@ -34,6 +34,8 @@ class StudentQuizGradingTest extends TestCase
 
     private Exam $exam;
 
+    private Lesson $lesson;
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -43,8 +45,14 @@ class StudentQuizGradingTest extends TestCase
         $this->course = Course::factory()->published()->create();
         $school->courses()->attach($this->course->id, ['is_enabled' => true, 'enabled_at' => now()]);
         Enrollment::factory()->create(['learner_id' => $student->id, 'course_id' => $this->course->id]);
+        $version = ['course_version_id' => $this->course->published_version_id, 'status' => ContentStatus::Published];
+        $division = Division::factory()->create([...$version, 'is_visible_to_students' => true]);
+        $unit = Unit::factory()->create([...$version, 'division_id' => $division->id]);
+        $this->lesson = Lesson::factory()->create([...$version, 'unit_id' => $unit->id]);
         $this->exam = Exam::factory()->create([
             'course_id' => $this->course->id,
+            'scope' => ExamScope::Lesson,
+            'lesson_uid' => $this->lesson->uid,
             'selection_method' => ExamSelection::Manual,
             'status' => ContentStatus::Published,
             'pass_threshold' => 70,
@@ -175,9 +183,9 @@ class StudentQuizGradingTest extends TestCase
 
         foreach ([ExamScope::Unit, ExamScope::Division] as $i => $scope) {
             $this->travelTo(now()->addMinute());
-            $this->exam->update(['scope' => $scope]);
             $examAttempts[$i] = $this->assertScore(75, [$hard->id => $right]);
-            $this->exam = Exam::factory()->create([...$this->exam->only(['course_id', 'selection_method', 'status', 'pass_threshold', 'max_attempts'])]);
+            $this->exam->update(['scope' => $scope]);
+            $this->exam = Exam::factory()->create([...$this->exam->only(['course_id', 'lesson_uid', 'selection_method', 'status', 'pass_threshold', 'max_attempts']), 'scope' => ExamScope::Lesson]);
             $this->exam->questions()->attach([$easy->id => ['sort_order' => 1], $hard->id => ['sort_order' => 2]]);
         }
 
@@ -265,13 +273,14 @@ class StudentQuizGradingTest extends TestCase
      */
     private function lessonAttemptsUrl(): string
     {
-        $version = ['course_version_id' => $this->course->published_version_id, 'status' => ContentStatus::Published];
-        $division = Division::factory()->create([...$version, 'is_visible_to_students' => true]);
-        $unit = Unit::factory()->create([...$version, 'division_id' => $division->id]);
-        $lesson = Lesson::factory()->create([...$version, 'unit_id' => $unit->id]);
-        $element = LessonElement::factory()->create([...$version, 'lesson_id' => $lesson->id, 'exam_id' => $this->exam->id]);
+        $element = LessonElement::factory()->create([
+            'course_version_id' => $this->course->published_version_id,
+            'status' => ContentStatus::Published,
+            'lesson_id' => $this->lesson->id,
+            'exam_id' => $this->exam->id,
+        ]);
 
-        return self::PORTAL."/lessons/{$lesson->uid}/elements/{$element->uid}/attempts";
+        return self::PORTAL."/lessons/{$this->lesson->uid}/elements/{$element->uid}/attempts";
     }
 
     /**

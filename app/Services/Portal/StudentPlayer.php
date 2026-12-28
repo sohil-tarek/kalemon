@@ -82,7 +82,7 @@ class StudentPlayer
         }
 
         $payload = $this->lessons->lessonPayload($element->lesson->fresh(), $learner);
-        $elements = collect($payload['elements']);
+        $elements = collect($payload['elements'])->where('locked', false);
         $required = $elements->filter(fn (array $row): bool => ($row['required'] ?? false) === true);
         $pool = $required->isEmpty() ? $elements : $required;
         $lessonComplete = $pool->every(fn (array $row): bool => ($row['completed'] ?? false) === true);

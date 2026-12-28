@@ -4,6 +4,7 @@ namespace Tests\Feature\Api\V1\Portal\Student;
 
 use App\Enums\ContentStatus;
 use App\Enums\ElementPhase;
+use App\Enums\ExamScope;
 use App\Enums\ExamSelection;
 use App\Enums\GroupTeacherRole;
 use App\Enums\TeachingMode;
@@ -234,6 +235,8 @@ class StudentModuleApiTest extends TestCase
 
         $exam = Exam::factory()->create([
             'course_id' => $this->course->id,
+            'scope' => ExamScope::Lesson,
+            'lesson_uid' => $this->lesson->uid,
             'title' => 'اختبر نفسك',
             'selection_method' => ExamSelection::Manual,
             'status' => ContentStatus::Published,

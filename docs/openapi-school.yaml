@@ -8478,8 +8478,9 @@ components:
           - class
           - self
           - hybrid
-          description: class = the teacher opens elements as the class goes; self = the student goes alone, the lead teacher
-            follows; hybrid = both. In every mode the student takes the whole course from their placement.
+          description: class = only what the teacher assigns as a task is open, from its start until its optional end; self
+            and hybrid = lessons open one after the other, each after the elements before it are completed and the lesson, unit
+            and division exams are passed, from the student's placement.
         lead_teacher_id:
           type:
           - integer

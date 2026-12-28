@@ -254,6 +254,9 @@ class StudentTaskTest extends TestCase
             'start_at' => now()->subHour(),
         ]);
 
+        // In a hybrid group the course order still locks the lesson; only the task opens it.
+        $this->group->update(['teaching_mode' => TeachingMode::Hybrid]);
+
         $this->getJson('/api/v1/portal/student/courses/bareq/lessons/'.$lockedLesson->uid)
             ->assertNotFound();
 

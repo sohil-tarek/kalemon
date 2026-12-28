@@ -90,6 +90,10 @@ class StudentProgress
             ...$grade,
         ]);
 
+        if ($attempt->passed) {
+            $this->syncEnrollment($learner, $course);
+        }
+
         return [
             'id' => $attempt->id,
             'exam_id' => $attempt->exam_id,
@@ -178,7 +182,7 @@ class StudentProgress
             'current' => [
                 'division_uid' => $tree['current']['division_uid'],
                 'unit_uid' => $tree['current']['unit_uid'],
-                'lesson_uid' => $currentLessonUid ?? $lastOpenLessonUid,
+                'lesson_uid' => $tree['current']['lesson_uid'] ?? $currentLessonUid ?? $lastOpenLessonUid,
             ],
             'progress_percent' => $percent,
             'items_done' => $itemsDone,
@@ -187,26 +191,19 @@ class StudentProgress
         ];
     }
 
-    private function syncEnrollment(Learner $learner, Course $course): void
+    /**
+     * Saves the student's progress and, when they move by finishing content, the place they reached.
+     * In class mode the teacher's tasks open content, so the saved place stays as it is.
+     */
+    public function syncEnrollment(Learner $learner, Course $course): void
     {
         $snapshot = $this->snapshot($learner, $course);
-        $tree = $this->courses->tree($learner, $course);
-        $currentUnitUid = $tree['current']['unit_uid'];
-        $currentDivisionUid = $tree['current']['division_uid'];
-
-        foreach ($tree['divisions'] as $division) {
-            foreach ($division['units'] as $unit) {
-                $unitLessons = collect($snapshot['lessons'])->whereIn('uid', collect($unit['lessons'])->pluck('uid'));
-                $unitDone = $unitLessons->isNotEmpty() && $unitLessons->every(fn (array $lesson): bool => $lesson['completed'] || $lesson['items_total'] === 0);
-                if ($unit['uid'] === $currentUnitUid && $unitDone) {
-                    $next = $this->nextUnit($tree, $unit['uid']);
-                    if ($next !== null) {
-                        $currentUnitUid = $next['unit_uid'];
-                        $currentDivisionUid = $next['division_uid'];
-                    }
-                }
-            }
-        }
+        $place = $this->courses->access($learner, $course)->sequential
+            ? [
+                'current_division_uid' => $snapshot['current']['division_uid'],
+                'current_unit_uid' => $snapshot['current']['unit_uid'],
+            ]
+            : [];
 
         Enrollment::query()->updateOrCreate(
             [
@@ -215,37 +212,10 @@ class StudentProgress
             ],
             [
                 'status' => EnrollmentStatus::Active,
-                'current_division_uid' => $currentDivisionUid,
-                'current_unit_uid' => $currentUnitUid,
+                ...$place,
                 'progress_percent' => $snapshot['progress_percent'],
             ],
         );
-    }
-
-    /**
-     * @param  array<string, mixed>  $tree
-     * @return array{division_uid: string, unit_uid: string}|null
-     */
-    private function nextUnit(array $tree, string $unitUid): ?array
-    {
-        $seen = false;
-
-        foreach ($tree['divisions'] as $division) {
-            foreach ($division['units'] as $unit) {
-                if ($seen) {
-                    return [
-                        'division_uid' => $division['uid'],
-                        'unit_uid' => $unit['uid'],
-                    ];
-                }
-
-                if ($unit['uid'] === $unitUid) {
-                    $seen = true;
-                }
-            }
-        }
-
-        return null;
     }
 
     /**

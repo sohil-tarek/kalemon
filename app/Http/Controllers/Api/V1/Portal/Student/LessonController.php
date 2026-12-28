@@ -38,12 +38,13 @@ class LessonController extends Controller
 
     public function element(Request $request, string $elementKey): JsonResponse
     {
-        $element = $this->lessons->element($this->learner($request), $elementKey);
+        $learner = $this->learner($request);
+        $element = $this->lessons->element($learner, $elementKey);
 
         return new JsonResponse(['data' => [
             'type' => 'lesson_elements',
             'id' => $element->uid,
-            'attributes' => $this->lessons->elementPayload($element),
+            'attributes' => $this->lessons->elementPayload($element, $learner),
         ]], 200, ['Content-Type' => 'application/vnd.api+json']);
     }
 

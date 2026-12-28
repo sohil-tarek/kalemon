@@ -58,7 +58,8 @@ class StudentTasks
         $task->loadMissing(['group.course', 'group.teachers.user']);
         $progress = $this->progress($learner, $task);
         $done = $progress !== null && in_array($progress->state, ['done', 'done_late'], true);
-        $open = $task->start_at->lte(now());
+        $closed = StudentAccess::taskIsClosed($task);
+        $open = $task->start_at->lte(now()) && ! $closed;
         $bucket = $this->bucket($task, $done);
         $item = $this->item($task);
         $submission = $this->submission($learner, $task);
@@ -84,6 +85,7 @@ class StudentTasks
             'start_at' => $task->start_at->toIso8601String(),
             'due_at' => $task->due_at?->toIso8601String(),
             'open' => $open,
+            'closed' => $closed,
             'done' => $done,
             'done_at' => $progress?->completed_at?->toIso8601String(),
             'state' => $progress?->state ?? 'not_started',
@@ -132,9 +134,7 @@ class StudentTasks
      */
     public function open(Learner $learner, TeacherTask $task): array
     {
-        if ($task->start_at->gt(now())) {
-            throw BusinessRuleException::make('TASK_NOT_OPEN', 409);
-        }
+        $this->ensureOpen($task);
 
         $payload = $this->payload($learner, $task);
         $target = $payload['target'];
@@ -148,7 +148,7 @@ class StudentTasks
 
             if (is_string($target['element_uid'] ?? null)) {
                 $elementModel = $this->lessons->assignedElement($learner, $target['element_uid']);
-                $element = $this->lessons->elementPayload($elementModel);
+                $element = $this->lessons->elementPayload($elementModel, $learner);
                 $element['uid'] = $elementModel->uid;
             }
         }
@@ -163,9 +163,7 @@ class StudentTasks
 
     public function complete(Learner $learner, TeacherTask $task): TeacherTask
     {
-        if ($task->start_at->gt(now())) {
-            throw BusinessRuleException::make('TASK_NOT_OPEN', 409);
-        }
+        $this->ensureOpen($task);
 
         $late = $task->due_at !== null && now()->gt($task->due_at);
 
@@ -192,6 +190,17 @@ class StudentTasks
             ->delete();
 
         return $task;
+    }
+
+    private function ensureOpen(TeacherTask $task): void
+    {
+        if ($task->start_at->gt(now())) {
+            throw BusinessRuleException::make('TASK_NOT_OPEN', 409);
+        }
+
+        if (StudentAccess::taskIsClosed($task)) {
+            throw BusinessRuleException::make('TASK_CLOSED', 409);
+        }
     }
 
     /**

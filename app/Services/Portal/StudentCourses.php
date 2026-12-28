@@ -10,7 +10,6 @@ use App\Http\Resources\ExamResource;
 use App\Models\Course;
 use App\Models\Division;
 use App\Models\Enrollment;
-use App\Models\Exam;
 use App\Models\Learner;
 use App\Models\Lesson;
 use App\Models\Unit;
@@ -22,6 +21,8 @@ use Illuminate\Support\Collection;
  */
 class StudentCourses
 {
+    public function __construct(private StudentAccess $access) {}
+
     /**
      * @return Collection<int, Course>
      */
@@ -71,94 +72,101 @@ class StudentCourses
     }
 
     /**
+     * What the student may open in this course now.
+     */
+    public function access(Learner $learner, Course $course): ContentAccess
+    {
+        return $this->access->resolve($learner, $course, $this->visibleDivisions($course), $this->enrollment($learner, $course));
+    }
+
+    /**
      * @return array<string, mixed>
      */
     public function tree(Learner $learner, Course $course): array
     {
-        $enrollment = Enrollment::query()
-            ->where('learner_id', $learner->id)
-            ->where('course_id', $course->id)
-            ->where('status', EnrollmentStatus::Active)
-            ->first();
+        $enrollment = $this->enrollment($learner, $course);
+        $divisions = $this->visibleDivisions($course);
+        $access = $this->access->resolve($learner, $course, $divisions, $enrollment);
+        $exam = function (ExamScope $scope, string $column, string $uid) use ($access): ?array {
+            $found = $access->publishedExams->where('scope', $scope)->where($column, $uid)->last();
 
-        $published = $course->published_version_id === null
-            ? collect()
-            : Division::query()
-                ->where('course_version_id', $course->published_version_id)
-                ->where('status', '!=', ContentStatus::Archived)
-                ->orderBy('sort_order')
-                ->with([
-                    'units' => fn ($query) => $query->where('status', '!=', ContentStatus::Archived)->orderBy('sort_order'),
-                    'units.lessons' => fn ($query) => $query->where('status', '!=', ContentStatus::Archived)->orderBy('sort_order'),
-                ])
-                ->get();
-        $visible = $published->where('is_visible_to_students', true)->values();
-        $divisions = $visible->isNotEmpty() ? $visible : $published;
-
-        $currentUnitUid = $enrollment?->current_unit_uid;
-        $currentDivisionUid = $enrollment?->current_division_uid;
-        if ($currentUnitUid === null) {
-            $firstUnit = $divisions->first()?->units->first();
-            $currentUnitUid = $firstUnit?->uid;
-            $currentDivisionUid = $divisions->first()?->uid;
-        }
-
-        $exams = Exam::query()
-            ->where('course_id', $course->id)
-            ->where('status', ContentStatus::Published)
-            ->whereIn('scope', [ExamScope::Division, ExamScope::Unit])
-            ->orderBy('id')
-            ->get();
-        $divisionExams = $exams->where('scope', ExamScope::Division)->keyBy('division_uid');
-        $unitExams = $exams->where('scope', ExamScope::Unit)->keyBy('unit_uid');
-
-        $seenCurrent = false;
-        $divisionRows = $divisions->map(function (Division $division) use ($currentUnitUid, $divisionExams, $unitExams, &$seenCurrent): array {
-            $units = $division->units->map(function (Unit $unit) use ($currentUnitUid, $unitExams, &$seenCurrent): array {
-                $locked = $seenCurrent;
-                if ($unit->uid === $currentUnitUid) {
-                    $seenCurrent = true;
-                    $locked = false;
-                }
-
-                return [
-                    'uid' => $unit->uid,
-                    'code' => $unit->code,
-                    'title' => $unit->title,
-                    'image_url' => ContentImage::url($unit->image_path),
-                    'locked' => $locked,
-                    'current' => $unit->uid === $currentUnitUid,
-                    'exam' => ExamResource::summary($unitExams->get($unit->uid)),
-                    'lessons' => $unit->lessons->map(fn (Lesson $lesson): array => [
-                        'uid' => $lesson->uid,
-                        'code' => $lesson->code,
-                        'title' => $lesson->title,
-                        'image_url' => ContentImage::url($lesson->image_path),
-                        'locked' => $locked,
-                    ])->values()->all(),
-                ];
-            })->values()->all();
-
-            return [
-                'uid' => $division->uid,
-                'code' => $division->code,
-                'name' => $division->name,
-                'image_url' => ContentImage::url($division->image_path),
-                'exam' => ExamResource::summary($divisionExams->get($division->uid)),
-                'units' => $units,
+            return $found === null ? null : [
+                ...ExamResource::summary($found),
+                'max_attempts' => $access->maxAttempts($found->max_attempts),
+                'locked' => ! $access->examOpen($found->id),
             ];
-        })->values()->all();
+        };
 
         return [
             'name' => $course->name,
             'code' => $course->code,
             'progress_percent' => (float) ($enrollment?->progress_percent ?? 0),
             'current' => [
-                'division_uid' => $currentDivisionUid,
-                'unit_uid' => $currentUnitUid,
+                'division_uid' => $access->currentDivisionUid,
+                'unit_uid' => $access->currentUnitUid,
+                'lesson_uid' => $access->currentLessonUid,
             ],
-            'divisions' => $divisionRows,
+            'divisions' => $divisions->map(fn (Division $division): array => [
+                'uid' => $division->uid,
+                'code' => $division->code,
+                'name' => $division->name,
+                'image_url' => ContentImage::url($division->image_path),
+                'locked' => ! $access->divisionOpen($division->uid),
+                'current' => $division->uid === $access->currentDivisionUid,
+                'exam' => $exam(ExamScope::Division, 'division_uid', $division->uid),
+                'units' => $division->units->map(fn (Unit $unit): array => [
+                    'uid' => $unit->uid,
+                    'code' => $unit->code,
+                    'title' => $unit->title,
+                    'image_url' => ContentImage::url($unit->image_path),
+                    'locked' => ! $access->unitOpen($unit->uid),
+                    'current' => $unit->uid === $access->currentUnitUid,
+                    'exam' => $exam(ExamScope::Unit, 'unit_uid', $unit->uid),
+                    'lessons' => $unit->lessons->map(fn (Lesson $lesson): array => [
+                        'uid' => $lesson->uid,
+                        'code' => $lesson->code,
+                        'title' => $lesson->title,
+                        'image_url' => ContentImage::url($lesson->image_path),
+                        'locked' => ! $access->lessonOpen($lesson->uid),
+                        'exam' => $exam(ExamScope::Lesson, 'lesson_uid', $lesson->uid),
+                    ])->values()->all(),
+                ])->values()->all(),
+            ])->values()->all(),
         ];
+    }
+
+    private function enrollment(Learner $learner, Course $course): ?Enrollment
+    {
+        return Enrollment::query()
+            ->where('learner_id', $learner->id)
+            ->where('course_id', $course->id)
+            ->where('status', EnrollmentStatus::Active)
+            ->first();
+    }
+
+    /**
+     * The published divisions students may see, with their units and lessons in order.
+     *
+     * @return Collection<int, Division>
+     */
+    private function visibleDivisions(Course $course): Collection
+    {
+        if ($course->published_version_id === null) {
+            return collect();
+        }
+
+        $published = Division::query()
+            ->where('course_version_id', $course->published_version_id)
+            ->where('status', '!=', ContentStatus::Archived)
+            ->orderBy('sort_order')
+            ->with([
+                'units' => fn ($query) => $query->where('status', '!=', ContentStatus::Archived)->orderBy('sort_order'),
+                'units.lessons' => fn ($query) => $query->where('status', '!=', ContentStatus::Archived)->orderBy('sort_order'),
+            ])
+            ->get();
+        $visible = $published->where('is_visible_to_students', true)->values();
+
+        return ($visible->isNotEmpty() ? $visible : $published)->toBase();
     }
 
     /**
@@ -244,33 +252,21 @@ class StudentCourses
     }
 
     /**
-     * The divisions after the one that holds the student's current unit are locked, like their
-     * units in the tree.
-     *
      * @param  array<string, mixed>  $tree
      * @return list<array<string, mixed>>
      */
     private function divisionRows(array $tree): array
     {
-        $seenCurrent = false;
-
-        return array_map(function (array $division) use (&$seenCurrent): array {
-            $units = collect($division['units']);
-            $locked = $seenCurrent;
-            $current = $units->contains('current', true);
-            $seenCurrent = $seenCurrent || $current;
-
-            return [
-                'uid' => $division['uid'],
-                'code' => $division['code'],
-                'name' => $division['name'],
-                'image_url' => $division['image_url'],
-                'locked' => $locked,
-                'current' => $current,
-                'units_count' => $units->count(),
-                'lessons_count' => $units->sum(fn (array $unit): int => count($unit['lessons'])),
-            ];
-        }, $tree['divisions']);
+        return array_map(fn (array $division): array => [
+            'uid' => $division['uid'],
+            'code' => $division['code'],
+            'name' => $division['name'],
+            'image_url' => $division['image_url'],
+            'locked' => $division['locked'],
+            'current' => $division['current'],
+            'units_count' => count($division['units']),
+            'lessons_count' => array_sum(array_map(fn (array $unit): int => count($unit['lessons']), $division['units'])),
+        ], $tree['divisions']);
     }
 
     /**

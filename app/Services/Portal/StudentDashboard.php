@@ -117,8 +117,10 @@ class StudentDashboard
                     ->pluck('element_uid');
                 $total = $elements->count();
                 $done = $completed->count();
-                $elementUid = $elements->first(fn (LessonElement $element): bool => ! $completed->contains($element->uid))?->uid
-                    ?? $elements->first()?->uid;
+                $access = $this->courses->access($learner, $course);
+                $openElements = $elements->each->setRelation('lesson', $lesson)->filter($access->elementOpen(...));
+                $elementUid = $openElements->first(fn (LessonElement $element): bool => ! $completed->contains($element->uid))?->uid
+                    ?? $openElements->first()?->uid;
             }
         }
 
