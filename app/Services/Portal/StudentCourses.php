@@ -162,6 +162,36 @@ class StudentCourses
     }
 
     /**
+     * The course's divisions without their units and lessons. The divisions after the one that
+     * holds the student's current unit are locked, like their units in the tree.
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function divisions(Learner $learner, Course $course): array
+    {
+        $seenCurrent = false;
+
+        return array_map(function (array $division) use (&$seenCurrent): array {
+            $units = collect($division['units']);
+            $locked = $seenCurrent;
+            $current = $units->contains('current', true);
+            $seenCurrent = $seenCurrent || $current;
+
+            return [
+                'uid' => $division['uid'],
+                'code' => $division['code'],
+                'name' => $division['name'],
+                'image_url' => $division['image_url'],
+                'locked' => $locked,
+                'current' => $current,
+                'units_count' => $units->count(),
+                'lessons_count' => $units->sum(fn (array $unit): int => count($unit['lessons'])),
+                'exam' => $division['exam'],
+            ];
+        }, $this->tree($learner, $course)['divisions']);
+    }
+
+    /**
      * @return list<int>
      */
     private function courseIds(Learner $learner): array

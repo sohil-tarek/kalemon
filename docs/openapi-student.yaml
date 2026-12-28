@@ -657,6 +657,61 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+  /portal/student/courses/{courseKey}/divisions:
+    get:
+      tags:
+        - Student · Courses
+      summary: Divisions of a course
+      description: The divisions the student may see, in order, without their units and lessons. The course key is the numeric id or the course code. Divisions after the current one are locked.
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+        - name: courseKey
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        type: { type: string, example: divisions }
+                        id: { type: string, description: The division uid. }
+                        attributes:
+                          type: object
+                          properties:
+                            uid: { type: string }
+                            code: { type: [string, 'null'], example: L1 }
+                            name: { type: string, example: تعلم الحروف }
+                            image_url: { type: [string, 'null'] }
+                            locked: { type: boolean }
+                            current: { type: boolean, description: Holds the student's current unit. }
+                            units_count: { type: integer, example: 4 }
+                            lessons_count: { type: integer, example: 12 }
+                            exam: { type: [object, 'null'], description: 'The published division exam (id, title, pass_threshold, max_attempts, …).' }
+                  meta:
+                    type: object
+                    properties:
+                      course:
+                        type: object
+                        properties:
+                          id: { type: integer }
+                          code: { type: string }
+                          name: { type: string }
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
   /portal/student/courses/{courseKey}/progress:
     get:
       tags:

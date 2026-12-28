@@ -366,6 +366,7 @@ Route::prefix('student')->name('student.')
         Route::get('courses', [StudentCourseController::class, 'index'])->name('courses.index');
         Route::get('courses/{courseKey}/tree', [StudentDashboardController::class, 'tree'])->name('courses.tree');
         Route::get('courses/{courseKey}', [StudentCourseController::class, 'show'])->name('courses.show');
+        Route::get('courses/{courseKey}/divisions', [StudentCourseController::class, 'divisions'])->name('courses.divisions');
         Route::get('courses/{courseKey}/progress', [StudentProgressController::class, 'show'])->name('courses.progress');
         Route::get('courses/{courseKey}/lessons/{lessonKey}', [StudentLessonController::class, 'show'])->name('courses.lesson');
         Route::get('lessons/{lessonKey}', [StudentLessonController::class, 'showByKey'])->name('lessons.show');

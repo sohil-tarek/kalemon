@@ -137,6 +137,42 @@ class StudentCourseTest extends TestCase
     }
 
     #[Test]
+    public function a_student_lists_the_divisions_of_a_course_without_their_content(): void
+    {
+        $version = ['course_version_id' => $this->course->published_version_id, 'status' => ContentStatus::Published];
+        $next = Division::factory()->create([...$version, 'name' => 'المستوى الثاني', 'sort_order' => 2, 'is_visible_to_students' => true]);
+        Division::factory()->create([...$version, 'sort_order' => 3, 'is_visible_to_students' => false]);
+        $exam = Exam::factory()->create([
+            'course_id' => $this->course->id,
+            'scope' => ExamScope::Division,
+            'division_uid' => $this->level->uid,
+            'status' => ContentStatus::Published,
+        ]);
+
+        foreach (['bareq', $this->course->id] as $key) {
+            $this->getJson("/api/v1/portal/student/courses/{$key}/divisions")
+                ->assertOk()
+                ->assertJsonCount(2, 'data')
+                ->assertJsonPath('meta.course.code', 'BAREQ')
+                ->assertJsonPath('data.0.type', 'divisions')
+                ->assertJsonPath('data.0.id', $this->level->uid)
+                ->assertJsonPath('data.0.attributes.name', 'تعلم الحروف')
+                ->assertJsonPath('data.0.attributes.current', true)
+                ->assertJsonPath('data.0.attributes.locked', false)
+                ->assertJsonPath('data.0.attributes.units_count', 1)
+                ->assertJsonPath('data.0.attributes.lessons_count', 1)
+                ->assertJsonPath('data.0.attributes.exam.id', $exam->id)
+                ->assertJsonMissingPath('data.0.attributes.units')
+                ->assertJsonPath('data.1.id', $next->uid)
+                ->assertJsonPath('data.1.attributes.current', false)
+                ->assertJsonPath('data.1.attributes.locked', true);
+        }
+
+        $other = Course::factory()->published()->create();
+        $this->getJson("/api/v1/portal/student/courses/{$other->id}/divisions")->assertNotFound();
+    }
+
+    #[Test]
     public function a_hidden_level_is_not_shown_to_the_student(): void
     {
         Division::factory()->create([
