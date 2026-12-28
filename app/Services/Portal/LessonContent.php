@@ -179,6 +179,7 @@ class LessonContent
         return [
             'id' => $question->id,
             'type' => $question->type->value,
+            'mark' => $question->mark,
             'prompt' => $question->prompt,
             'prompt_image_url' => $this->mediaFile($question->prompt_image_media_id)['url'] ?? null,
             'prompt_audio_url' => $this->mediaFile($question->prompt_audio_media_id)['url'] ?? null,

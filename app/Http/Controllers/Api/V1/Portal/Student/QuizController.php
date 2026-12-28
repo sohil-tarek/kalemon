@@ -26,6 +26,11 @@ class QuizController extends Controller
             'question_id' => ['required', 'integer'],
             'answer' => ['nullable'],
             'option_id' => ['nullable', 'integer'],
+            'option_ids' => ['nullable', 'array', 'max:10'],
+            'option_ids.*' => ['integer'],
+            'pairs' => ['nullable', 'array', 'max:5'],
+            'pairs.*.first_id' => ['required', 'integer'],
+            'pairs.*.second_id' => ['required', 'integer'],
         ]);
         $payload = $this->quizzes->answer($this->learner($request), $attempt, $input);
 
@@ -40,5 +45,10 @@ class QuizController extends Controller
     public function show(Request $request, string $attempt): JsonResponse
     {
         return $this->json('quiz_attempts', $attempt, $this->quizzes->show($this->learner($request), $attempt));
+    }
+
+    public function showLesson(Request $request, string $attempt): JsonResponse
+    {
+        return $this->json('lesson_attempts', $attempt, $this->quizzes->showLesson($this->learner($request), $attempt));
     }
 }

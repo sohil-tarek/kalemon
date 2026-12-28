@@ -4,6 +4,7 @@ namespace App\Services\Portal;
 
 use App\Enums\ContentStatus;
 use App\Enums\EnrollmentStatus;
+use App\Enums\QuestionType;
 use App\Models\Course;
 use App\Models\Enrollment;
 use App\Models\Learner;
@@ -11,6 +12,7 @@ use App\Models\LearnerElementAttempt;
 use App\Models\LearnerElementProgress;
 use App\Models\Lesson;
 use App\Models\LessonElement;
+use App\Services\Assessment\ExamGrader;
 use Illuminate\Support\Collection;
 
 /**
@@ -76,7 +78,7 @@ class StudentProgress
         $element = $this->lessons->elementInLesson($learner, $lessonKey, $elementKey);
         $lesson = $element->lesson;
         $course = $this->lessons->courseForLesson($lesson);
-        [$score, $passed] = $this->score($element, $input);
+        $grade = $this->grade($element, $input);
 
         $attempt = LearnerElementAttempt::query()->create([
             'learner_id' => $learner->id,
@@ -85,11 +87,12 @@ class StudentProgress
             'element_uid' => $element->uid,
             'kind' => $input['kind'],
             'payload' => $input,
-            'score' => $score,
-            'passed' => $passed,
+            ...$grade,
         ]);
 
         return [
+            'id' => $attempt->id,
+            'exam_id' => $attempt->exam_id,
             'kind' => $attempt->kind,
             'element_uid' => $attempt->element_uid,
             'lesson_uid' => $attempt->lesson_uid,
@@ -270,35 +273,36 @@ class StudentProgress
 
     /**
      * @param  array<string, mixed>  $input
-     * @return array{0: float|null, 1: bool|null}
+     * @return array{exam_id?: int, results?: array<int, bool|null>, score: float|null, passed: bool|null}
      */
-    private function score(LessonElement $element, array $input): array
+    private function grade(LessonElement $element, array $input): array
     {
         if (($input['kind'] ?? null) !== 'quiz') {
-            return [null, null];
+            return ['score' => null, 'passed' => null];
         }
 
         $exam = $this->content->element($element)['exam'] ?? null;
         if (! is_array($exam) || ($exam['questions'] ?? []) === []) {
-            return [null, null];
+            return ['score' => null, 'passed' => null];
         }
 
         $answers = collect($input['answers'] ?? [])->keyBy('question_id');
-        $correct = 0;
-        $total = count($exam['questions']);
+        $results = [];
 
         foreach ($exam['questions'] as $question) {
-            $answer = $answers->get($question['id']);
-            $optionId = is_array($answer) ? ($answer['option_id'] ?? null) : null;
-            $option = collect($question['options'])->firstWhere('id', $optionId);
-            if (($option['is_correct'] ?? false) === true) {
-                $correct++;
-            }
+            $results[$question['id']] = ExamGrader::isCorrect(QuestionType::from($question['type']), $question['options'], $answers->get($question['id']) ?? []);
         }
 
-        $score = $total === 0 ? 0.0 : round($correct / $total * 100, 2);
-        $passed = $score >= (float) ($exam['pass_threshold'] ?? 0);
+        $score = ExamGrader::score(array_map(fn (array $question): array => [
+            'mark' => $question['mark'],
+            'correct' => $results[$question['id']],
+        ], $exam['questions']))['score'];
 
-        return [$score, $passed];
+        return [
+            'exam_id' => $exam['id'],
+            'results' => $results,
+            'score' => $score,
+            'passed' => $score === null ? null : $score >= (float) ($exam['pass_threshold'] ?? 0),
+        ];
     }
 }

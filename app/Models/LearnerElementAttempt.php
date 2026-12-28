@@ -11,7 +11,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 /**
  * One quiz, recording, writing or game attempt on a lesson element.
  */
-#[Fillable(['learner_id', 'course_id', 'lesson_uid', 'element_uid', 'kind', 'payload', 'score', 'passed'])]
+#[Fillable(['learner_id', 'course_id', 'lesson_uid', 'element_uid', 'exam_id', 'kind', 'payload', 'results', 'score', 'passed'])]
 class LearnerElementAttempt extends Model
 {
     /** @use HasFactory<LearnerElementAttemptFactory> */
@@ -24,6 +24,7 @@ class LearnerElementAttempt extends Model
     {
         return [
             'payload' => 'array',
+            'results' => 'array',
             'score' => 'decimal:2',
             'passed' => 'boolean',
         ];
@@ -43,5 +44,15 @@ class LearnerElementAttempt extends Model
     public function course(): BelongsTo
     {
         return $this->belongsTo(Course::class);
+    }
+
+    /**
+     * The exam of a quiz attempt.
+     *
+     * @return BelongsTo<Exam, $this>
+     */
+    public function exam(): BelongsTo
+    {
+        return $this->belongsTo(Exam::class);
     }
 }

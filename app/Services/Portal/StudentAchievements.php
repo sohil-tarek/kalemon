@@ -6,7 +6,6 @@ use App\Models\AuditLog;
 use App\Models\Badge;
 use App\Models\BadgeAward;
 use App\Models\Certificate;
-use App\Models\ExamAttempt;
 use App\Models\Learner;
 use App\Models\LearnerElementProgress;
 use App\Models\LessonOutcome;
@@ -30,6 +29,7 @@ class StudentAchievements
         private StudentDashboard $dashboard,
         private StudentGroup $groups,
         private StudentTasks $tasks,
+        private StudentQuizzes $quizzes,
     ) {}
 
     /**
@@ -167,14 +167,7 @@ class StudentAchievements
             ->whereIn('teacher_session_id', $sessions->pluck('id'))
             ->get();
         $attended = $attendance->whereIn('status', ['present', 'late', 'early', 'excused'])->count();
-        $attempts = ExamAttempt::query()
-            ->where('learner_id', $learner->id)
-            ->whereNotNull('submitted_at')
-            ->where('submitted_at', '>=', $from)
-            ->with('exam')
-            ->latest('submitted_at')
-            ->get();
-        $passed = $attempts->where('passed', true)->count();
+        $quizzes = $this->quizzes->reportRows($learner, $from);
         $comment = TeacherSubmission::query()
             ->where('learner_id', $learner->id)
             ->where('status', 'graded')
@@ -186,7 +179,7 @@ class StudentAchievements
 
         return [
             'period' => $period,
-            'quizzes_passed' => $passed,
+            'quizzes_passed' => count(array_filter($quizzes, fn (array $quiz): bool => $quiz['passed'] === true)),
             'attendance_percent' => $sessionTotal === 0 ? 0 : (int) round($attended / $sessionTotal * 100),
             'tasks_percent' => $taskTotal === 0 ? 0 : (int) round($done / $taskTotal * 100),
             'summary' => 'أنجزت '.$done.' من '.$taskTotal.' مهمة، وحضرت '.$attended.' من '.$sessionTotal.' حصص.',
@@ -199,12 +192,7 @@ class StudentAchievements
                 'attended' => $attended,
                 'total' => $sessionTotal,
             ],
-            'quizzes' => $attempts->map(fn (ExamAttempt $attempt): array => [
-                'id' => $attempt->id,
-                'title' => $attempt->exam?->title,
-                'passed' => $attempt->passed,
-                'submitted_at' => $attempt->submitted_at?->toIso8601String(),
-            ])->all(),
+            'quizzes' => $quizzes,
             'last_comment' => $comment === null ? null : [
                 'submission_id' => $comment->id,
                 'text' => $comment->grade['comment_text'] ?? null,

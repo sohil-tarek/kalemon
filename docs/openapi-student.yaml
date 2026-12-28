@@ -794,6 +794,19 @@ paths:
                         type: integer
                       option_id:
                         type: integer
+                      option_ids:
+                        type: array
+                        description: "multiple_select: all chosen options. ordering: all options in the chosen order."
+                        items: { type: integer }
+                      pairs:
+                        type: array
+                        description: "matching / drag_drop: every pair, as option ids (first side, second side)."
+                        items:
+                          type: object
+                          required: [first_id, second_id]
+                          properties:
+                            first_id: { type: integer }
+                            second_id: { type: integer }
                 text:
                   type: string
                 audio_url:
@@ -989,6 +1002,30 @@ paths:
       parameters:
         - $ref: '#/components/parameters/AcceptLanguage'
         - { name: attempt, in: path, required: true, schema: { type: integer } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [question_id]
+              properties:
+                question_id: { type: integer }
+                option_id: { type: integer, description: "multiple_choice, true_false, dropdown, audio_discrimination: the chosen option." }
+                option_ids:
+                  type: array
+                  description: "multiple_select: all chosen options. ordering: all options in the chosen order."
+                  items: { type: integer }
+                pairs:
+                  type: array
+                  description: "matching / drag_drop: every pair, as option ids (first side, second side)."
+                  items:
+                    type: object
+                    required: [first_id, second_id]
+                    properties:
+                      first_id: { type: integer }
+                      second_id: { type: integer }
+                answer: { type: object, description: "The same fields can be sent inside answer. voice_recording: any data about the recording." }
       responses:
         '200': { description: OK. }
         '401': { $ref: '#/components/responses/Unauthenticated' }
@@ -998,6 +1035,7 @@ paths:
     post:
       tags: [Student · Player]
       summary: Finish a quiz attempt
+      description: "score = earned_marks ÷ total_marks in percent. An answer is all or nothing. voice_recording questions are left out (pending_count) until graded; score and passed are null when nothing else can be scored."
       parameters:
         - $ref: '#/components/parameters/AcceptLanguage'
         - { name: attempt, in: path, required: true, schema: { type: integer } }
@@ -1010,6 +1048,19 @@ paths:
     get:
       tags: [Student · Player]
       summary: Quiz result
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+        - { name: attempt, in: path, required: true, schema: { type: integer } }
+      responses:
+        '200': { description: OK. }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /portal/student/lesson-attempts/{attempt}:
+    get:
+      tags: [Student · Player]
+      summary: Lesson quiz result
+      description: "The result of a quiz sent with POST /portal/student/lessons/{lessonKey}/elements/{elementKey}/attempts (kind = quiz), in the shape of GET /portal/student/quiz-attempts/{attempt}. The id is `attributes.id` of that POST, or the id of a report quiz with attempt_type = lesson_attempt. Only the student's own quiz attempts."
       parameters:
         - $ref: '#/components/parameters/AcceptLanguage'
         - { name: attempt, in: path, required: true, schema: { type: integer } }
@@ -1213,6 +1264,7 @@ paths:
     get:
       tags: [Student · Achievements]
       summary: Tasks, attendance and quizzes report
+      description: "`quizzes` holds submitted exams and quizzes sent from a lesson, newest first; `quizzes_passed` counts the passed attempts in it. Each quiz: id, attempt_type, source (lesson | unit | level), exam_id, title, passed, submitted_at, correct, total, percent. percent is by marks, so it can differ from correct ÷ total; percent and passed are null while nothing can be scored. Open the result with attempt_type: quiz_attempt → GET /portal/student/quiz-attempts/{id}, lesson_attempt → GET /portal/student/lesson-attempts/{id}."
       parameters:
         - $ref: '#/components/parameters/AcceptLanguage'
         - { name: period, in: query, schema: { type: string, enum: [week, month, term] } }

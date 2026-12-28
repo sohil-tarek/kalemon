@@ -379,6 +379,7 @@ Route::prefix('student')->name('student.')
         Route::post('quiz-attempts/{attempt}/answers', [StudentQuizController::class, 'answer'])->name('quiz-attempts.answers')->whereNumber('attempt');
         Route::post('quiz-attempts/{attempt}/finish', [StudentQuizController::class, 'finish'])->name('quiz-attempts.finish')->whereNumber('attempt');
         Route::get('quiz-attempts/{attempt}', [StudentQuizController::class, 'show'])->name('quiz-attempts.show')->whereNumber('attempt');
+        Route::get('lesson-attempts/{attempt}', [StudentQuizController::class, 'showLesson'])->name('lesson-attempts.show')->whereNumber('attempt');
         Route::post('can-dos/{canDo}/self-rating', [StudentProgressController::class, 'rateCanDo'])->name('can-dos.rate');
         Route::get('submissions/{submission}/feedback', [StudentProgressController::class, 'feedback'])->name('submissions.feedback')->whereNumber('submission');
         Route::post('lessons/{lessonKey}/elements/{elementKey}/complete', [StudentProgressController::class, 'complete'])->name('lessons.complete');
