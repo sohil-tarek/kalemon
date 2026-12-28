@@ -15,7 +15,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 /**
  * A question-bank item. Points to its lesson outcome by uid, so it survives new versions.
  */
-#[Fillable(['course_id', 'lesson_outcome_uid', 'unit_outcome_uid', 'axis_id', 'type', 'prompt', 'prompt_audio_media_id', 'prompt_image_media_id', 'explanation', 'explanation_image_media_id', 'status', 'created_by'])]
+#[Fillable(['course_id', 'lesson_outcome_uid', 'unit_outcome_uid', 'axis_id', 'type', 'mark', 'prompt', 'prompt_audio_media_id', 'prompt_image_media_id', 'explanation', 'explanation_image_media_id', 'status', 'created_by'])]
 class Question extends Model
 {
     /** @use HasFactory<QuestionFactory> */
@@ -28,6 +28,7 @@ class Question extends Model
     {
         return [
             'type' => QuestionType::class,
+            'mark' => 'integer',
             'status' => ContentStatus::class,
         ];
     }

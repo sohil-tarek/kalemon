@@ -28,7 +28,7 @@ use Illuminate\Validation\ValidationException;
 class ManageQuestions
 {
     /**
-     * @param  array{lesson_outcome_uid: string, type: string, prompt?: string|null, prompt_audio_media_id?: int|null, prompt_image_media_id?: int|null, explanation?: string|null, explanation_image_media_id?: int|null, options?: list<array<string, mixed>>}  $data
+     * @param  array{lesson_outcome_uid: string, type: string, mark?: int, prompt?: string|null, prompt_audio_media_id?: int|null, prompt_image_media_id?: int|null, explanation?: string|null, explanation_image_media_id?: int|null, options?: list<array<string, mixed>>}  $data
      */
     public function create(Course $course, array $data): Question
     {
@@ -36,6 +36,7 @@ class ManageQuestions
             $question = $course->questions()->create([
                 ...$this->outcomeLinks($course, $data['lesson_outcome_uid']),
                 'type' => $data['type'],
+                'mark' => $data['mark'] ?? 1,
                 'prompt' => $data['prompt'] ?? null,
                 'prompt_audio_media_id' => $data['prompt_audio_media_id'] ?? null,
                 'prompt_image_media_id' => $data['prompt_image_media_id'] ?? null,
@@ -62,7 +63,7 @@ class ManageQuestions
                 $question->fill($this->outcomeLinks($question->course, $changes['lesson_outcome_uid']));
             }
 
-            $question->fill(array_intersect_key($changes, array_flip(['type', 'prompt', 'prompt_audio_media_id', 'prompt_image_media_id', 'explanation', 'explanation_image_media_id'])));
+            $question->fill(array_intersect_key($changes, array_flip(['type', 'mark', 'prompt', 'prompt_audio_media_id', 'prompt_image_media_id', 'explanation', 'explanation_image_media_id'])));
             $dirty = array_keys($question->getDirty());
             $question->save();
 

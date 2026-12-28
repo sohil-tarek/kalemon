@@ -26,6 +26,7 @@ class QuestionFactory extends Factory
             'axis_id' => fn (array $attributes): int => LessonOutcome::query()->where('uid', $attributes['lesson_outcome_uid'])->firstOrFail()->unitOutcome->axis_id,
             'course_id' => fn (array $attributes): int => LessonOutcome::query()->where('uid', $attributes['lesson_outcome_uid'])->firstOrFail()->courseVersion->course_id,
             'type' => QuestionType::MultipleChoice,
+            'mark' => 1,
             'prompt' => fake()->sentence().'؟',
             'status' => ContentStatus::Draft,
         ];

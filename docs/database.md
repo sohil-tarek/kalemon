@@ -388,6 +388,7 @@ Unique `(content_type_id, field_key)`.
 | unit_outcome_uid | char(26) | Copied from the lesson outcome, so auto exams can count questions per outcome quickly |
 | axis_id | FK axes | Copied from the unit outcome, for filters |
 | type | varchar(32) | `multiple_choice`, `audio_discrimination`, `true_false`, `ordering`, `matching`, `voice_recording` |
+| mark | smallint unsigned default 1 | What the question is worth in an exam (1–100) |
 | prompt | text | |
 | prompt_audio_media_id | FK media_assets nullable | |
 | status | varchar(32) | `draft`, `published`, `archived` |

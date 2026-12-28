@@ -160,6 +160,28 @@ class QuestionTypesTest extends TestCase
     }
 
     #[Test]
+    public function a_question_stores_and_returns_its_mark(): void
+    {
+        $options = [$this->option('أ', true), $this->option('ب')];
+
+        $this->question('multiple_choice', $options)->assertCreated()->assertJsonPath('data.attributes.mark', 1);
+        $id = $this->question('multiple_choice', $options, ['mark' => 5])
+            ->assertCreated()->assertJsonPath('data.attributes.mark', 5)->json('data.id');
+
+        $this->getJson("{$this->base}/{$id}")->assertOk()->assertJsonPath('data.attributes.mark', 5);
+        $this->patchJson("{$this->base}/{$id}", ['explanation' => 'شرح'])->assertOk()->assertJsonPath('data.attributes.mark', 5);
+        $this->patchJson("{$this->base}/{$id}", ['mark' => 3])->assertOk()->assertJsonPath('data.attributes.mark', 3);
+
+        $listed = collect($this->getJson($this->base)->assertOk()->json('data'))->firstWhere('id', $id);
+        $this->assertSame(3, $listed['attributes']['mark']);
+
+        foreach ([0, 101, 1.5, 'abc', null] as $invalid) {
+            $this->question('multiple_choice', $options, ['mark' => $invalid])
+                ->assertUnprocessable()->assertJsonPath('errors.0.source.pointer', '/mark');
+        }
+    }
+
+    #[Test]
     public function the_bank_filters_by_the_new_types(): void
     {
         $this->question('multiple_select', [$this->option('أ', true), $this->option('ب')])->assertCreated();

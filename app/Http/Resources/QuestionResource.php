@@ -25,6 +25,7 @@ class QuestionResource extends JsonApiResource
             'axis_id' => $this->axis_id,
             'type' => $this->type->value,
             'type_label' => $this->type->label(),
+            'mark' => $this->mark,
             'prompt' => $this->prompt,
             'prompt_audio_media_id' => $this->prompt_audio_media_id,
             'prompt_image_media_id' => $this->prompt_image_media_id,

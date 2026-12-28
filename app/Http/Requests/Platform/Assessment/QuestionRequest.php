@@ -59,6 +59,7 @@ class QuestionRequest extends FormRequest
         return [
             'lesson_outcome_uid' => [...$presence, 'string', 'size:26'],
             'type' => [...$presence, Rule::enum(QuestionType::class)],
+            'mark' => ['sometimes', 'integer', 'min:1', 'max:100'],
             'prompt' => ['sometimes', 'nullable', 'string', 'max:2000'],
             'prompt_image_media_id' => ['sometimes', 'nullable', 'integer', $this->media(MediaKind::Image)],
             'prompt_audio_media_id' => ['sometimes', 'nullable', 'integer', $this->media(MediaKind::Audio)],

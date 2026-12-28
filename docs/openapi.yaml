@@ -5703,6 +5703,7 @@ components:
       properties:
         lesson_outcome_uid: { type: string, example: '01JF0000000000000000000000' }
         type: { type: string, enum: [multiple_choice, multiple_select, true_false, matching, ordering, drag_drop, dropdown, audio_discrimination, voice_recording] }
+        mark: { type: integer, minimum: 1, maximum: 100, default: 1, description: "What the question is worth in an exam." }
         prompt: { type: [string, 'null'], maxLength: 2000, description: "Text and/or prompt_image_media_id: at least one. dropdown: holds the blank ___ exactly once." }
         prompt_image_media_id: { type: [integer, 'null'], description: "An image from POST /platform/media." }
         prompt_audio_media_id: { type: [integer, 'null'] }
@@ -5712,6 +5713,7 @@ components:
       example:
         lesson_outcome_uid: '01JF0000000000000000000000'
         type: multiple_choice
+        mark: 1
         prompt: "\u0623\u064a\u0651 \u0643\u0644\u0645\u0629 \u062a\u0628\u062f\u0623 \u0628\u0635\u0648\u062a \u00ab\u0645\u00bb\u061f"
         options:
           - { text: "\u0645\u0650\u0644\u062d", is_correct: true }
@@ -5731,6 +5733,7 @@ components:
             axis_id: { type: integer }
             type: { type: string, enum: [multiple_choice, multiple_select, true_false, matching, ordering, drag_drop, dropdown, audio_discrimination, voice_recording] }
             type_label: { type: string }
+            mark: { type: integer, description: "What the question is worth in an exam." }
             prompt: { type: [string, 'null'] }
             prompt_audio_media_id: { type: [integer, 'null'] }
             prompt_image_media_id: { type: [integer, 'null'] }
