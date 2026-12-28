@@ -142,7 +142,7 @@ class StudentCourseTest extends TestCase
         $version = ['course_version_id' => $this->course->published_version_id, 'status' => ContentStatus::Published];
         $next = Division::factory()->create([...$version, 'name' => 'المستوى الثاني', 'sort_order' => 2, 'is_visible_to_students' => true]);
         Division::factory()->create([...$version, 'sort_order' => 3, 'is_visible_to_students' => false]);
-        $exam = Exam::factory()->create([
+        Exam::factory()->create([
             'course_id' => $this->course->id,
             'scope' => ExamScope::Division,
             'division_uid' => $this->level->uid,
@@ -161,7 +161,7 @@ class StudentCourseTest extends TestCase
                 ->assertJsonPath('data.0.attributes.locked', false)
                 ->assertJsonPath('data.0.attributes.units_count', 1)
                 ->assertJsonPath('data.0.attributes.lessons_count', 1)
-                ->assertJsonPath('data.0.attributes.exam.id', $exam->id)
+                ->assertJsonMissingPath('data.0.attributes.exam')
                 ->assertJsonMissingPath('data.0.attributes.units')
                 ->assertJsonPath('data.1.id', $next->uid)
                 ->assertJsonPath('data.1.attributes.current', false)
@@ -170,6 +170,92 @@ class StudentCourseTest extends TestCase
 
         $other = Course::factory()->published()->create();
         $this->getJson("/api/v1/portal/student/courses/{$other->id}/divisions")->assertNotFound();
+    }
+
+    #[Test]
+    public function a_student_opens_a_division_with_its_exam_and_units(): void
+    {
+        $version = ['course_version_id' => $this->course->published_version_id, 'status' => ContentStatus::Published];
+        $later = Unit::factory()->create([...$version, 'division_id' => $this->level->id, 'sort_order' => 2]);
+        $next = Division::factory()->create([...$version, 'sort_order' => 2, 'is_visible_to_students' => true]);
+        Unit::factory()->create([...$version, 'division_id' => $next->id]);
+        $hidden = Division::factory()->create([...$version, 'sort_order' => 3, 'is_visible_to_students' => false]);
+        $exam = ['course_id' => $this->course->id, 'division_uid' => $this->level->uid, 'status' => ContentStatus::Published];
+        $divisionExam = Exam::factory()->create([...$exam, 'scope' => ExamScope::Division]);
+        $unitExam = Exam::factory()->create([...$exam, 'scope' => ExamScope::Unit, 'unit_uid' => $this->unit->uid]);
+
+        $this->getJson('/api/v1/portal/student/divisions/'.$this->level->uid)
+            ->assertOk()
+            ->assertJsonPath('data.type', 'divisions')
+            ->assertJsonPath('data.id', $this->level->uid)
+            ->assertJsonPath('meta.course.id', $this->course->id)
+            ->assertJsonPath('data.attributes.exam.id', $divisionExam->id)
+            ->assertJsonCount(2, 'data.attributes.units')
+            ->assertJsonPath('data.attributes.units.0.uid', $this->unit->uid)
+            ->assertJsonPath('data.attributes.units.0.exam.id', $unitExam->id)
+            ->assertJsonPath('data.attributes.units.0.lessons_count', 1)
+            ->assertJsonPath('data.attributes.units.0.current', true)
+            ->assertJsonMissingPath('data.attributes.units.0.lessons')
+            ->assertJsonPath('data.attributes.units.1.uid', $later->uid)
+            ->assertJsonPath('data.attributes.units.1.locked', true);
+
+        $this->getJson('/api/v1/portal/student/divisions/'.$next->uid)
+            ->assertOk()
+            ->assertJsonPath('data.attributes.exam', null)
+            ->assertJsonPath('data.attributes.locked', true)
+            ->assertJsonPath('data.attributes.units.0.locked', true);
+
+        $otherCourse = Course::factory()->published()->create();
+        $foreign = Division::factory()->create(['course_version_id' => $otherCourse->published_version_id, 'status' => ContentStatus::Published, 'is_visible_to_students' => true]);
+
+        foreach ([$hidden->uid, $foreign->uid, 'missing'] as $uid) {
+            $this->getJson('/api/v1/portal/student/divisions/'.$uid)->assertNotFound();
+        }
+    }
+
+    #[Test]
+    public function a_student_opens_a_unit_with_its_exam_and_lessons(): void
+    {
+        $version = ['course_version_id' => $this->course->published_version_id, 'status' => ContentStatus::Published];
+        $second = Lesson::factory()->create([...$version, 'unit_id' => $this->unit->id, 'sort_order' => 2]);
+        $locked = Unit::factory()->create([...$version, 'division_id' => $this->level->id, 'sort_order' => 2]);
+        Lesson::factory()->create([...$version, 'unit_id' => $locked->id]);
+        $exam = Exam::factory()->create([
+            'course_id' => $this->course->id,
+            'scope' => ExamScope::Unit,
+            'division_uid' => $this->level->uid,
+            'unit_uid' => $this->unit->uid,
+            'status' => ContentStatus::Published,
+        ]);
+
+        $this->getJson('/api/v1/portal/student/units/'.$this->unit->uid)
+            ->assertOk()
+            ->assertJsonPath('data.type', 'units')
+            ->assertJsonPath('data.id', $this->unit->uid)
+            ->assertJsonPath('meta.course.id', $this->course->id)
+            ->assertJsonPath('data.attributes.division_uid', $this->level->uid)
+            ->assertJsonPath('data.attributes.exam.id', $exam->id)
+            ->assertJsonPath('data.attributes.lessons_count', 2)
+            ->assertJsonCount(2, 'data.attributes.lessons')
+            ->assertJsonPath('data.attributes.lessons.0.uid', $this->lesson->uid)
+            ->assertJsonPath('data.attributes.lessons.0.locked', false)
+            ->assertJsonPath('data.attributes.lessons.1.uid', $second->uid);
+
+        $this->getJson('/api/v1/portal/student/units/'.$locked->uid)
+            ->assertOk()
+            ->assertJsonPath('data.attributes.exam', null)
+            ->assertJsonPath('data.attributes.locked', true)
+            ->assertJsonPath('data.attributes.lessons.0.locked', true);
+
+        $hiddenDivision = Division::factory()->create([...$version, 'sort_order' => 3, 'is_visible_to_students' => false]);
+        $hidden = Unit::factory()->create([...$version, 'division_id' => $hiddenDivision->id]);
+        $otherCourse = Course::factory()->published()->create();
+        $otherDivision = Division::factory()->create(['course_version_id' => $otherCourse->published_version_id, 'status' => ContentStatus::Published, 'is_visible_to_students' => true]);
+        $foreign = Unit::factory()->create(['course_version_id' => $otherCourse->published_version_id, 'division_id' => $otherDivision->id, 'status' => ContentStatus::Published]);
+
+        foreach ([$hidden->uid, $foreign->uid, 'missing'] as $uid) {
+            $this->getJson('/api/v1/portal/student/units/'.$uid)->assertNotFound();
+        }
     }
 
     #[Test]

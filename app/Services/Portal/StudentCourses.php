@@ -162,12 +162,95 @@ class StudentCourses
     }
 
     /**
-     * The course's divisions without their units and lessons. The divisions after the one that
-     * holds the student's current unit are locked, like their units in the tree.
+     * The course's divisions only: no exam, units or lessons (see division()).
      *
      * @return list<array<string, mixed>>
      */
     public function divisions(Learner $learner, Course $course): array
+    {
+        return $this->divisionRows($this->tree($learner, $course));
+    }
+
+    /**
+     * One division the student may see, with its exam and its units (without their lessons).
+     *
+     * @return array{course: Course, division: array<string, mixed>}
+     */
+    public function division(Learner $learner, string $divisionUid): array
+    {
+        $course = $this->courseOf($learner, Division::class, $divisionUid);
+
+        $tree = $this->tree($learner, $course);
+        $division = collect($this->divisionRows($tree))->firstWhere('uid', $divisionUid);
+        abort_if($division === null, 404);
+
+        $content = collect($tree['divisions'])->firstWhere('uid', $divisionUid);
+
+        return [
+            'course' => $course,
+            'division' => [
+                ...$division,
+                'exam' => $content['exam'],
+                'units' => array_map(fn (array $unit): array => [
+                    ...array_diff_key($unit, ['lessons' => true]),
+                    'lessons_count' => count($unit['lessons']),
+                ], $content['units']),
+            ],
+        ];
+    }
+
+    /**
+     * One unit the student may see, with its exam and its lessons.
+     *
+     * @return array{course: Course, unit: array<string, mixed>}
+     */
+    public function unit(Learner $learner, string $unitUid): array
+    {
+        $course = $this->courseOf($learner, Unit::class, $unitUid);
+
+        foreach ($this->tree($learner, $course)['divisions'] as $division) {
+            $unit = collect($division['units'])->firstWhere('uid', $unitUid);
+
+            if ($unit !== null) {
+                return [
+                    'course' => $course,
+                    'unit' => [
+                        ...$unit,
+                        'division_uid' => $division['uid'],
+                        'lessons_count' => count($unit['lessons']),
+                    ],
+                ];
+            }
+        }
+
+        abort(404);
+    }
+
+    /**
+     * The student's course whose published version holds this division or unit.
+     *
+     * @param  class-string<Division|Unit>  $model
+     */
+    private function courseOf(Learner $learner, string $model, string $uid): Course
+    {
+        $courses = $this->courses($learner);
+        $versionId = $model::query()
+            ->where('uid', $uid)
+            ->whereIn('course_version_id', $courses->pluck('published_version_id'))
+            ->value('course_version_id');
+        abort_if($versionId === null, 404);
+
+        return $courses->firstWhere('published_version_id', $versionId);
+    }
+
+    /**
+     * The divisions after the one that holds the student's current unit are locked, like their
+     * units in the tree.
+     *
+     * @param  array<string, mixed>  $tree
+     * @return list<array<string, mixed>>
+     */
+    private function divisionRows(array $tree): array
     {
         $seenCurrent = false;
 
@@ -186,9 +269,8 @@ class StudentCourses
                 'current' => $current,
                 'units_count' => $units->count(),
                 'lessons_count' => $units->sum(fn (array $unit): int => count($unit['lessons'])),
-                'exam' => $division['exam'],
             ];
-        }, $this->tree($learner, $course)['divisions']);
+        }, $tree['divisions']);
     }
 
     /**

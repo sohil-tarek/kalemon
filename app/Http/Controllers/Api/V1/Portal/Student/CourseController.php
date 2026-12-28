@@ -56,6 +56,26 @@ class CourseController extends Controller
         ], 200, ['Content-Type' => 'application/vnd.api+json']);
     }
 
+    public function division(Request $request, string $divisionUid): JsonResponse
+    {
+        ['course' => $course, 'division' => $division] = $this->courses->division($this->learner($request), $divisionUid);
+
+        return new JsonResponse([
+            'data' => ['type' => 'divisions', 'id' => $division['uid'], 'attributes' => $division],
+            'meta' => ['course' => ['id' => $course->id, 'code' => $course->code, 'name' => $course->name]],
+        ], 200, ['Content-Type' => 'application/vnd.api+json']);
+    }
+
+    public function unit(Request $request, string $unitUid): JsonResponse
+    {
+        ['course' => $course, 'unit' => $unit] = $this->courses->unit($this->learner($request), $unitUid);
+
+        return new JsonResponse([
+            'data' => ['type' => 'units', 'id' => $unit['uid'], 'attributes' => $unit],
+            'meta' => ['course' => ['id' => $course->id, 'code' => $course->code, 'name' => $course->name]],
+        ], 200, ['Content-Type' => 'application/vnd.api+json']);
+    }
+
     private function learner(Request $request): Learner
     {
         return $request->user()->learner()->firstOrFail();
