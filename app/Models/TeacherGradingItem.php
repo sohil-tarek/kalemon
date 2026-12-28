@@ -7,7 +7,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
-#[Fillable(['institution_id', 'member_id', 'course_id', 'lesson_id', 'title', 'prompt', 'prompt_audio_upload_id', 'prompt_example_upload_id', 'response_types', 'limits', 'grading_mode', 'max_attempts', 'counts_toward_mastery', 'after_item_id', 'published'])]
+#[Fillable(['institution_id', 'member_id', 'course_id', 'lesson_id', 'title', 'prompt', 'prompt_audio_upload_id', 'prompt_example_upload_id', 'response_types', 'limits', 'grading_mode', 'max_attempts', 'counts_toward_mastery', 'skill', 'after_item_id', 'published'])]
 class TeacherGradingItem extends Model
 {
     /**

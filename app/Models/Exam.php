@@ -12,6 +12,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Collection;
 
 /**
  * A lesson, unit or division exam drawn from the question bank.
@@ -87,5 +88,29 @@ class Exam extends Model
     public function attempts(): HasMany
     {
         return $this->hasMany(ExamAttempt::class);
+    }
+
+    /**
+     * The published questions of an attempt: the manual pick, or the bank questions of the quota outcomes.
+     *
+     * @return Collection<int, Question>
+     */
+    public function attemptQuestions(): Collection
+    {
+        $this->loadMissing(['questions.options', 'quotas']);
+
+        if ($this->selection_method === ExamSelection::Manual) {
+            return $this->questions
+                ->filter(fn (Question $question): bool => $question->status === ContentStatus::Published)
+                ->values();
+        }
+
+        return Question::query()
+            ->where('course_id', $this->course_id)
+            ->where('status', ContentStatus::Published)
+            ->whereIn('unit_outcome_uid', $this->quotas->pluck('unit_outcome_uid'))
+            ->with('options')
+            ->orderBy('id')
+            ->get();
     }
 }

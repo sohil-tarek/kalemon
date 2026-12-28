@@ -7,6 +7,7 @@ use App\Http\Controllers\Controller;
 use App\Models\TeacherGradingItem;
 use App\Models\TeacherQuiz;
 use App\Models\TeacherResource;
+use App\Services\Assessment\SkillMastery;
 use App\Services\Portal\TeacherScope;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -352,6 +353,7 @@ class LibraryController extends Controller
             'criteria.*' => ['string', 'max:190'],
             'max_attempts' => ['sometimes', 'integer', 'min:1', 'max:8'],
             'counts_toward_mastery' => ['sometimes', 'boolean'],
+            'skill' => ['nullable', Rule::in(SkillMastery::SKILLS)],
             'after_item_id' => ['nullable', 'string'],
             'group_ids' => [$creating ? 'required' : 'sometimes', 'array', 'min:1'],
             'published' => ['sometimes', 'boolean'],
@@ -411,6 +413,7 @@ class LibraryController extends Controller
             'criteria' => $item->criteria->map(fn ($criterion): array => ['id' => (string) $criterion->id, 'label' => $criterion->label])->all(),
             'max_attempts' => $item->max_attempts,
             'counts_toward_mastery' => $item->counts_toward_mastery,
+            'skill' => $item->skill,
             'published' => $item->published,
             'pending_count' => $item->submissions()->where('status', 'pending')->count(),
             'groups' => $item->groups->map(fn ($group): array => ['id' => $group->id, 'name' => $group->name])->all(),

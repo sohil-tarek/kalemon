@@ -15,6 +15,7 @@ use App\Models\LessonElement;
 use App\Models\Question;
 use App\Models\QuestionOption;
 use App\Services\Assessment\ExamGrader;
+use App\Services\Assessment\SkillMastery;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Collection;
 
@@ -23,7 +24,7 @@ use Illuminate\Support\Collection;
  */
 class StudentQuizzes
 {
-    public function __construct(private StudentCourses $courses, private StudentProgress $progress) {}
+    public function __construct(private StudentCourses $courses, private StudentProgress $progress, private SkillMastery $mastery) {}
 
     /**
      * @return array<string, mixed>
@@ -87,7 +88,7 @@ class StudentQuizzes
             throw BusinessRuleException::make('QUIZ_ANSWER_LOCKED', 409);
         }
 
-        $question = $this->questions($attempt->exam)->firstWhere('id', $questionId);
+        $question = $attempt->exam->attemptQuestions()->firstWhere('id', $questionId);
         abort_if($question === null, 404);
 
         $answer = $input['answer'] ?? [];
@@ -125,7 +126,7 @@ class StudentQuizzes
             return $this->payload($attempt->fresh(['answers', 'exam']), true);
         }
 
-        $questions = $this->questions($attempt->exam);
+        $questions = $attempt->exam->attemptQuestions();
         $answers = $attempt->answers()->get()->keyBy('question_id');
         $score = $this->result($questions, $answers)['score'];
         $passed = $score === null ? null : $score >= (float) $attempt->exam->pass_threshold;
@@ -139,6 +140,7 @@ class StudentQuizzes
         if ($passed) {
             $learner->increment('stars');
         }
+        $this->mastery->refresh($learner, $attempt->exam->course_id);
         if ($passed !== false) {
             $this->progress->syncEnrollment($learner, $attempt->exam->course);
         }
@@ -169,7 +171,7 @@ class StudentQuizzes
             ->first();
         abort_if($attempt === null, 404);
 
-        $questions = $attempt->exam === null ? collect() : $this->questions($attempt->exam);
+        $questions = $attempt->exam === null ? collect() : $attempt->exam->attemptQuestions();
 
         return [
             'id' => $attempt->id,
@@ -202,7 +204,7 @@ class StudentQuizzes
     {
         $questionsByExam = [];
         $questions = function (?Exam $exam) use (&$questionsByExam): Collection {
-            return $exam === null ? collect() : $questionsByExam[$exam->id] ??= $this->questions($exam);
+            return $exam === null ? collect() : $questionsByExam[$exam->id] ??= $exam->attemptQuestions();
         };
 
         $examAttempts = ExamAttempt::query()
@@ -365,7 +367,7 @@ class StudentQuizzes
     private function payload(ExamAttempt $attempt, bool $reveal): array
     {
         $attempt->loadMissing(['exam.course', 'answers', 'learner']);
-        $questions = $this->questions($attempt->exam);
+        $questions = $attempt->exam->attemptQuestions();
 
         return [
             'id' => $attempt->id,
@@ -437,27 +439,5 @@ class StudentQuizzes
                 'correct' => $question->type === QuestionType::VoiceRecording ? $correct : (bool) $correct,
             ];
         }));
-    }
-
-    /**
-     * @return Collection<int, Question>
-     */
-    private function questions(Exam $exam)
-    {
-        $exam->loadMissing(['questions.options', 'quotas']);
-
-        if ($exam->selection_method->value === 'manual') {
-            return $exam->questions
-                ->filter(fn (Question $question): bool => $question->status === ContentStatus::Published)
-                ->values();
-        }
-
-        return Question::query()
-            ->where('course_id', $exam->course_id)
-            ->where('status', ContentStatus::Published)
-            ->whereIn('unit_outcome_uid', $exam->quotas->pluck('unit_outcome_uid'))
-            ->with('options')
-            ->orderBy('id')
-            ->get();
     }
 }

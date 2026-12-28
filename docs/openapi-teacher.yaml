@@ -206,6 +206,7 @@ paths:
       tags:
         - 'Teacher · Groups'
       summary: 'Skill map'
+      description: 'Per student and skill: not_started (no result yet), working, mastered (from the school threshold), exceeded (threshold + 15). The level is the average of the skill''s unit outcomes that have a result: exams and lesson quizzes that count toward mastery (best attempt at each) and mastered grades on items that count.'
       parameters:
         -
           $ref: '#/components/parameters/AcceptLanguage'
@@ -1705,6 +1706,7 @@ paths:
       tags:
         - 'Teacher · Grading'
       summary: 'Save a grade'
+      description: 'A mastered grade on an item with counts_toward_mastery raises the item''s skill in the unit of its lesson.'
       parameters:
         -
           $ref: '#/components/parameters/AcceptLanguage'
@@ -2129,6 +2131,7 @@ paths:
       tags:
         - 'Teacher · Library'
       summary: 'Create a grading item'
+      description: 'Optional `skill` (listening, pronunciation, reading, writing, interaction, appreciation): the skill a mastered grade raises when counts_toward_mastery is true. Without it: pronunciation for an audio submission, otherwise writing.'
       parameters:
         -
           $ref: '#/components/parameters/AcceptLanguage'

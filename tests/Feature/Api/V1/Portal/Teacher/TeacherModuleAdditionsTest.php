@@ -2,6 +2,8 @@
 
 namespace Tests\Feature\Api\V1\Portal\Teacher;
 
+use App\Enums\ContentStatus;
+use App\Models\Axis;
 use App\Models\Course;
 use App\Models\Division;
 use App\Models\Institution;
@@ -14,6 +16,7 @@ use App\Models\SchoolBadge;
 use App\Models\TeacherGradingItem;
 use App\Models\TeacherSubmission;
 use App\Models\Unit;
+use App\Models\UnitOutcome;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
@@ -315,5 +318,63 @@ class TeacherModuleAdditionsTest extends TestCase
             'student_ids' => [$this->student->id],
             'start_at' => '2026-12-23T08:00:00Z',
         ])->assertOk()->assertJsonPath('data.attributes.audience', 'selected');
+    }
+
+    #[Test]
+    public function a_mastered_grade_raises_the_skill_in_the_skill_map(): void
+    {
+        $outcomes = [];
+        foreach (['W', 'R'] as $code) {
+            $outcomes[$code] = UnitOutcome::factory()->create([
+                'course_version_id' => $this->lesson->course_version_id,
+                'status' => ContentStatus::Published,
+                'unit_id' => $this->lesson->unit_id,
+                'axis_id' => Axis::query()->where('course_id', $this->group->course_id)->where('code', $code)->value('id')
+                    ?? Axis::factory()->create(['course_id' => $this->group->course_id, 'code' => $code])->id,
+            ]);
+        }
+        $itemId = $this->postJson('/api/v1/portal/teacher/grading-items', [
+            'title' => 'شجرة أسرتي',
+            'course_id' => $this->group->course_id,
+            'lesson_id' => $this->lesson->id,
+            'response_types' => ['text'],
+            'grading_mode' => 'skill_scale',
+            'criteria' => ['جملة كاملة'],
+            'counts_toward_mastery' => true,
+            'group_ids' => [$this->group->id],
+            'published' => true,
+        ])->assertCreated()->assertJsonPath('data.attributes.skill', null)->json('data.id');
+        $submission = TeacherSubmission::query()->create([
+            'institution_id' => $this->school->id,
+            'grading_item_id' => $itemId,
+            'learner_id' => $this->student->id,
+            'learner_group_id' => $this->group->id,
+            'type' => 'text',
+            'attempt' => 1,
+            'status' => 'pending',
+            'submitted_at' => now(),
+        ]);
+        $criterion = (string) TeacherGradingItem::query()->findOrFail($itemId)->criteria()->value('id');
+        $grade = fn (array $met) => $this->postJson("/api/v1/portal/teacher/submissions/{$submission->id}/grade", ['criteria_met' => $met])->assertOk();
+        $assertSkills = function (string $writing, string $reading): void {
+            $skills = collect($this->getJson("/api/v1/portal/teacher/groups/{$this->group->id}/skill-map")->assertOk()->json('data.attributes.students'))
+                ->firstWhere('id', $this->student->id)['skills'];
+            $this->assertSame([$writing, $reading], [$skills['writing'], $skills['reading']]);
+        };
+
+        $grade([]);
+        $assertSkills('not_started', 'not_started');
+        $grade([$criterion]);
+        $assertSkills('exceeded', 'not_started');
+
+        // The teacher can choose the skill; without one it follows what the student sent.
+        $this->patchJson("/api/v1/portal/teacher/grading-items/{$itemId}", ['skill' => 'reading'])->assertOk()->assertJsonPath('data.attributes.skill', 'reading');
+        $this->patchJson("/api/v1/portal/teacher/grading-items/{$itemId}", ['skill' => 'dancing'])->assertUnprocessable();
+        $grade([$criterion]);
+        $assertSkills('not_started', 'exceeded');
+
+        // Reopening takes the grade back.
+        $this->postJson("/api/v1/portal/teacher/submissions/{$submission->id}/reopen")->assertOk();
+        $assertSkills('not_started', 'not_started');
     }
 }

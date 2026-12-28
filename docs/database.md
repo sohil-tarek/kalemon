@@ -449,7 +449,7 @@ Unique `(exam_id, learner_id, attempt_no)`.
 Unique `(exam_attempt_id, question_id)`.
 
 ### `outcome_mastery`
-`learner_id` FK, `unit_outcome_uid` char(26), `mastery_level` decimal(5,2), `updated_at`.
+`learner_id` FK, `unit_outcome_uid` char(26), `mastery_level` decimal(5,2), `updated_at`. Written by `SkillMastery` after every exam, lesson quiz and teacher grade; `php artisan mastery:recalculate` works it all out again.
 Unique `(learner_id, unit_outcome_uid)`.
 
 ---

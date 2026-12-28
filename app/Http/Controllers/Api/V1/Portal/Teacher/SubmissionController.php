@@ -8,6 +8,7 @@ use App\Models\LearnerGroup;
 use App\Models\TeacherGradingItem;
 use App\Models\TeacherSubmission;
 use App\Models\TeacherUpload;
+use App\Services\Assessment\SkillMastery;
 use App\Services\Portal\TeacherScope;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -141,6 +142,8 @@ class SubmissionController extends Controller
             ],
         ]);
 
+        app(SkillMastery::class)->refresh($found->learner, $found->item->course_id);
+
         $next = $this->query()->where('status', 'pending')->where('id', '!=', $found->id)->oldest('submitted_at')->value('id');
 
         return $this->json('teacher-submissions', $found->id, [
@@ -162,6 +165,7 @@ class SubmissionController extends Controller
             'status' => 'pending',
             'submitted_at' => null,
         ]);
+        app(SkillMastery::class)->refresh($found->learner, $found->item->course_id);
 
         return $this->json('teacher-submissions', $found->id, $this->detail($found->fresh(['learner', 'group', 'item.criteria'])));
     }

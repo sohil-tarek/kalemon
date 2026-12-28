@@ -1020,6 +1020,7 @@ paths:
     get:
       tags: [Student · Home]
       summary: Student home dashboard
+      description: '`skills` is worked out as in GET /portal/student/progress.'
       parameters:
         - $ref: '#/components/parameters/AcceptLanguage'
       responses:
@@ -1416,6 +1417,7 @@ paths:
     get:
       tags: [Student · Achievements]
       summary: Skills, Can-Dos, badges and certificates
+      description: 'skills (listening, speaking, reading, writing) belong to the active course: percent (0–100) and stars (0–5, one for every 20%). They come from exams and lesson quizzes with counts_toward_mastery (the marks of each skill''s questions in the best attempt at each exam) and from a teacher''s "mastered" grade on an item that counts. Can-Do ratings do not change them.'
       parameters:
         - $ref: '#/components/parameters/AcceptLanguage'
       responses:

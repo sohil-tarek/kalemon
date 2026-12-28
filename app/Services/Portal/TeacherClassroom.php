@@ -17,7 +17,7 @@ use App\Models\TeacherSession;
 use App\Models\TeacherSessionAttendance;
 use App\Models\TeacherTask;
 use App\Models\TeacherTaskProgress;
-use App\Models\UnitOutcome;
+use App\Services\Assessment\SkillMastery;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -28,16 +28,9 @@ use Illuminate\Support\Facades\DB;
 class TeacherClassroom
 {
     /** @var array<string, string> */
-    public const SKILLS = [
-        'L' => 'listening',
-        'P' => 'pronunciation',
-        'R' => 'reading',
-        'W' => 'writing',
-        'I' => 'interaction',
-        'T' => 'appreciation',
-    ];
+    public const SKILLS = SkillMastery::SKILLS;
 
-    public function __construct(private TeacherScope $scope) {}
+    public function __construct(private TeacherScope $scope, private SkillMastery $mastery) {}
 
     /**
      * @return array<string, mixed>
@@ -139,7 +132,7 @@ class TeacherClassroom
     public function skillMap(LearnerGroup $group, ?string $skill): array
     {
         $axes = Axis::query()->where('course_id', $group->course_id)->get()->keyBy('code');
-        $outcomes = $this->outcomesBySkill($group);
+        $outcomes = $this->mastery->outcomesBySkill($group->course);
         $students = $group->learners()->orderBy('name')->get();
         $mastery = OutcomeMastery::query()->whereIn('learner_id', $students->pluck('id'))->get()->groupBy('learner_id');
         $threshold = (float) $group->institution()->value('level_mastery_threshold') ?: 80;
@@ -550,33 +543,6 @@ class TeacherClassroom
             'current_position' => $curriculum['current_position'],
             'progress' => $curriculum['progress'],
         ];
-    }
-
-    /**
-     * @return array<string, list<string>>
-     */
-    private function outcomesBySkill(LearnerGroup $group): array
-    {
-        $versionId = $group->course?->published_version_id;
-        if ($versionId === null) {
-            return [];
-        }
-
-        $rows = UnitOutcome::query()
-            ->where('course_version_id', $versionId)
-            ->where('status', '!=', ContentStatus::Archived)
-            ->with('axis:id,code')
-            ->get();
-
-        $map = [];
-        foreach ($rows as $outcome) {
-            $skill = self::SKILLS[$outcome->axis?->code] ?? null;
-            if ($skill !== null) {
-                $map[$skill][] = $outcome->uid;
-            }
-        }
-
-        return $map;
     }
 
     /**

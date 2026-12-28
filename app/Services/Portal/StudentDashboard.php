@@ -10,6 +10,7 @@ use App\Models\LessonElement;
 use App\Models\TeacherMessage;
 use App\Models\TeacherPost;
 use App\Models\TeacherTask;
+use App\Services\Assessment\SkillMastery;
 use Illuminate\Support\Carbon;
 
 /**
@@ -23,6 +24,7 @@ class StudentDashboard
         private StudentTasks $tasks,
         private StudentGroup $groups,
         private StudentSessions $sessions,
+        private SkillMastery $mastery,
     ) {}
 
     /**
@@ -67,12 +69,7 @@ class StudentDashboard
                 'body' => $announcement->body,
                 'created_at' => $announcement->created_at?->toIso8601String(),
             ],
-            'skills' => [
-                ['key' => 'listening', 'label' => 'أسمعُ', 'stars' => 0],
-                ['key' => 'speaking', 'label' => 'أتكلّمُ', 'stars' => 0],
-                ['key' => 'reading', 'label' => 'أقرأُ', 'stars' => 0],
-                ['key' => 'writing', 'label' => 'أكتبُ', 'stars' => 0],
-            ],
+            'skills' => $this->mastery->studentSkills($learner, $this->activeCourse($learner)),
             'today_tasks' => $todayTasks,
         ];
     }

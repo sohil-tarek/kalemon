@@ -17,6 +17,7 @@ use App\Models\TeacherSessionAttendance;
 use App\Models\TeacherSubmission;
 use App\Models\TeacherTask;
 use App\Models\TeacherTaskProgress;
+use App\Services\Assessment\SkillMastery;
 use Illuminate\Support\Collection;
 
 /**
@@ -30,6 +31,7 @@ class StudentAchievements
         private StudentGroup $groups,
         private StudentTasks $tasks,
         private StudentQuizzes $quizzes,
+        private SkillMastery $mastery,
     ) {}
 
     /**
@@ -103,12 +105,7 @@ class StudentAchievements
             'level' => $resume['division_uid'],
             'unit_uid' => $resume['unit_uid'],
             'lesson_uid' => $resume['lesson_uid'],
-            'skills' => [
-                ['key' => 'listening', 'label' => 'أسمعُ', 'stars' => 0],
-                ['key' => 'speaking', 'label' => 'أتكلّمُ', 'stars' => 0],
-                ['key' => 'reading', 'label' => 'أقرأُ', 'stars' => 0],
-                ['key' => 'writing', 'label' => 'أكتبُ', 'stars' => 0],
-            ],
+            'skills' => $this->mastery->studentSkills($learner, $course),
             'can_dos' => $canDos,
             'badges' => $badges,
             'certificates' => $certificates->map(fn (Certificate $certificate): array => [

@@ -13,6 +13,7 @@ use App\Models\LearnerElementProgress;
 use App\Models\Lesson;
 use App\Models\LessonElement;
 use App\Services\Assessment\ExamGrader;
+use App\Services\Assessment\SkillMastery;
 use Illuminate\Support\Collection;
 
 /**
@@ -24,6 +25,7 @@ class StudentProgress
         private StudentCourses $courses,
         private StudentLessons $lessons,
         private LessonContent $content,
+        private SkillMastery $mastery,
     ) {}
 
     /**
@@ -89,6 +91,10 @@ class StudentProgress
             'payload' => $input,
             ...$grade,
         ]);
+
+        if ($attempt->exam_id !== null) {
+            $this->mastery->refresh($learner, $course->id);
+        }
 
         if ($attempt->passed) {
             $this->syncEnrollment($learner, $course);
